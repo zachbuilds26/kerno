@@ -1,0 +1,19 @@
+{
+  "name": "kerno",
+  "version": "1.0.0",
+  "description": "> **BTC settles every 15 minutes. Now you can prove it.** > A self-custodial 15-minute BTC up/down prediction market on Solana.",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@solana/web3.js": "^3.2.1"
+  }
+}

@@ -1,0 +1,42 @@
+# Pyth integration notes (S0 research)
+
+Source: https://docs.pyth.network/price-feeds/use-real-time-data/solana (fetched Nov 19, 2026)
+
+## Confirmed values
+
+| Item | Value |
+|---|---|
+| BTC/USD feed ID | `0xe62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43` (matches Pyth docs example ✅) |
+| Rust crate | `pyth-solana-receiver-sdk` — **version 1.2.x for Anchor 0.32** (2.0.x is for Anchor 1.0 — do NOT use) |
+| TS packages | `@pythnetwork/hermes-client` (fetch) + `@pythnetwork/pyth-solana-receiver` (post + build tx) |
+| Hermes (free) | `https://hermes.pyth.network` — no API key needed (already verified working) |
+| Hermes (pro) | `https://pyth.dourolabs.app/hermes` + API key — not needed for hackathon |
+
+## On-chain pattern (used by open_window / settle_window)
+
+```rust
+use pyth_solana_receiver_sdk::price_update::{get_feed_id_from_hex, PriceUpdateV2};
+
+#[derive(Accounts)]
+pub struct OpenWindow<'info> {
+    // Anchor auto-verifies this account is owned by the Pyth receiver program
+    pub price_update: Account<'info, PriceUpdateV2>,
+    // ... our PDAs
+}
+
+pub fn open_window(ctx: Context<OpenWindow>, window_id: u64) -> Result<()> {
+    let feed_id = get_feed_id_from_hex("0xe62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43")?;
+    // fails if update is older than max age OR for a different feed
+    let price = ctx.accounts.price_update.get_price_no_older_than(&Clock::get()?, 30, &feed_id)?;
+    // price.price: i64, price.exponent: i32, price.publish_time: i64
+    // store price + exponent + publish_time in Market
+}
+```
+
+**Transaction shape (keeper/frontend):** one tx = [Pyth `post_update` instruction (creates ephemeral PriceUpdateV2 account)] + [our instruction passing that account]. Use `PythSolanaReceiver.newTransactionBuilder({ closeUpdateAccounts: true })` to reclaim rent after.
+
+## Rules to enforce (feeds into audit checklist)
+- [ ] Always `get_price_no_older_than` (never `get_price_unchecked`) on open AND settle
+- [ ] Feed ID must equal `config.pyth_feed_id` — never accept caller-supplied feed
+- [ ] Store `publish_time` alongside price; settle only accepts close price with `publish_time >= window_end`
+- [ ] Exponent handling: compare prices as `(price, exponent)` pairs scaled to a common expo with checked i128 math (audit item)

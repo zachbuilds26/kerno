@@ -1,0 +1,23 @@
+[package]
+name = "kerno"
+version = "0.1.0"
+description = "Kerno — 15-minute BTC up/down prediction market on Solana"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "kerno"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build", "anchor-spl/idl-build"]
+
+[dependencies]
+anchor-lang = { version = "0.32.3", features = ["init-if-needed"] }
+anchor-spl = "0.32.3"
+# 1.2.x is the Anchor-0.32-compatible line; 2.0.x targets Anchor 1.0 — do NOT bump.
+pyth-solana-receiver-sdk = "1.2.0"

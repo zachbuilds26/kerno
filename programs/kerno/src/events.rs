@@ -1,0 +1,99 @@
+//! Kerno events — every state change emits one, so the indexer and UI
+//! can rebuild history without trusting client-submitted data.
+
+use anchor_lang::prelude::*;
+
+use crate::state::{MarketStatus, Outcome};
+
+/// A new 15-minute window opened; Pyth OPEN price captured.
+#[event]
+pub struct WindowOpened {
+    pub window_id: u64,
+    pub window_start: i64,
+    pub window_end: i64,
+    pub open_price: i64,
+    pub open_exp: i32,
+    pub open_publish_time: i64,
+    /// Who cranked it (permissionless).
+    pub crank: Pubkey,
+}
+
+/// A fill: user bought `shares` of `side` for `amount_in` USDC base units
+/// (fee already split: `fee_total` = `lp_fee` + `treasury_fee`).
+#[event]
+pub struct Bought {
+    pub window_id: u64,
+    pub user: Pubkey,
+    /// 0 = UP, 1 = DOWN (mirrors the `side` arg).
+    pub side: u8,
+    /// USDC base units paid by the user (post-fee share proceeds go to pool).
+    pub amount_in: u64,
+    /// Shares credited to the position.
+    pub shares: u64,
+    /// Total fee taken (bps applied), before the LP/treasury split.
+    pub fee_total: u64,
+    pub lp_fee: u64,
+    pub treasury_fee: u64,
+}
+
+/// Window settled with an outcome; Pyth CLOSE price captured.
+#[event]
+pub struct Settled {
+    pub window_id: u64,
+    pub outcome: Outcome,
+    pub close_price: i64,
+    pub close_exp: i32,
+    pub close_publish_time: i64,
+    pub open_price: i64,
+    pub open_exp: i32,
+    pub crank: Pubkey,
+}
+
+/// A user claimed their payout (or push refund).
+#[event]
+pub struct Claimed {
+    pub window_id: u64,
+    pub user: Pubkey,
+    pub outcome: Outcome,
+    pub payout: u64,
+    pub up_shares: u64,
+    pub down_shares: u64,
+}
+
+/// An LP seeded an open window's pool.
+#[event]
+pub struct LiquidityAdded {
+    pub window_id: u64,
+    pub lp: Pubkey,
+    pub amount: u64,
+    pub pool_reserve: u64,
+    pub lp_shares: u64,
+}
+
+/// Treasury sweep (admin, P1).
+#[event]
+pub struct FeesCollected {
+    pub amount: u64,
+    pub to: Pubkey,
+    pub authority: Pubkey,
+}
+
+/// Config initialized (one-time).
+#[event]
+pub struct ConfigInitialized {
+    pub authority: Pubkey,
+    pub usdc_mint: Pubkey,
+    pub pyth_feed_id: [u8; 32],
+    pub fee_bps: u16,
+    pub lp_bps: u16,
+    pub treasury_bps: u16,
+}
+
+/// Convenience: current market status as u8 for logs.
+pub fn status_u8(s: MarketStatus) -> u8 {
+    match s {
+        MarketStatus::Uninitialized => 0,
+        MarketStatus::Open => 1,
+        MarketStatus::Settled => 2,
+    }
+}

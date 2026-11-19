@@ -1,0 +1,262 @@
+//! `settle_window` — permissionless crank that closes a window and
+//! captures the Pyth **CLOSE** price.
+//!
+//! Rules enforced here (audit items):
+//! - market must be `Open` and `now >= window_end` (one-way transition)
+//! - close update must be OUR feed, fresh, and published AT/AFTER window_end
+//! - open/close exponents are aligned with checked `i128` math before compare
+//! - treasury sweep only on a decisive outcome, capped so
+//!   `reserve >= winner_shares` always survives it
+//! - on a Push the pending treasury slice stays in the pool → fee reversal
+
+use anchor_lang::prelude::*;
+use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
+use pyth_solana_receiver_sdk::price_update::PriceUpdateV2;
+
+use crate::errors::KernoError;
+use crate::events::Settled;
+use crate::state::{
+    Config, Market, MarketStatus, Outcome, Pool, CONFIG_SEED, MARKET_SEED, POOL_SEED,
+    POOL_VAULT_SEED, TREASURY_SEED,
+};
+
+/// Max age of the Pyth update accepted at settlement.
+pub const MAX_PRICE_AGE_SECONDS: u64 = 30;
+
+#[derive(Accounts)]
+#[instruction(window_id: u64)]
+pub struct SettleWindow<'info> {
+    /// Anyone may crank.
+    #[account(mut)]
+    pub crank: Signer<'info>,
+
+    pub config: Account<'info, Config>,
+
+    /// Pyth verified close-price update, posted earlier in this tx.
+    pub price_update: Account<'info, PriceUpdateV2>,
+
+    #[account(
+        mut,
+        seeds = [MARKET_SEED, &window_id.to_le_bytes()],
+        bump = market.bump,
+        constraint = market.window_id == window_id @ KernoError::InvalidWindowId
+    )]
+    pub market: Account<'info, Market>,
+
+    #[account(
+        mut,
+        seeds = [POOL_SEED, market.key().as_ref()],
+        bump = pool.bump,
+        has_one = market @ KernoError::PoolMismatch
+    )]
+    pub pool: Account<'info, Pool>,
+
+    #[account(
+        mut,
+        seeds = [POOL_VAULT_SEED, market.key().as_ref()],
+        bump,
+        token::mint = usdc_mint,
+        token::authority = pool
+    )]
+    pub pool_vault: Account<'info, TokenAccount>,
+
+    /// Platform fee vault — receives the sweep.
+    #[account(
+        mut,
+        seeds = [TREASURY_SEED, config.key().as_ref()],
+        bump = config.treasury_bump,
+        token::mint = usdc_mint,
+        token::authority = config
+    )]
+    pub treasury: Account<'info, TokenAccount>,
+
+    #[account(constraint = usdc_mint.key() == config.usdc_mint @ KernoError::WrongMint)]
+    pub usdc_mint: Account<'info, Mint>,
+
+    pub token_program: Program<'info, Token>,
+}
+
+pub fn settle_window(ctx: Context<SettleWindow>, window_id: u64) -> Result<()> {
+    let now = Clock::get()?.unix_timestamp;
+
+    // ── State machine: Open → Settled, exactly once, only after expiry ──
+    {
+        let market = &ctx.accounts.market;
+        require!(
+            market.status == MarketStatus::Open,
+            KernoError::MarketAlreadySettled
+        );
+        require!(now >= market.window_end, KernoError::WindowNotEnded);
+    }
+
+    // ── Oracle: fresh, our feed, published at/after window end ──────────
+    let feed_id = &ctx.accounts.config.pyth_feed_id;
+    let clock = Clock::get()?;
+    let price = ctx
+        .accounts
+        .price_update
+        .get_price_no_older_than(&clock, MAX_PRICE_AGE_SECONDS, feed_id)
+        .map_err(|e| {
+            msg!("pyth close price rejected: {}", e);
+            error!(KernoError::PriceTooOld)
+        })?;
+    require!(
+        price.publish_time >= ctx.accounts.market.window_end,
+        KernoError::ClosePriceTooEarly
+    );
+
+    // ── Outcome (exponent-safe compare) ─────────────────────────────────
+    let outcome = classify(
+        ctx.accounts.market.open_price,
+        ctx.accounts.market.open_exp,
+        price.price,
+        price.exponent,
+    )?;
+
+    // ── Effects on the market ───────────────────────────────────────────
+    let market = &mut ctx.accounts.market;
+    market.status = MarketStatus::Settled;
+    market.outcome = outcome;
+    market.close_price = price.price;
+    market.close_exp = price.exponent;
+    market.close_publish_time = price.publish_time;
+
+    // ── Treasury sweep (decisive outcomes only, solvency-capped) ────────
+    let pool = &mut ctx.accounts.pool;
+    let mut sweep: u64 = 0;
+    if outcome != Outcome::Push {
+        let winner_shares = match outcome {
+            Outcome::Up => market.up_shares,
+            Outcome::Down => market.down_shares,
+            _ => 0,
+        };
+        // reserve must remain ≥ winner_shares after the sweep.
+        let headroom = pool
+            .reserve
+            .checked_sub(winner_shares)
+            .unwrap_or(0); // 0 if invariant already broken → sweep nothing
+        sweep = pool.pending_treasury_fees.min(headroom);
+        pool.reserve = pool.reserve.saturating_sub(sweep);
+    }
+    // On Push: pending fees are zeroed but stay in the reserve → refunds
+    // are whole (costs = reserve − seed liquidity, always coverable).
+    pool.pending_treasury_fees = 0;
+
+    // Interaction (after all effects): pool vault → treasury.
+    if sweep > 0 {
+        let market_key = market.key();
+        let bump = pool.bump;
+        let seeds: &[&[u8]] = &[POOL_SEED, market_key.as_ref(), &[bump]];
+        token::transfer(
+            CpiContext::new_with_signer(
+                ctx.accounts.token_program.to_account_info(),
+                Transfer {
+                    from: ctx.accounts.pool_vault.to_account_info(),
+                    to: ctx.accounts.treasury.to_account_info(),
+                    authority: pool.to_account_info(),
+                },
+                &[seeds],
+            ),
+            sweep,
+        )?;
+    }
+
+    emit!(Settled {
+        window_id,
+        outcome,
+        close_price: market.close_price,
+        close_exp: market.close_exp,
+        close_publish_time: market.close_publish_time,
+        open_price: market.open_price,
+        open_exp: market.open_exp,
+        crank: ctx.accounts.crank.key(),
+    });
+
+    msg!(
+        "window {} settled: {:?} (close={}e{}) sweep={}",
+        window_id,
+        outcome,
+        market.close_price,
+        market.close_exp,
+        sweep
+    );
+    Ok(())
+}
+
+/// Compares two Pyth prices at different exponents using checked `i128`
+/// scaling. Returns `Up` if close > open, `Down` if close < open, `Push`
+/// if exactly equal. Exponent delta is bounded to keep `i128` safe.
+fn classify(open_price: i64, open_exp: i32, close_price: i64, close_exp: i32) -> Result<Outcome> {
+    let target_exp = open_exp.min(close_exp); // more precision wins
+    let o = scale(open_price, open_exp, target_exp)?;
+    let c = scale(close_price, close_exp, target_exp)?;
+    Ok(if c > o {
+        Outcome::Up
+    } else if c < o {
+        Outcome::Down
+    } else {
+        Outcome::Push
+    })
+}
+
+/// Multiply `price` by 10^(exp − target_exp). `exp >= target_exp` by
+/// construction (target is the min), so the exponent is non-negative.
+fn scale(price: i64, exp: i32, target_exp: i32) -> Result<i128> {
+    let diff = exp
+        .checked_sub(target_exp)
+        .ok_or(KernoError::Overflow)?;
+    // Bound: BTC/USD prices are ~1e13 at 8 decimals; 10^18 headroom in i128.
+    require!(diff <= 18, KernoError::Overflow);
+    let factor = 10i128
+        .checked_pow(diff as u32)
+        .ok_or(KernoError::Overflow)?;
+    (price as i128)
+        .checked_mul(factor)
+        .ok_or_else(|| error!(KernoError::Overflow))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn up_when_close_above_open() {
+        // Same exponent (Pyth BTC/USD is always -8).
+        assert_eq!(
+            classify(100_00000000, -8, 100_00000001, -8).unwrap(),
+            Outcome::Up
+        );
+        assert_eq!(
+            classify(100_00000000, -8, 99_99999999, -8).unwrap(),
+            Outcome::Down
+        );
+        assert_eq!(
+            classify(100_00000000, -8, 100_00000000, -8).unwrap(),
+            Outcome::Push
+        );
+    }
+
+    #[test]
+    fn differing_exponents_compare_correctly() {
+        // 100.0 (expo -2) vs 100.00000001 (expo -8): close > open → Up.
+        assert_eq!(
+            classify(10_000, -2, 10_000_000_001, -8).unwrap(),
+            Outcome::Up
+        );
+        // Exactly equal after scaling → Push.
+        assert_eq!(
+            classify(10_000, -2, 10_000_000_000, -8).unwrap(),
+            Outcome::Push
+        );
+        // 100.00000001 open vs 100.00 close → Down.
+        assert_eq!(
+            classify(10_000_000_001, -8, 10_000, -2).unwrap(),
+            Outcome::Down
+        );
+    }
+
+    #[test]
+    fn absurd_exponent_gap_is_rejected() {
+        assert!(classify(1, 0, 1, -30).is_err());
+    }
+}

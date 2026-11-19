@@ -1,0 +1,71 @@
+//! Kerno error codes.
+//!
+//! Codes 0–100 are reserved for core state/time/oracle failures,
+//! 100+ for AMM/math, 200+ for gas sponsorship.
+
+use anchor_lang::prelude::*;
+
+#[error_code]
+pub enum KernoError {
+    // ── Config ─────────────────────────────────────────────────────────────
+    #[msg("Config already initialized")]
+    AlreadyInitialized,
+    #[msg("Not the config authority")]
+    NotAuthority,
+    #[msg("Fee split invalid: lp_bps + treasury_bps must be <= fee_bps <= 10000")]
+    InvalidFeeSplit,
+    #[msg("Fee must be > 0")]
+    ZeroFee,
+
+    // ── Time / state machine ───────────────────────────────────────────────
+    #[msg("Market is not open for trading")]
+    MarketNotOpen,
+    #[msg("Market is already open (or already settled)")]
+    MarketAlreadyOpen,
+    #[msg("Trading window has not ended yet")]
+    WindowNotEnded,
+    #[msg("Market already settled")]
+    MarketAlreadySettled,
+    #[msg("Market not yet settled")]
+    MarketNotSettled,
+    #[msg("window_id does not match the current clock window")]
+    InvalidWindowId,
+    #[msg("Market is outside its tradable window")]
+    OutsideTradingWindow,
+
+    // ── Oracle ─────────────────────────────────────────────────────────────
+    #[msg("Pyth price update too old")]
+    PriceTooOld,
+    #[msg("Pyth update is for the wrong feed")]
+    WrongFeedId,
+    #[msg("Close price was published before window end")]
+    ClosePriceTooEarly,
+    #[msg("Open price already captured")]
+    OpenPriceCaptured,
+
+    // ── Positions / claims ─────────────────────────────────────────────────
+    #[msg("Position already claimed")]
+    AlreadyClaimed,
+    #[msg("Nothing to claim")]
+    NothingToClaim,
+    #[msg("Amount must be greater than zero")]
+    ZeroAmount,
+    #[msg("Insufficient pool liquidity for this fill")]
+    InsufficientLiquidity,
+
+    // ── AMM / math ─────────────────────────────────────────────────────────
+    #[msg("Arithmetic overflow")]
+    Overflow,
+    #[msg("Division by zero")]
+    DivisionByZero,
+
+    // ── Gas sponsorship ────────────────────────────────────────────────────
+    #[msg("Gas sponsorship is disabled")]
+    SponsorDisabled,
+    #[msg("Side must be 0 (UP) or 1 (DOWN)")]
+    InvalidSide,
+    #[msg("Token mint does not match the configured USDC mint")]
+    WrongMint,
+    #[msg("Pool does not belong to this market")]
+    PoolMismatch,
+}

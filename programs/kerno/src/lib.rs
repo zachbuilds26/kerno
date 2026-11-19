@@ -1,0 +1,69 @@
+use anchor_lang::prelude::*;
+
+pub mod amm;
+pub mod errors;
+pub mod events;
+pub mod instructions;
+pub mod state;
+
+use instructions::*;
+
+declare_id!("9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m");
+
+/// Kerno — 15-minute BTC up/down prediction market on Solana.
+///
+/// State machine: Uninitialized -> Open/Trading -> Settled(Up|Down|Push) -> Claimed
+/// Window id: `unix_ts / 900` (15-minute windows aligned to the clock).
+///
+/// S1 core loop: initialize_config, open_window, buy, settle_window, claim,
+/// add_liquidity (seed). S2 adds sell, remove_liquidity, collect_fees, sponsorship.
+#[program]
+pub mod kerno {
+    use super::*;
+
+    /// One-time platform setup: fee split, Pyth feed, USDC mint, PDAs.
+    pub fn initialize_config(
+        ctx: Context<InitializeConfig>,
+        fee_bps: u16,
+        lp_bps: u16,
+        treasury_bps: u16,
+        pyth_feed_id: [u8; 32],
+        pm_amm_program: Pubkey,
+        gas_sponsor: bool,
+    ) -> Result<()> {
+        instructions::initialize_config::initialize_config(
+            ctx,
+            fee_bps,
+            lp_bps,
+            treasury_bps,
+            pyth_feed_id,
+            pm_amm_program,
+            gas_sponsor,
+        )
+    }
+
+    /// Permissionless crank: open the current 15-min window + capture Pyth OPEN.
+    pub fn open_window(ctx: Context<OpenWindow>, window_id: u64) -> Result<()> {
+        instructions::open_window::open_window(ctx, window_id)
+    }
+
+    /// Buy UP (side=0) or DOWN (side=1) shares in the open window.
+    pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
+        instructions::buy::buy(ctx, side, amount_in)
+    }
+
+    /// Permissionless crank: settle after window end + capture Pyth CLOSE.
+    pub fn settle_window(ctx: Context<SettleWindow>, window_id: u64) -> Result<()> {
+        instructions::settle_window::settle_window(ctx, window_id)
+    }
+
+    /// Winner payout ($1/share) or Push refund for one position.
+    pub fn claim(ctx: Context<Claim>) -> Result<()> {
+        instructions::claim::claim(ctx)
+    }
+
+    /// Seed an open window's pool with USDC (1:1 LP shares in S1).
+    pub fn add_liquidity(ctx: Context<AddLiquidity>, amount: u64) -> Result<()> {
+        instructions::add_liquidity::add_liquidity(ctx, amount)
+    }
+}
