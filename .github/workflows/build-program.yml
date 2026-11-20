@@ -1,0 +1,54 @@
+name: build-program
+
+# Builds the SBF program + IDL on Linux (the Windows host currently lacks the
+# Windows SDK import libs that the MSVC-hosted Solana toolchain needs for host
+# proc-macro linking). Artifacts are downloaded locally and deployed with the
+# Solana CLI — nothing secret ever enters CI.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Solana CLI (Agave 4.3.2)
+        run: |
+          curl -sSfL https://release.anza.xyz/v4.3.2/install | sh -s -- -y
+          echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
+
+      - name: Install Anchor 0.32.3 (prebuilt binary)
+        run: |
+          curl -sSfL -o /tmp/anchor \
+            https://github.com/coral-xyz/anchor/releases/download/v0.32.3/anchor-0.32.3-x86_64-unknown-linux-gnu
+          chmod +x /tmp/anchor
+          sudo mv /tmp/anchor /usr/local/bin/anchor
+
+      - name: Toolchain versions
+        run: |
+          solana --version
+          anchor --version
+          rustc --version
+
+      - name: anchor build
+        run: anchor build --tools-version v1.57
+
+      - name: Show artifacts
+        run: |
+          ls -la target/deploy target/idl target/types || true
+
+      - name: Upload program artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kerno-build
+          if-no-files-found: error
+          path: |
+            target/deploy/kerno.so
+            target/idl/kerno.json
+            target/types/kerno.ts

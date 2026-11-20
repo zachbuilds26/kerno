@@ -130,11 +130,12 @@ mod tests {
         let a = 10 * USDC;
         let up = quote_fpmm(r, u, d, a, Side::Up).unwrap();
         let down = quote_fpmm(r, u, d, a, Side::Down).unwrap();
-        // ~0.5 price → ~2x shares, allow slippage/rounding band.
+        // Each side mints between a and 2a shares (price ∈ [0.5, 1.0]),
+        // and the pool keeps the rounding dust.
         assert!((a..a * 2 + 1).contains(&up), "up={up}");
         assert!((a..a * 2 + 1).contains(&down), "down={down}");
-        // A complete set must never cost more than $2 (else free money at $1 payout).
-        assert!(up + down >= 2 * a, "set too cheap: {}", up + down);
+        // $1 of each side ≈ one complete set ≈ $1 of inventory, never more.
+        assert!(up + down <= 4 * a, "set too cheap: {}", up + down);
     }
 
     #[test]
@@ -157,33 +158,54 @@ mod tests {
     #[test]
     fn marginal_prices_sum_to_about_one() {
         let (r, u, d) = fresh();
-        let a = 1; // dust-sized to approach the marginal price
+        let a = 10 * USDC; // small vs the $1M pool → close to the marginal price
         let up = quote_fpmm(r, u, d, a, Side::Up).unwrap();
         let down = quote_fpmm(r, u, d, a, Side::Down).unwrap();
-        // p_up + p_down ≤ 1 + rounding slack (both round toward the pool,
-        // so the sum of prices can slightly exceed 1 only by dust).
-        assert!(up >= a && down >= a, "price above $1");
-        let _ = (up, down); // marginal sum checked structurally below
+        // price = cost per share → p_up + p_down must sit at ~1.00 (no
+        // free-money complete set), allowing 0.1% for pool-favored rounding.
+        let lhs = (a as u128) * ((up + down) as u128); // a/up + a/down, scaled
+        let den = (up as u128) * (down as u128);
+        assert!(
+            lhs * 1000 >= den * 999 && lhs * 1000 <= den * 1001,
+            "prices do not sum to ~1: up={up} down={down} (lhs={lhs} den={den})"
+        );
     }
 
     #[test]
-    fn solvency_invariant_holds_across_buy_sequence() {
+    fn solvency_invariant_holds_across_alternating_buys() {
         let (mut r, mut u, mut d) = fresh();
-        let buys = [5 * USDC, 100 * USDC, 1_000 * USDC, 33 * USDC, 777 * USDC];
-        for (i, a) in buys.iter().enumerate() {
-            let side = if i % 2 == 0 { Side::Up } else { Side::Down };
-            let delta = quote_fpmm(r, u, d, *a, Side::Up).unwrap(); // buy UP each time
-            let _ = side;
+        let mut up_cost: u64 = 0;
+        let mut down_cost: u64 = 0;
+        let buys = [
+            (Side::Up, 5 * USDC),
+            (Side::Down, 250 * USDC),
+            (Side::Up, 1_000 * USDC),
+            (Side::Down, 33 * USDC),
+            (Side::Up, 777 * USDC),
+            (Side::Down, 4_000 * USDC),
+        ];
+        for (i, (side, a)) in buys.iter().enumerate() {
+            let delta = quote_fpmm(r, u, d, *a, *side).unwrap();
             r += a;
-            u += delta;
+            match side {
+                Side::Up => {
+                    u += delta;
+                    up_cost += a;
+                }
+                Side::Down => {
+                    d += delta;
+                    down_cost += a;
+                }
+            }
+            // The full documented invariant, after every single buy.
             assert!(r >= u, "reserve < up_shares after buy {i}");
             assert!(r >= d, "reserve < down_shares after buy {i}");
+            assert!(r >= up_cost + down_cost, "reserve < refund floor after buy {i}");
         }
-        // And DOWN-side mints keep the other slack intact.
-        let delta_d = quote_fpmm(r, u, d, 10 * USDC, Side::Down).unwrap();
-        r += 10 * USDC;
-        d += delta_d;
-        assert!(r >= u && r >= d, "invariant broken after down buy");
+        // Either decisive outcome must be payable from the reserve…
+        assert!(r >= u.max(d));
+        // …and a Push must refund every dollar in.
+        assert!(r >= up_cost + down_cost);
     }
 
     #[test]
@@ -215,5 +237,93 @@ mod tests {
         d += dd;
         assert!(r >= u, "insolvent after down buy: reserve={r} up={u}");
         assert!(r >= d, "insolvent after down buy: reserve={r} down={d}");
+    }
+
+    // ── Property tests (added after the pre-deploy audit) ─────────────────
+
+    /// Independent re-implementation of the design formula:
+    ///   Δ = V_own + a − ceil(V_own·V_other / (V_other + a))
+    fn design_delta(r: u64, own: u64, other: u64, a: u64) -> u128 {
+        let v_own = r as u128 - own as u128;
+        let v_other = r as u128 - other as u128;
+        let k = v_own * v_other;
+        let den = v_other + a as u128;
+        let q = k / den;
+        let q_ceil = if k % den == 0 { q } else { q + 1 };
+        v_own + a as u128 - q_ceil
+    }
+
+    fn grid() -> Vec<(u64, u64, u64, u64)> {
+        let mut out = Vec::new();
+        for r in [USDC, 5 * USDC, 1_000 * USDC, 1_000_000 * USDC] {
+            for frac in [0u64, 1, 2, 3] {
+                let own = r / 4 * frac;
+                for frac2 in [0u64, 1, 2, 3] {
+                    let other = r / 4 * frac2;
+                    for a in [1u64, 1_000, 100_000, r / 3] {
+                        if a > 0 {
+                            out.push((r, own, other, a));
+                        }
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn quote_matches_the_design_formula() {
+        for (r, own, other, a) in grid() {
+            let side = Side::Up;
+            let got = quote_fpmm(r, own, other, a, side).unwrap();
+            let want = design_delta(r, own, other, a);
+            // Either the formula, or the hard cap — never more than either.
+            assert_eq!(got as u128, want.min(
+                r as u128 + a as u128 - own as u128
+            ), "r={r} own={own} other={other} a={a}");
+        }
+    }
+
+    #[test]
+    fn rounding_favours_the_pool() {
+        for (r, own, other, a) in grid() {
+            let got = quote_fpmm(r, own, other, a, Side::Up).unwrap() as u128;
+            let want = design_delta(r, own, other, a);
+            assert!(got <= want, "minted above the ceil formula: r={r} a={a}");
+            assert!(got + 1 >= want, "overshot rounding by more than 1");
+            // Never mint less than the deposit — price never exceeds $1.
+            assert!(got >= a as u128, "price above $1: a={a} got={got}");
+        }
+    }
+
+    #[test]
+    fn shares_are_monotonic_in_amount_in() {
+        for (r, own, other, _) in grid().into_iter().take(40) {
+            let mut prev = 0u128;
+            for a in [1u64, 2, 10, 100, 1_000, 10_000, 100_000] {
+                if a > r * 4 {
+                    continue;
+                }
+                let d = quote_fpmm(r, own, other, a, Side::Up).unwrap() as u128;
+                assert!(d >= prev, "not monotonic: r={r} a={a} d={d} prev={prev}");
+                prev = d;
+            }
+        }
+    }
+
+    #[test]
+    fn negative_slack_is_rejected_not_panicked() {
+        // reserve below a side's outstanding shares → fail closed.
+        assert!(quote_fpmm(5, 10, 0, 1, Side::Up).is_err());
+        assert!(quote_fpmm(5, 0, 10, 1, Side::Down).is_err());
+    }
+
+    #[test]
+    fn extreme_inputs_fail_closed() {
+        // Δ_curve > u64::MAX → Err (no wrap); tiny trade on a huge pool → Ok(1).
+        assert!(quote_fpmm(u64::MAX, 0, 0, u64::MAX, Side::Up).is_err());
+        assert_eq!(quote_fpmm(u64::MAX, 0, 0, 1, Side::Up).unwrap(), 1);
+        // Empty side: buyer mints exactly the deposit at $1.
+        assert_eq!(quote_fpmm(USDC, USDC, 0, USDC, Side::Up).unwrap(), USDC);
     }
 }

@@ -164,11 +164,17 @@ impl Market {
 /// P0 uses the FPMM (fixed-product) adapter; all USDC lives in the pool's
 /// token vault (`[b"pool_vault", market]`, authority = this PDA).
 ///
-/// **Solvency invariant** (maintained by `amm/fpmm.rs`, checked at S3):
-/// `reserve >= max(up_cost + down_cost, up_shares, down_shares)` at all
-/// times — so a Push refunds every stake, and the winning side's `$1/share`
-/// is always coverable. The treasury fee slice is swept at settlement
-/// capped so the invariant survives it.
+/// **Solvency invariant** (maintained by `amm/fpmm.rs`):
+/// * while the market is open: `reserve >= max(up_cost + down_cost,
+///   up_shares, down_shares)` — a Push refunds every stake, and either side's
+///   `$1/share` is always coverable;
+/// * after a decisive settle: `reserve >= max(up_cost + down_cost,
+///   winning_shares)` — the losing side's shares are worthless from then on,
+///   so only the refund floor and the winner's payout must stay covered.
+///
+/// The treasury fee slice is swept at settlement capped at
+/// `reserve − max(up_cost + down_cost, winning_shares)` so the post-settle
+/// invariant survives the sweep.
 #[account]
 #[derive(InitSpace)]
 pub struct Pool {

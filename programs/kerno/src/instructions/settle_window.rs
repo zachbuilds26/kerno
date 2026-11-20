@@ -126,18 +126,17 @@ pub fn settle_window(ctx: Context<SettleWindow>, window_id: u64) -> Result<()> {
     let pool = &mut ctx.accounts.pool;
     let mut sweep: u64 = 0;
     if outcome != Outcome::Push {
-        let winner_shares = match outcome {
-            Outcome::Up => market.up_shares,
-            Outcome::Down => market.down_shares,
-            _ => 0,
-        };
-        // reserve must remain ≥ max(up_cost + down_cost, winner_shares) after
-        // the sweep, so the documented invariant survives settlement.
-        // saturating → 0 headroom if the invariant is already broken → sweep nothing.
-        let refund_floor = market.up_cost.saturating_add(market.down_cost);
-        let floor = winner_shares.max(refund_floor);
-        let headroom = pool.reserve.saturating_sub(floor);
-        sweep = pool.pending_treasury_fees.min(headroom);
+        sweep = sweep_cap(
+            pool.reserve,
+            pool.pending_treasury_fees,
+            market.up_cost,
+            market.down_cost,
+            match outcome {
+                Outcome::Up => market.up_shares,
+                Outcome::Down => market.down_shares,
+                _ => 0,
+            },
+        );
         pool.reserve = pool.reserve.saturating_sub(sweep);
     }
     // On Push: pending fees are zeroed but stay in the reserve → refunds
@@ -183,6 +182,16 @@ pub fn settle_window(ctx: Context<SettleWindow>, window_id: u64) -> Result<()> {
         sweep
     );
     Ok(())
+}
+
+/// Treasury sweep for a decisive settle: take as much of the pending fee as
+/// possible while leaving `reserve >= max(up_cost + down_cost, winner_shares)`
+/// behind. Saturating headroom yields 0 in a (should-be-impossible) broken
+/// state, so settlement still succeeds and simply sweeps nothing.
+fn sweep_cap(reserve: u64, pending: u64, up_cost: u64, down_cost: u64, winner_shares: u64) -> u64 {
+    let refund_floor = up_cost.saturating_add(down_cost);
+    let floor = winner_shares.max(refund_floor);
+    pending.min(reserve.saturating_sub(floor))
 }
 
 /// Compares two Pyth prices at different exponents using checked `i128`
@@ -260,5 +269,32 @@ mod tests {
     #[test]
     fn absurd_exponent_gap_is_rejected() {
         assert!(classify(1, 0, 1, -30).is_err());
+    }
+
+    #[test]
+    fn sweep_never_breaks_the_post_settle_invariant() {
+        // Audit F1 state: reserve 3.0M, UP 1.5M, DOWN 2.333M, 1.0M cost/side,
+        // 666_668 pending treasury fees. Up wins.
+        let (reserve, up, _down, cost) = (3_000_000u64, 1_500_000u64, 2_333_333u64, 1_000_000u64);
+        let pending = 666_668;
+        let sweep = sweep_cap(reserve, pending, cost, cost, up);
+        assert_eq!(sweep, pending, "whole pending slice fits");
+        let after = reserve - sweep;
+        assert!(after >= up, "winner must stay covered");
+        assert!(after >= cost + cost, "refund floor must stay covered");
+
+        // Pending larger than the headroom → sweep only the headroom.
+        let big = 5_000_000;
+        let sweep = sweep_cap(reserve, big, cost, cost, up);
+        assert_eq!(sweep, reserve - (cost + cost));
+        assert_eq!(reserve - sweep, cost + cost, "floor left exactly intact");
+
+        // Winner side larger than the refund floor → winner is the binding cap.
+        let sweep = sweep_cap(reserve, big, 0, 0, 2_900_000);
+        assert_eq!(sweep, 100_000);
+        assert_eq!(reserve - sweep, 2_900_000);
+
+        // Already-broken state → sweep nothing, still settle.
+        assert_eq!(sweep_cap(1_000, 1_000, 2_000, 0, 0), 0);
     }
 }
