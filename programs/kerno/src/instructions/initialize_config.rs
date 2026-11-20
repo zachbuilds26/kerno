@@ -5,7 +5,9 @@ use anchor_spl::token::{Mint, Token, TokenAccount};
 
 use crate::errors::KernoError;
 use crate::events::ConfigInitialized;
-use crate::state::{Config, SPONSOR_SEED, CONFIG_SEED, TREASURY_SEED};
+use crate::state::{
+    Config, BONUS_VAULT_SEED, CONFIG_SEED, SPONSOR_SEED, TREASURY_SEED,
+};
 
 #[derive(Accounts)]
 pub struct InitializeConfig<'info> {
@@ -47,6 +49,19 @@ pub struct InitializeConfig<'info> {
     )]
     pub sponsor_vault: Account<'info, TokenAccount>,
 
+    /// Signup-bonus reserve: `[b"bonus_vault", config]`, authority = config PDA.
+    /// Funded from the platform's collateral supply — deliberately NOT the
+    /// AMM pool, whose `reserve` must keep backing outstanding shares.
+    #[account(
+        init,
+        payer = authority,
+        seeds = [BONUS_VAULT_SEED, config.key().as_ref()],
+        bump,
+        token::mint = usdc_mint,
+        token::authority = config
+    )]
+    pub bonus_vault: Account<'info, TokenAccount>,
+
     pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }
@@ -58,6 +73,7 @@ pub struct InitializeConfig<'info> {
 /// * `pyth_feed_id`  — 32-byte Pyth BTC/USD feed id (the ONLY trusted feed)
 /// * `pm_amm_program`— PREDICTSpark pm-AMM program id (zero until P1 wires it)
 /// * `gas_sponsor`   — whether the sponsor co-signs user transactions
+/// * `bonus_amount`  — USDC a fresh wallet may claim once ($100 = 100_000_000)
 pub fn initialize_config(
     ctx: Context<InitializeConfig>,
     fee_bps: u16,
@@ -66,6 +82,7 @@ pub fn initialize_config(
     pyth_feed_id: [u8; 32],
     pm_amm_program: Pubkey,
     gas_sponsor: bool,
+    bonus_amount: u64,
 ) -> Result<()> {
     require!(fee_bps > 0, KernoError::ZeroFee);
     require!(
@@ -87,9 +104,13 @@ pub fn initialize_config(
     config.lp_bps = lp_bps;
     config.treasury_bps = treasury_bps;
     config.gas_sponsor = gas_sponsor;
+    config.bonus_amount = bonus_amount;
+    config.bonus_enabled = bonus_amount > 0;
+    config.bonus_claimed = 0;
     config.bump = ctx.bumps.config;
     config.treasury_bump = ctx.bumps.treasury;
     config.sponsor_bump = ctx.bumps.sponsor_vault;
+    config.bonus_vault_bump = ctx.bumps.bonus_vault;
     config.windows_opened = 0;
 
     emit!(ConfigInitialized {

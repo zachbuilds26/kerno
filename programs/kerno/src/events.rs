@@ -89,6 +89,16 @@ pub struct ConfigInitialized {
     pub treasury_bps: u16,
 }
 
+/// A wallet took the one-time signup bonus ($100 by default).
+#[event]
+pub struct BonusClaimed {
+    pub user: Pubkey,
+    pub amount: u64,
+    pub claimed_at: i64,
+    /// Running total of wallets that have claimed.
+    pub total_claims: u64,
+}
+
 /// Convenience: current market status as u8 for logs.
 pub fn status_u8(s: MarketStatus) -> u8 {
     match s {

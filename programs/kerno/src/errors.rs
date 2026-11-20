@@ -53,6 +53,10 @@ pub enum KernoError {
     #[msg("Insufficient pool liquidity for this fill")]
     InsufficientLiquidity,
 
+    // ── Signup bonus ───────────────────────────────────────────────────────
+    #[msg("Signup bonus is disabled or unconfigured")]
+    BonusDisabled,
+
     // ── AMM / math ─────────────────────────────────────────────────────────
     #[msg("Arithmetic overflow")]
     Overflow,

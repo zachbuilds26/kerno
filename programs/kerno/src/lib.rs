@@ -16,7 +16,8 @@ declare_id!("9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m");
 /// Window id: `unix_ts / 900` (15-minute windows aligned to the clock).
 ///
 /// S1 core loop: initialize_config, open_window, buy, settle_window, claim,
-/// add_liquidity (seed). S2 adds sell, remove_liquidity, collect_fees, sponsorship.
+/// add_liquidity (seed), claim_bonus ($100 signup). S2 adds sell,
+/// remove_liquidity, collect_fees, sponsorship.
 #[program]
 pub mod kerno {
     use super::*;
@@ -30,6 +31,7 @@ pub mod kerno {
         pyth_feed_id: [u8; 32],
         pm_amm_program: Pubkey,
         gas_sponsor: bool,
+        bonus_amount: u64,
     ) -> Result<()> {
         instructions::initialize_config::initialize_config(
             ctx,
@@ -39,6 +41,7 @@ pub mod kerno {
             pyth_feed_id,
             pm_amm_program,
             gas_sponsor,
+            bonus_amount,
         )
     }
 
@@ -65,5 +68,10 @@ pub mod kerno {
     /// Seed an open window's pool with USDC (1:1 LP shares in S1).
     pub fn add_liquidity(ctx: Context<AddLiquidity>, amount: u64) -> Result<()> {
         instructions::add_liquidity::add_liquidity(ctx, amount)
+    }
+
+    /// One-time $100 signup USDC, paid from the BonusVault (never the pool).
+    pub fn claim_bonus(ctx: Context<ClaimBonus>) -> Result<()> {
+        instructions::claim_bonus::claim_bonus(ctx)
     }
 }

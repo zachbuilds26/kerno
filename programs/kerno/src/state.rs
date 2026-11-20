@@ -39,6 +39,13 @@ pub const POOL_SEED: &[u8] = b"pool";
 pub const POOL_VAULT_SEED: &[u8] = b"pool_vault";
 pub const POSITION_SEED: &[u8] = b"position";
 pub const LP_SEED: &[u8] = b"lp";
+/// Signup-bonus vault token account: `[b"bonus_vault", config]`.
+pub const BONUS_VAULT_SEED: &[u8] = b"bonus_vault";
+/// One claim record per wallet: `[b"bonus", user]`.
+pub const BONUS_SEED: &[u8] = b"bonus";
+
+/// Default signup bonus: $100 (6 decimals).
+pub const DEFAULT_BONUS_AMOUNT: u64 = 100_000_000;
 
 /// One-time platform configuration. PDA: `[b"config"]`.
 #[account]
@@ -60,10 +67,17 @@ pub struct Config {
     pub treasury_bps: u16,
     /// When false, the sponsor will not co-sign user transactions.
     pub gas_sponsor: bool,
+    /// USDC a fresh wallet can claim once from the BonusVault ($100).
+    pub bonus_amount: u64,
+    /// Master switch for the signup bonus (admin can freeze it).
+    pub bonus_enabled: bool,
+    /// Wallets that have claimed — UI stats + a rough sybil cost signal.
+    pub bonus_claimed: u64,
     /// PDA bumps — cached so every instruction derives with one `invoke` call.
     pub bump: u8,
     pub treasury_bump: u8,
     pub sponsor_bump: u8,
+    pub bonus_vault_bump: u8,
     /// Number of windows opened through this config (stats for the UI).
     pub windows_opened: u64,
 }
@@ -244,4 +258,18 @@ impl Position {
             Outcome::Pending => 0,
         }
     }
+}
+
+/// Proof that a wallet took the signup bonus. PDA: `[b"bonus", user]`.
+///
+/// The PDA is created with `init` (not `init_if_needed`), so a wallet can
+/// claim exactly once — forever, and across every market.
+#[account]
+#[derive(InitSpace)]
+pub struct BonusClaim {
+    pub user: Pubkey,
+    pub amount: u64,
+    /// When it was claimed (unix seconds).
+    pub claimed_at: i64,
+    pub bump: u8,
 }

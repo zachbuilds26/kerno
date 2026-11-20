@@ -33,7 +33,7 @@ Pyth proves it, and pm-AMM prices it.
 | Chain / cluster | Solana, **devnet** (explicitly allowed; no mainnet funds) |
 | Program framework | **Anchor (Rust)**, latest stable |
 | Oracle | **Pyth Network** pull oracle (BTC/USD), verified on-chain |
-| Collateral | **USDC** — Circle devnet faucet (fallback: mock SPL mint) |
+| Collateral | **USDC** — custom 6-dec SPL mint on devnet (`BDVBJrse…LTLs2`, $5M supply; Circle faucet's 20/2h cap is unusable for a $5M vault) |
 | Pricing engine | **PREDICTSpark pm-AMM** (bounty) → fallback: fixed-product binary AMM (FPMM) behind same trait |
 | Window length | **900s (15 min)**, aligned to clock: `window_id = unix_ts / 900` |
 | Platform fee | **100 bps (1%) on every fill** |

@@ -21,7 +21,7 @@
  *
  * Environment blockers it checks for (exit code 2):
  * - SOL: admin ≥ 0.3, demo ≥ 0.1 (faucet.solana.com or `devnet-pow mine`)
- * - USDC: admin ≥ 4.9M (seed), demo ≥ 2×2 (two buys) — custom devnet SPL mint
+ * - USDC: admin ≥ 4.4M (seed), demo ≥ 2×2 (two buys) — custom devnet SPL mint
  *   `BDVBJrse…LTLs2` (6 decimals, 5M supply, admin = mint authority), so the
  *   vault can actually be sized like the real product instead of the faucet's
  *   20-USDC / 2h cap.
@@ -41,6 +41,7 @@ import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
   getAssociatedTokenAddressSync,
   createAssociatedTokenAccountIdempotentInstruction,
+  createTransferInstruction,
 } from "@solana/spl-token";
 import { PriceServiceConnection } from "@pythnetwork/price-service-client";
 import {
@@ -236,6 +237,15 @@ async function main() {
     [Buffer.from("sponsor"), configPda.toBuffer()],
     programId,
   )[0];
+  const bonusVaultPda = PublicKey.findProgramAddressSync(
+    [Buffer.from("bonus_vault"), configPda.toBuffer()],
+    programId,
+  )[0];
+
+  // $5M supply split: $500k signup bonuses (5,000 wallets × $100),
+  // $4.4M AMM pool seed, the rest stays with the admin for tests.
+  const BONUS_AMOUNT = 100_000_000; // $100
+  const BONUS_BUDGET = 500_000_000_000; // $500k
 
   // ── 2. initialize_config (skip if exists) ─────────────────────────
   const configInfo = await connection.getAccountInfo(configPda);
@@ -252,6 +262,7 @@ async function main() {
           Array.from(feedIdBuf),
           PublicKey.default, // pm-AMM wired in S2
           false,              // gas sponsorship in S2
+          new anchor.BN(BONUS_AMOUNT),
         )
         .accountsStrict({
           authority: admin.publicKey,
@@ -259,6 +270,7 @@ async function main() {
           usdcMint: USDC_MINT,
           treasury: treasuryPda,
           sponsorVault: sponsorVaultPda,
+          bonusVault: bonusVaultPda,
           tokenProgram: TOKEN_PROGRAM_ID,
           systemProgram: SystemProgram.programId,
         })
@@ -270,6 +282,85 @@ async function main() {
     }
   } else {
     log("initialize_config already done");
+  }
+
+  // ── 2b. signup bonus: fund the vault, claim $100 as the demo ──────
+  // The bonus is paid from its own PDA vault, never from a market's
+  // pool.reserve (which must keep backing every outstanding share).
+  {
+    const vaultBal = await connection
+      .getTokenAccountBalance(bonusVaultPda)
+      .catch(() => null);
+    const have = Number(vaultBal?.value?.amount ?? 0);
+    if (have < BONUS_BUDGET) {
+      const adminAta = await ensureUsdcAta(connection, admin, admin);
+      const top = BONUS_BUDGET - have;
+      const sig = await sendAndConfirmTransaction(
+        connection,
+        new Transaction().add(
+          createTransferInstruction(adminAta, bonusVaultPda, admin.publicKey, top),
+        ),
+        [admin],
+      );
+      log("funded bonus vault", `+${top / 1e6} USDC sig=${sig.slice(0, 16)}…`);
+    } else {
+      log("bonus vault funded", `${have / 1e6} USDC`);
+    }
+
+    const demoAta = await ensureUsdcAta(connection, demo, admin);
+    const bonusClaimPda = PublicKey.findProgramAddressSync(
+      [Buffer.from("bonus"), demo.publicKey.toBuffer()],
+      programId,
+    )[0];
+
+    const claimAccounts = {
+      user: demo.publicKey,
+      config: configPda,
+      bonusVault: bonusVaultPda,
+      userUsdc: demoAta,
+      bonusClaim: bonusClaimPda,
+      tokenProgram: TOKEN_PROGRAM_ID,
+      systemProgram: SystemProgram.programId,
+    };
+
+    if (!(await connection.getAccountInfo(bonusClaimPda))) {
+      const before = Number(
+        (await connection.getTokenAccountBalance(demoAta)).value.amount,
+      );
+      try {
+        const sig = await program.methods
+          .claimBonus()
+          .accountsStrict(claimAccounts)
+          .signers([demo])
+          .rpc();
+        const after = Number(
+          (await connection.getTokenAccountBalance(demoAta)).value.amount,
+        );
+        if (after - before !== BONUS_AMOUNT) {
+          fail("claim_bonus payout", `expected +${BONUS_AMOUNT}, got +${after - before}`);
+        }
+        log("claim_bonus", `demo +$${BONUS_AMOUNT / 1e6} sig=${sig.slice(0, 16)}…`);
+      } catch (e) {
+        fail("claim_bonus", e);
+      }
+
+      // A second claim must be impossible — the claim PDA already exists.
+      let doubleClaimed = false;
+      try {
+        await program.methods
+          .claimBonus()
+          .accountsStrict(claimAccounts)
+          .signers([demo])
+          .rpc();
+        doubleClaimed = true;
+      } catch {
+        /* expected: AccountAlreadyInitialized */
+      }
+      if (doubleClaimed) fail("claim_bonus replay", "second claim succeeded");
+      log("claim_bonus replay blocked", "one claim per wallet");
+    } else {
+      log("claim_bonus already done");
+    }
   }
 
   // ── 3. open_window (current window) + Pyth OPEN ──────────────────
@@ -329,9 +420,9 @@ async function main() {
   }
 
   // ── 4. add_liquidity (seed) ───────────────────────────────────────
-  // The vault IS the pool.reserve. Admin holds 5M minus the 100 sent to
-  // the demo wallet, so seed 4.9M and keep the rest for trade tests.
-  const SEED = 4_900_000_000_000; // 4.9M tokens (6 dec) — the ~$5M vault
+  // The vault IS the pool.reserve. Admin holds 5M minus the 500k bonus
+  // budget and the 100 sent to the demo wallet → seed 4.4M.
+  const SEED = 4_400_000_000_000; // 4.4M tokens (6 dec) — the ~$5M vault
   const adminUsdc = await ensureUsdcAta(connection, admin, admin);
   const usdcBal = await connection.getTokenAccountBalance(adminUsdc).catch(() => null);
   if (!usdcBal || Number(usdcBal.value.amount) < SEED) {

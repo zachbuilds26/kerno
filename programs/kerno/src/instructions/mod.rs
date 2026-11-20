@@ -8,13 +8,15 @@
 //! | 4 | `settle_window`          | anyone | S1     |
 //! | 5 | `claim`                  | user   | S1     |
 //! | 6 | `add_liquidity`          | LP     | S1 (seed) |
-//! | 7 | `remove_liquidity`       | LP     | S2     |
-//! | 8 | `sell`                   | user   | S2     |
-//! | 9 | `collect_fees`           | admin  | S2     |
+//! | 7 | `claim_bonus`            | user   | S1 (signup) |
+//! | 8 | `remove_liquidity`       | LP     | S2     |
+//! | 9 | `sell`                   | user   | S2     |
+//! | 10| `collect_fees`           | admin  | S2     |
 
 pub mod add_liquidity;
 pub mod buy;
 pub mod claim;
+pub mod claim_bonus;
 pub mod initialize_config;
 pub mod open_window;
 pub mod settle_window;
@@ -29,6 +31,7 @@ pub mod settle_window;
 pub use add_liquidity::*;
 pub use buy::*;
 pub use claim::*;
+pub use claim_bonus::*;
 pub use initialize_config::*;
 pub use open_window::*;
 pub use settle_window::*;
