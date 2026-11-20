@@ -6,11 +6,12 @@
 //! - close update must be OUR feed, fresh, and published AT/AFTER window_end
 //! - open/close exponents are aligned with checked `i128` math before compare
 //! - treasury sweep only on a decisive outcome, capped so
-//!   `reserve >= winner_shares` always survives it
+//!   `reserve >= max(up_cost + down_cost, winner_shares)` always survives it
 //! - on a Push the pending treasury slice stays in the pool → fee reversal
 
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
+use pyth_solana_receiver_sdk::error::GetPriceError;
 use pyth_solana_receiver_sdk::price_update::PriceUpdateV2;
 
 use crate::errors::KernoError;
@@ -95,7 +96,10 @@ pub fn settle_window(ctx: Context<SettleWindow>, window_id: u64) -> Result<()> {
         .get_price_no_older_than(&clock, MAX_PRICE_AGE_SECONDS, feed_id)
         .map_err(|e| {
             msg!("pyth close price rejected: {}", e);
-            error!(KernoError::PriceTooOld)
+            match e {
+                GetPriceError::MismatchedFeedId => error!(KernoError::WrongFeedId),
+                _ => error!(KernoError::PriceTooOld),
+            }
         })?;
     require!(
         price.publish_time >= ctx.accounts.market.window_end,
@@ -127,9 +131,12 @@ pub fn settle_window(ctx: Context<SettleWindow>, window_id: u64) -> Result<()> {
             Outcome::Down => market.down_shares,
             _ => 0,
         };
-        // reserve must remain ≥ winner_shares after the sweep.
+        // reserve must remain ≥ max(up_cost + down_cost, winner_shares) after
+        // the sweep, so the documented invariant survives settlement.
         // saturating → 0 headroom if the invariant is already broken → sweep nothing.
-        let headroom = pool.reserve.saturating_sub(winner_shares);
+        let refund_floor = market.up_cost.saturating_add(market.down_cost);
+        let floor = winner_shares.max(refund_floor);
+        let headroom = pool.reserve.saturating_sub(floor);
         sweep = pool.pending_treasury_fees.min(headroom);
         pool.reserve = pool.reserve.saturating_sub(sweep);
     }

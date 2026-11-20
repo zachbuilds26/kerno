@@ -21,9 +21,10 @@
  *
  * Environment blockers it checks for (exit code 2):
  * - SOL: admin ≥ 0.3, demo ≥ 0.1 (faucet.solana.com or `devnet-pow mine`)
- * - USDC: admin ≥ 15 (seed), demo ≥ 5 (two buys) — Circle devnet faucet
- *   (faucet.circle.com gives 20 USDC / 2h / network, so one claim per wallet
- *   covers these amounts)
+ * - USDC: admin ≥ 4.9M (seed), demo ≥ 2×2 (two buys) — custom devnet SPL mint
+ *   `BDVBJrse…LTLs2` (6 decimals, 5M supply, admin = mint authority), so the
+ *   vault can actually be sized like the real product instead of the faucet's
+ *   20-USDC / 2h cap.
  */
 import * as anchor from "@coral-xyz/anchor";
 import {
@@ -52,8 +53,10 @@ import { join, resolve } from "node:path";
 
 // ─── Config (mirrors .env) ──────────────────────────────────────────
 const RPC_URL = process.env.RPC_URL ?? "https://api.devnet.solana.com";
+// Custom devnet token mint, deployed via spl-token (see .env). 6 decimals;
+// admin's whole supply = 5,000,000.00 = $5M seed for the FPMM pool.
 const USDC_MINT = new PublicKey(
-  "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+  "BDVBJrse1k68UVCkshdMqtbcmXYiAhkvnF4BRm7LTLs2",
 );
 const FEED_ID =
   "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43";
@@ -326,13 +329,14 @@ async function main() {
   }
 
   // ── 4. add_liquidity (seed) ───────────────────────────────────────
-  // Sized to fit the Circle faucet's 20-USDC / 2h limit.
-  const SEED = 15_000_000; // 15 USDC
+  // The vault IS the pool.reserve. Admin holds 5M minus the 100 sent to
+  // the demo wallet, so seed 4.9M and keep the rest for trade tests.
+  const SEED = 4_900_000_000_000; // 4.9M tokens (6 dec) — the ~$5M vault
   const adminUsdc = await ensureUsdcAta(connection, admin, admin);
   const usdcBal = await connection.getTokenAccountBalance(adminUsdc).catch(() => null);
   if (!usdcBal || Number(usdcBal.value.amount) < SEED) {
-    console.log("  ! admin USDC below seed amount — fetch from Circle faucet first:");
-    console.log("    https://faucet.circle.com (devnet, mint 4zMMC…ncDU)");
+    console.log("  ! admin USDC below seed amount — top up via `spl-token mint`:");
+    console.log(`    mint authority (admin): ${admin.publicKey.toBase58()}`);
     console.log(
       `    need ≥ ${SEED / 1e6} USDC, have ${usdcBal ? Number(usdcBal.value.amount) / 1e6 : 0}`,
     );

@@ -6,6 +6,7 @@
 
 use anchor_lang::prelude::*;
 use anchor_spl::token::{Mint, Token, TokenAccount};
+use pyth_solana_receiver_sdk::error::GetPriceError;
 use pyth_solana_receiver_sdk::price_update::PriceUpdateV2;
 
 use crate::errors::KernoError;
@@ -60,6 +61,10 @@ pub struct OpenWindow<'info> {
     )]
     pub pool_vault: Account<'info, TokenAccount>,
 
+    /// Must be THE configured collateral mint — otherwise the pool vault
+    /// would be denominated in an attacker-chosen token and the window
+    /// would be untradeable (LP funds trapped until S2 withdrawals).
+    #[account(constraint = usdc_mint.key() == config.usdc_mint @ KernoError::WrongMint)]
     pub usdc_mint: Account<'info, Mint>,
 
     pub token_program: Program<'info, Token>,
@@ -88,7 +93,10 @@ pub fn open_window(ctx: Context<OpenWindow>, window_id: u64) -> Result<()> {
         .get_price_no_older_than(&clock, MAX_PRICE_AGE_SECONDS, feed_id)
         .map_err(|e| {
             msg!("pyth open price rejected: {}", e);
-            error!(KernoError::PriceTooOld)
+            match e {
+                GetPriceError::MismatchedFeedId => error!(KernoError::WrongFeedId),
+                _ => error!(KernoError::PriceTooOld),
+            }
         })?;
 
     // Effects — market record (immutable oracle fields from here on).

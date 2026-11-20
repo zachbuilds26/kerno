@@ -97,13 +97,14 @@ pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
 
     // ── Fee split (checked math; u128 intermediate) ────────────────────
     let cfg = &ctx.accounts.config;
-    let fee_total = mul_bps(amount_in, cfg.fee_bps)?;
+    // Each slice floors independently, so the sum can land one unit below
+    // floor(amount × fee_bps) (e.g. 9_999 in at 50/50). The slices are what
+    // the pool actually accrues, so they define the fee actually taken.
     let lp_fee = mul_bps(amount_in, cfg.lp_bps)?;
     let treasury_fee = mul_bps(amount_in, cfg.treasury_bps)?;
-    require!(
-        lp_fee + treasury_fee == fee_total,
-        KernoError::InvalidFeeSplit
-    );
+    let fee_total = lp_fee
+        .checked_add(treasury_fee)
+        .ok_or(KernoError::Overflow)?;
 
     // ── AMM quote ──────────────────────────────────────────────────────
     let market = &ctx.accounts.market;
