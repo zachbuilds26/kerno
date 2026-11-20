@@ -32,9 +32,18 @@ Control → Off (UI), reboot once more.
 
 ## Resume order
 1. Verify SAC off (above).
-2. `cargo test --lib` in C:\Users\Emmanuel\kerno (fpmm + classify unit tests).
-3. Fix any S1 compile errors; then `anchor build --tools-version v1.57`.
-4. platform-tools → anchor build → deploy to devnet → scripts/e2e.ts.
-5. Circle USDC faucet: https://faucet.circle.com (20 USDC/address/2h,
-   Solana Devnet, mint 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU).
-   e2e needs ~15 USDC admin (seed) + ~4 USDC demo (buys).
+2. `cargo test --lib` in C:\Users\Emmanuel\kerno — 17 tests (FPMM properties,
+   sweeps, classify).
+3. Build: **`pwsh -File scripts\ci-build.ps1`** — builds in GitHub Actions
+   (`zachbuilds26/kerno`, private) and drops `target/deploy/kerno.so` +
+   `target/idl/kerno.json` locally. The local `anchor build` is still blocked
+   on missing Windows SDK import libs (`kernel32.lib`) — the MSVC-hosted
+   Solana toolchain needs them even though the default `rustc` host is GNU.
+4. `pwsh -File scripts\deploy.ps1` → devnet deploy under
+   `9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m`.
+5. `npx tsx scripts/e2e.ts` (~15–20 min: waits for a real window boundary).
+6. Collateral: **custom devnet mint** `BDVBJrse1k68UVCkshdMqtbcmXYiAhkvnF4BRm7LTLs2`
+   (6 decimals, 5M supply, admin = mint authority, admin ATA
+   `FGbUBPQQb1mK6QWzgZ1JVbBnEUwNNTBWBjXjwZE5urMA`). Circle's faucet
+   (20 USDC/2h, mint `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`) is no
+   longer used. e2e seeds 4.9M and the demo wallet holds 100.
