@@ -71,9 +71,27 @@ Program: `kerno` · Cluster: devnet · Reviewer(s): ___
 
 ## 4. Findings log
 
+Three independent pre-deployment audits were run on the S1 program on
+2026-11-20 (FPMM math/solvency · accounts/authz/fees · lifecycle/oracle +
+e2e cross-check). No CRITICAL or HIGH findings. All actionable items are
+fixed and regression-tested.
+
 | # | Severity | Description | Status |
 |---|---|---|---|
-| | | | |
+| M1 | MEDIUM | `open_window` did not pin `usdc_mint` to `config.usdc_mint` — an attacker-supplied mint could brick the window and trap LP deposits until S2 withdrawals | **Fixed** (`constraint = usdc_mint.key() == config.usdc_mint @ WrongMint`) |
+| L1 | LOW | `buy` required `lp_fee + treasury_fee == floor(amount × fee_bps)`; floor division makes the sum one unit short for ~half of all amounts (e.g. 9 999 in at 50/50), reverting valid buys | **Fixed** (fee = the two slices; `checked_add`) |
+| F1 | LOW | Treasury sweep could leave `reserve < losing_shares`, breaking the documented "at all times" invariant (payouts were always safe) | **Fixed** + regression test (`sweep_cap`), invariant restated per phase in `state.rs` |
+| L2 | LOW | All Pyth SDK errors were flattened to `PriceTooOld`, hiding `MismatchedFeedId` / unverified updates | **Fixed** (`MismatchedFeedId → WrongFeedId`) |
+| F1b | MEDIUM (by design) | Settle requires a Pyth update published **at/after** `window_end`; a quiet feed stalls settlement until the next publish | **Documented** in `docs/keeper-runbook.md` (fail-closed by design; keeper retries) |
+| F2 | INFO | `quote_fpmm` returns `Err(Overflow)` instead of clamping on `u64::MAX`-scale pools | Accepted (unreachable size, fails closed) |
+| F3 | INFO | Weak/tautological FPMM tests; dead `is_settleable`, `status_u8`, `FeesCollected` | **Fixed** (7 new property tests); dead code left for S2 |
+
+Verified-safe highlights: every PDA is seed-pinned (`init`/`init_if_needed`
+reuse paths re-check owner + market), Pyth accounts are owner-checked by
+Anchor and feed-id-checked by the SDK with `VerificationLevel::Full` and a
+30 s freshness bound at both open and settle, the state machine is one-way
+(`Open → Settled`, terminal), claims are one-shot with effects before
+transfer, and all value math is `u128`-checked with rounding favoring the pool.
 
 ## 5. Sign-off
 

@@ -20,7 +20,7 @@ jobs:
 
       - name: Install Solana CLI (Agave 4.3.2)
         run: |
-          curl -sSfL https://release.anza.xyz/v4.3.2/install | sh -s -- -y
+          curl -sSfL https://release.anza.xyz/v4.3.2/install | sh -s
           echo "$HOME/.local/share/solana/install/active_release/bin" >> "$GITHUB_PATH"
 
       - name: Install Anchor 0.32.3 (prebuilt binary)
