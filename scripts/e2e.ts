@@ -438,7 +438,13 @@ async function main() {
 
   // ── 7. claim (demo) ───────────────────────────────────────────────
   try {
-    const marketAcc: any = await program.account.market.fetch(marketPda);
+    // The IDL is loaded as a generic `anchor.Idl`, so tsc can't see the
+    // generated `market` account getter — cast the namespace (runtime is fine).
+    const accounts = program.account as unknown as Record<
+      string,
+      { fetch: (address: PublicKey) => Promise<unknown> }
+    >;
+    const marketAcc: any = await accounts.market.fetch(marketPda);
     const outcome = marketAcc.outcome;
     const outcomeName = (
       typeof outcome === "object" ? Object.keys(outcome)[0] : String(outcome)
