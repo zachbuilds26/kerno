@@ -171,6 +171,9 @@ Responsive: mobile-first, verified at 360 / 768 / 1440 px before launch.
 | 6 | `sell(side, shares)` | user | P1 | early exit at AMM price before close |
 | 7 | `add_liquidity` / `remove_liquidity` | LP | P1 | LP shares; 50 bps fee accrues to pool |
 | 8 | `collect_fees()` | admin | P1 | treasury → platform wallet |
+| 9 | `claim_bonus()` | user | P0 | one-time **$100** signup USDC from the dedicated `BonusVault` PDA (`[b"bonus_vault", config]`), one `BonusClaim` PDA per wallet — **never** from a pool's `reserve` |
+
+**$5M devnet supply split:** $500k → `BonusVault` (5,000 signups × $100), $4.4M → AMM pool seed, ~$100k → admin (tests/faucet top-ups). The bonus vault is a hard budget: when it empties, claims fail; sybil resistance across multiple wallets is devnet-accepted.
 
 ### 4.4 AMM layer (adapter pattern)
 
