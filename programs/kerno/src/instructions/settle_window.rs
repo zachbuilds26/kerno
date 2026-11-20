@@ -16,12 +16,9 @@ use pyth_solana_receiver_sdk::price_update::PriceUpdateV2;
 use crate::errors::KernoError;
 use crate::events::Settled;
 use crate::state::{
-    Config, Market, MarketStatus, Outcome, Pool, CONFIG_SEED, MARKET_SEED, POOL_SEED,
+    Config, Market, MarketStatus, Outcome, Pool, MAX_PRICE_AGE_SECONDS, MARKET_SEED, POOL_SEED,
     POOL_VAULT_SEED, TREASURY_SEED,
 };
-
-/// Max age of the Pyth update accepted at settlement.
-pub const MAX_PRICE_AGE_SECONDS: u64 = 30;
 
 #[derive(Accounts)]
 #[instruction(window_id: u64)]
@@ -131,10 +128,8 @@ pub fn settle_window(ctx: Context<SettleWindow>, window_id: u64) -> Result<()> {
             _ => 0,
         };
         // reserve must remain ≥ winner_shares after the sweep.
-        let headroom = pool
-            .reserve
-            .checked_sub(winner_shares)
-            .unwrap_or(0); // 0 if invariant already broken → sweep nothing
+        // saturating → 0 headroom if the invariant is already broken → sweep nothing.
+        let headroom = pool.reserve.saturating_sub(winner_shares);
         sweep = pool.pending_treasury_fees.min(headroom);
         pool.reserve = pool.reserve.saturating_sub(sweep);
     }

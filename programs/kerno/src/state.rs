@@ -24,6 +24,12 @@ pub const LP_BPS: u64 = 50;
 /// Of the fee: 50 bps go to the Treasury.
 pub const TREASURY_BPS: u64 = 50;
 
+/// Max age of a Pyth update accepted at open/settlement (BTC trades 24/7,
+/// so 30s is generous while still rejecting stale feeds). Shared by
+/// `open_window` and `settle_window` — defined once to keep the glob
+/// re-exports in `instructions/mod.rs` unambiguous.
+pub const MAX_PRICE_AGE_SECONDS: u64 = 30;
+
 /// Seed prefixes.
 pub const CONFIG_SEED: &[u8] = b"config";
 pub const TREASURY_SEED: &[u8] = b"treasury";

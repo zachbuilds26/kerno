@@ -11,12 +11,9 @@ use pyth_solana_receiver_sdk::price_update::PriceUpdateV2;
 use crate::errors::KernoError;
 use crate::events::WindowOpened;
 use crate::state::{
-    Config, Market, MarketStatus, Outcome, Pool, MARKET_SEED, POOL_SEED, POOL_VAULT_SEED,
-    WINDOW_SECS,
+    Config, Market, MarketStatus, Outcome, Pool, MAX_PRICE_AGE_SECONDS, MARKET_SEED, POOL_SEED,
+    POOL_VAULT_SEED, WINDOW_SECS,
 };
-
-/// Max age of the Pyth update accepted at open (BTC trades 24/7).
-pub const MAX_PRICE_AGE_SECONDS: u64 = 30;
 
 #[derive(Accounts)]
 #[instruction(window_id: u64)]

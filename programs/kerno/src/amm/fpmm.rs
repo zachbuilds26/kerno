@@ -143,9 +143,12 @@ mod tests {
         let small = quote_fpmm(r, u, d, USDC, Side::Up).unwrap();
         let large = quote_fpmm(r, u, d, 500 * USDC, Side::Up).unwrap();
         // More dollars in → fewer shares per dollar → higher price.
+        // price = dollars/shares, so large must cost more per share:
+        //   (500·USDC)/large > USDC/small  ⟺  500·small > large  (exact, u128).
+        let small_per_dollar = (small as u128) * 500;
         assert!(
-            (large as f64 / (500 * USDC) as f64) > (small as f64 / USDC as f64),
-            "price did not rise: small={}, large={}",
+            small_per_dollar > large as u128,
+            "price did not rise: small={} shares/$, large={} shares/$",
             small,
             large
         );
@@ -208,9 +211,9 @@ mod tests {
         assert!(r >= u, "insolvent: reserve={r} up={u}");
         // Even after extreme imbalance, a follow-up DOWN buy stays covered.
         let dd = quote_fpmm(r, u, d, r, Side::Down).unwrap();
-        r += r; // note: r was reassigned above; recompute conservatively
+        r += r; // amount_in = r, so the reserve doubles
         d += dd;
-        let _ = d;
-        let _ = u;
+        assert!(r >= u, "insolvent after down buy: reserve={r} up={u}");
+        assert!(r >= d, "insolvent after down buy: reserve={r} down={d}");
     }
 }

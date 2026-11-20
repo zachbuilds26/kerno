@@ -1,0 +1,481 @@
+/**
+ * Kerno S1 end-to-end lifecycle test (devnet).
+ *
+ * DoD (BUILD_PLAN §6): faucet → init → open → seed → buy both sides →
+ * settle → claim — full lifecycle passes on devnet.
+ *
+ * Run:  npx tsx scripts/e2e.ts
+ *
+ * Design notes:
+ * - Uses the generated Anchor IDL (target/idl/kerno.json).
+ * - Pyth steps (open/settle) fetch a fresh BTC/USD VAA from Hermes and post
+ *   it via the Pyth receiver in the SAME transaction as the kerno crank
+ *   (the standard pull-oracle pattern — see docs/pyth-integration.md).
+ *   The receiver's transaction builder posts the update, appends the kerno
+ *   instruction, then closes the ephemeral price-update account to reclaim
+ *   rent — all in one atomic transaction.
+ * - window_id = floor(now / 900). `open_window` requires now inside the
+ *   window, so if we're within 45s of the boundary we wait for the next one.
+ * - The script is re-runnable: each step skips if already done (init/open),
+ *   and settle/claim simply fail fast with the on-chain error.
+ *
+ * Environment blockers it checks for (exit code 2):
+ * - SOL: admin ≥ 0.3, demo ≥ 0.1 (faucet.solana.com or `devnet-pow mine`)
+ * - USDC: admin ≥ 15 (seed), demo ≥ 5 (two buys) — Circle devnet faucet
+ *   (faucet.circle.com gives 20 USDC / 2h / network, so one claim per wallet
+ *   covers these amounts)
+ */
+import * as anchor from "@coral-xyz/anchor";
+import {
+  Connection,
+  Keypair,
+  PublicKey,
+  SystemProgram,
+  Transaction,
+  TransactionInstruction,
+  sendAndConfirmTransaction,
+} from "@solana/web3.js";
+import {
+  TOKEN_PROGRAM_ID,
+  ASSOCIATED_TOKEN_PROGRAM_ID,
+  getAssociatedTokenAddressSync,
+  createAssociatedTokenAccountIdempotentInstruction,
+} from "@solana/spl-token";
+import { PriceServiceConnection } from "@pythnetwork/price-service-client";
+import {
+  PythSolanaReceiver,
+  DEFAULT_RECEIVER_PROGRAM_ID,
+} from "@pythnetwork/pyth-solana-receiver";
+import { readFileSync, existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+
+// ─── Config (mirrors .env) ──────────────────────────────────────────
+const RPC_URL = process.env.RPC_URL ?? "https://api.devnet.solana.com";
+const USDC_MINT = new PublicKey(
+  "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+);
+const FEED_ID =
+  "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43";
+const HERMES = new PriceServiceConnection("https://hermes.pyth.network");
+const WINDOW_SECS = 900;
+
+// ─── Helpers ────────────────────────────────────────────────────────
+function loadKeypair(path: string): Keypair {
+  const p = path.startsWith("~") ? join(homedir(), path.slice(1)) : resolve(path);
+  const secret = Uint8Array.from(JSON.parse(readFileSync(p, "utf8")));
+  return Keypair.fromSecretKey(secret);
+}
+
+function log(step: string, detail = "") {
+  console.log(`  ✓ ${step}${detail ? ` — ${detail}` : ""}`);
+}
+
+function fail(step: string, err: unknown): never {
+  console.error(`  ✗ ${step}:`, err);
+  process.exit(1);
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function windowIdNow(): bigint {
+  return BigInt(Math.floor(Date.now() / 1000 / WINDOW_SECS));
+}
+
+/** u64 little-endian bytes — the seed encoding for `window_id`. */
+function windowIdLe(id: bigint): Buffer {
+  const b = Buffer.alloc(8);
+  b.writeBigUInt64LE(id);
+  return b;
+}
+
+/**
+ * Fetch a fresh BTC/USD VAA from Hermes (base64), ready for
+ * `PythTransactionBuilder.addPostPriceUpdates`. Uses the official client,
+ * with a raw-endpoint fallback in case its API drifts.
+ */
+async function fetchBtcVaa(): Promise<string> {
+  try {
+    const [vaa] = await HERMES.getLatestVaas([FEED_ID]);
+    if (vaa) return vaa;
+    throw new Error("empty VAA list");
+  } catch {
+    const url =
+      `https://hermes.pyth.network/v2/updates/price/latest` +
+      `?ids[]=${FEED_ID}&encoding=base64&parsed=false`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`hermes http ${res.status}`);
+    const data: any = await res.json();
+    const vaa: string | undefined = data?.binary?.data?.[0];
+    if (!vaa) throw new Error("hermes returned no binary VAA");
+    return vaa;
+  }
+}
+
+/**
+ * One atomic Pyth crank: post a fresh update → run the kerno instruction
+ * against the posted PriceUpdateV2 account → close the update account
+ * (rent back to the cranker). Returns the transaction signature.
+ */
+async function crankWithPyth(
+  connection: Connection,
+  signer: Keypair,
+  buildKernoIx: (priceUpdate: PublicKey) => Promise<TransactionInstruction>,
+): Promise<string> {
+  const vaa = await fetchBtcVaa();
+
+  const receiver = new PythSolanaReceiver({
+    connection,
+    wallet: new anchor.Wallet(signer),
+  });
+  const builder = receiver.newTransactionBuilder({
+    closeUpdateAccounts: true,
+  });
+
+  // 1. Post the update (creates the ephemeral PriceUpdateV2 account).
+  await builder.addPostPriceUpdates([vaa]);
+  // 2. Append the kerno crank, pointed at that account.
+  await builder.addPriceConsumerInstructions(async (getPriceUpdateAccount) => [
+    {
+      instruction: await buildKernoIx(
+        // The builder keys the map by "0x" + feed hex.
+        getPriceUpdateAccount(`0x${FEED_ID}`),
+      ),
+      signers: [],
+    },
+  ]);
+
+  const txs = await builder.buildVersionedTransactions({
+    computeUnitPriceMicroLamports: 5_000,
+  });
+
+  let lastSig = "";
+  for (const { tx, signers } of txs) {
+    tx.sign([signer, ...signers]);
+    lastSig = await connection.sendRawTransaction(tx.serialize());
+    const bh = await connection.getLatestBlockhash("confirmed");
+    await connection.confirmTransaction(
+      { signature: lastSig, ...bh },
+      "confirmed",
+    );
+  }
+  return lastSig;
+}
+
+/** Create the owner's USDC ATA if missing (payer may be someone else). */
+async function ensureUsdcAta(
+  connection: Connection,
+  owner: Keypair,
+  payer: Keypair,
+): Promise<PublicKey> {
+  const ata = getAssociatedTokenAddressSync(USDC_MINT, owner.publicKey);
+  if (await connection.getAccountInfo(ata)) return ata;
+  const ix = createAssociatedTokenAccountIdempotentInstruction(
+    payer.publicKey,
+    ata,
+    owner.publicKey,
+    USDC_MINT,
+  );
+  const tx = new Transaction().add(ix);
+  await sendAndConfirmTransaction(connection, tx, [payer]);
+  log("created USDC ATA", owner.publicKey.toBase58().slice(0, 8) + "…");
+  return ata;
+}
+
+async function main() {
+  console.log("Kerno S1 e2e — devnet lifecycle");
+  console.log(`  receiver: ${DEFAULT_RECEIVER_PROGRAM_ID.toBase58()}\n`);
+
+  const connection = new Connection(RPC_URL, "confirmed");
+
+  // ── 0. Keypairs + SOL gate ────────────────────────────────────────
+  const admin = loadKeypair(process.env.ADMIN_KEYPAIR ?? "~/.config/solana/id.json");
+  const demo = loadKeypair(process.env.DEMO_KEYPAIR ?? "./wallets/demo.json");
+  log(
+    "keypairs loaded",
+    `admin=${admin.publicKey.toBase58().slice(0, 8)}… demo=${demo.publicKey.toBase58().slice(0, 8)}…`,
+  );
+
+  const adminSol = (await connection.getBalance(admin.publicKey)) / 1e9;
+  const demoSol = (await connection.getBalance(demo.publicKey)) / 1e9;
+  if (adminSol < 0.3 || demoSol < 0.1) {
+    console.error(
+      `  ✗ SOL insufficient: admin=${adminSol.toFixed(4)} (need ≥0.3), ` +
+        `demo=${demoSol.toFixed(4)} (need ≥0.1)`,
+    );
+    console.error("    → https://faucet.solana.com (2 req / 8h) or: devnet-pow mine");
+    process.exit(2);
+  }
+  log("SOL balances ok", `admin=${adminSol.toFixed(3)} demo=${demoSol.toFixed(3)}`);
+
+  // ── 1. IDL + provider ─────────────────────────────────────────────
+  const idlPath = resolve("./target/idl/kerno.json");
+  if (!existsSync(idlPath)) fail("IDL missing", `run anchor build first (${idlPath})`);
+  const idl = JSON.parse(readFileSync(idlPath, "utf8"));
+  const provider = new anchor.AnchorProvider(
+    connection,
+    new anchor.Wallet(admin),
+    { commitment: "confirmed" },
+  );
+  anchor.setProvider(provider);
+  const program = new anchor.Program(idl as anchor.Idl, provider);
+  const programId = program.programId;
+
+  const configPda = PublicKey.findProgramAddressSync(
+    [Buffer.from("config")],
+    programId,
+  )[0];
+  const treasuryPda = PublicKey.findProgramAddressSync(
+    [Buffer.from("treasury"), configPda.toBuffer()],
+    programId,
+  )[0];
+  const sponsorVaultPda = PublicKey.findProgramAddressSync(
+    [Buffer.from("sponsor"), configPda.toBuffer()],
+    programId,
+  )[0];
+
+  // ── 2. initialize_config (skip if exists) ─────────────────────────
+  const configInfo = await connection.getAccountInfo(configPda);
+  if (!configInfo) {
+    const feeBps = 100, lpBps = 50, treasuryBps = 50;
+    const feedIdBuf = Buffer.from(FEED_ID, "hex");
+    if (feedIdBuf.length !== 32) fail("feed id must be 32 bytes", `${feedIdBuf.length}`);
+    try {
+      const sig = await program.methods
+        .initializeConfig(
+          feeBps,
+          lpBps,
+          treasuryBps,
+          Array.from(feedIdBuf),
+          PublicKey.default, // pm-AMM wired in S2
+          false,              // gas sponsorship in S2
+        )
+        .accountsStrict({
+          authority: admin.publicKey,
+          config: configPda,
+          usdcMint: USDC_MINT,
+          treasury: treasuryPda,
+          sponsorVault: sponsorVaultPda,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([admin])
+        .rpc();
+      log("initialize_config", sig.slice(0, 16) + "…");
+    } catch (e) {
+      fail("initialize_config", e);
+    }
+  } else {
+    log("initialize_config already done");
+  }
+
+  // ── 3. open_window (current window) + Pyth OPEN ──────────────────
+  // open_window requires now ∈ [start, end) — avoid the boundary.
+  let windowId = windowIdNow();
+  {
+    const boundaryEnd = (Number(windowId) + 1) * WINDOW_SECS;
+    const secsLeft = boundaryEnd - Date.now() / 1000;
+    if (secsLeft < 45) {
+      const wait = secsLeft + 2;
+      console.log(`  … ${Math.ceil(wait)}s to the next window boundary — waiting`);
+      await sleep(wait * 1000);
+      windowId = windowIdNow();
+    }
+  }
+  const windowStart = Number(windowId) * WINDOW_SECS;
+  const windowEnd = windowStart + WINDOW_SECS;
+
+  const marketPda = PublicKey.findProgramAddressSync(
+    [Buffer.from("market"), windowIdLe(windowId)],
+    programId,
+  )[0];
+  const poolPda = PublicKey.findProgramAddressSync(
+    [Buffer.from("pool"), marketPda.toBuffer()],
+    programId,
+  )[0];
+  const poolVaultPda = PublicKey.findProgramAddressSync(
+    [Buffer.from("pool_vault"), marketPda.toBuffer()],
+    programId,
+  )[0];
+
+  const marketInfo = await connection.getAccountInfo(marketPda);
+  if (!marketInfo) {
+    try {
+      const sig = await crankWithPyth(connection, admin, (priceUpdate) =>
+        program.methods
+          .openWindow(windowId)
+          .accountsStrict({
+            crank: admin.publicKey,
+            config: configPda,
+            priceUpdate,
+            market: marketPda,
+            pool: poolPda,
+            poolVault: poolVaultPda,
+            usdcMint: USDC_MINT,
+            tokenProgram: TOKEN_PROGRAM_ID,
+            systemProgram: SystemProgram.programId,
+          })
+          .instruction(),
+      );
+      log("open_window", `window=${windowId} sig=${sig.slice(0, 16)}…`);
+    } catch (e) {
+      fail("open_window", e);
+    }
+  } else {
+    log("open_window already done", `window=${windowId}`);
+  }
+
+  // ── 4. add_liquidity (seed) ───────────────────────────────────────
+  // Sized to fit the Circle faucet's 20-USDC / 2h limit.
+  const SEED = 15_000_000; // 15 USDC
+  const adminUsdc = await ensureUsdcAta(connection, admin, admin);
+  const usdcBal = await connection.getTokenAccountBalance(adminUsdc).catch(() => null);
+  if (!usdcBal || Number(usdcBal.value.amount) < SEED) {
+    console.log("  ! admin USDC below seed amount — fetch from Circle faucet first:");
+    console.log("    https://faucet.circle.com (devnet, mint 4zMMC…ncDU)");
+    console.log(
+      `    need ≥ ${SEED / 1e6} USDC, have ${usdcBal ? Number(usdcBal.value.amount) / 1e6 : 0}`,
+    );
+    process.exit(2);
+  }
+  try {
+    const lpPos = PublicKey.findProgramAddressSync(
+      [Buffer.from("lp"), poolPda.toBuffer(), admin.publicKey.toBuffer()],
+      programId,
+    )[0];
+    const sig = await program.methods
+      .addLiquidity(new anchor.BN(SEED))
+      .accountsStrict({
+        lp: admin.publicKey,
+        config: configPda,
+        market: marketPda,
+        pool: poolPda,
+        poolVault: poolVaultPda,
+        lpUsdc: adminUsdc,
+        lpPosition: lpPos,
+        usdcMint: USDC_MINT,
+        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+        tokenProgram: TOKEN_PROGRAM_ID,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([admin])
+      .rpc();
+    log("add_liquidity", `seeded ${SEED / 1e6} USDC sig=${sig.slice(0, 16)}…`);
+  } catch (e) {
+    fail("add_liquidity", e);
+  }
+
+  // ── 5. buy both sides (demo wallet) ──────────────────────────────
+  const demoUsdc = await ensureUsdcAta(connection, demo, admin);
+  const demoBal = await connection.getTokenAccountBalance(demoUsdc).catch(() => null);
+  const BUY = 2_000_000; // 2 USDC each side
+  if (!demoBal || Number(demoBal.value.amount) < 2 * BUY) {
+    console.log("  ! demo USDC insufficient for two 2-USDC buys:");
+    console.log(
+      `    need ≥ ${(2 * BUY) / 1e6} USDC, have ${demoBal ? Number(demoBal.value.amount) / 1e6 : 0}`,
+    );
+    console.log("    → https://faucet.circle.com (devnet) → transfer to demo address");
+    process.exit(2);
+  }
+  const positionPda = PublicKey.findProgramAddressSync(
+    [Buffer.from("position"), marketPda.toBuffer(), demo.publicKey.toBuffer()],
+    programId,
+  )[0];
+
+  for (const [side, label] of [[0, "UP"], [1, "DOWN"]] as const) {
+    try {
+      const sig = await program.methods
+        .buy(side, new anchor.BN(BUY))
+        .accountsStrict({
+          user: demo.publicKey,
+          config: configPda,
+          market: marketPda,
+          pool: poolPda,
+          poolVault: poolVaultPda,
+          userUsdc: demoUsdc,
+          position: positionPda,
+          usdcMint: USDC_MINT,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([demo])
+        .rpc();
+      log(`buy ${label}`, `${BUY / 1e6} USDC → ${sig.slice(0, 16)}…`);
+    } catch (e) {
+      fail(`buy ${label}`, e);
+    }
+  }
+
+  // ── 6. wait for window end, then settle (Pyth CLOSE) ──────────────
+  const waitSecs = windowEnd - Math.floor(Date.now() / 1000) + 3;
+  if (waitSecs > 0) {
+    console.log(`  … waiting ${waitSecs}s for window ${windowId} to end`);
+    await sleep(waitSecs * 1000);
+  }
+  try {
+    // Fetched AFTER window_end: the program requires publish_time ≥ window_end.
+    const sig = await crankWithPyth(connection, admin, (priceUpdate) =>
+      program.methods
+        .settleWindow(windowId)
+        .accountsStrict({
+          crank: admin.publicKey,
+          config: configPda,
+          priceUpdate,
+          market: marketPda,
+          pool: poolPda,
+          poolVault: poolVaultPda,
+          treasury: treasuryPda,
+          usdcMint: USDC_MINT,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .instruction(),
+    );
+    log("settle_window", `sig=${sig.slice(0, 16)}…`);
+  } catch (e) {
+    fail("settle_window", e);
+  }
+
+  // ── 7. claim (demo) ───────────────────────────────────────────────
+  try {
+    const marketAcc: any = await program.account.market.fetch(marketPda);
+    const outcome = marketAcc.outcome;
+    const outcomeName = (
+      typeof outcome === "object" ? Object.keys(outcome)[0] : String(outcome)
+    ).toLowerCase();
+    log("outcome", outcomeName);
+
+    if (outcomeName === "pending") fail("market not settled", outcomeName);
+
+    const sig = await program.methods
+      .claim()
+      .accountsStrict({
+        user: demo.publicKey,
+        config: configPda,
+        market: marketPda,
+        pool: poolPda,
+        poolVault: poolVaultPda,
+        position: positionPda,
+        userUsdc: demoUsdc,
+        usdcMint: USDC_MINT,
+        tokenProgram: TOKEN_PROGRAM_ID,
+      })
+      .signers([demo])
+      .rpc();
+    log("claim", `sig=${sig.slice(0, 16)}…`);
+  } catch (e: any) {
+    // NothingToClaim (both of demo's sides lost) is a legitimate outcome.
+    if (String(e).includes("NothingToClaim") || String(e).includes("6000")) {
+      log("claim", "nothing to claim (demo lost this window) — lifecycle still valid");
+    } else {
+      fail("claim", e);
+    }
+  }
+
+  console.log("\n✅ S1 lifecycle PASSED");
+}
+
+main().catch((e) => {
+  console.error("e2e crashed:", e);
+  process.exit(1);
+});

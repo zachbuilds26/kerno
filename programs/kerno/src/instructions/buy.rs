@@ -17,8 +17,7 @@ use crate::amm::fpmm::Fpmm;
 use crate::errors::KernoError;
 use crate::events::Bought;
 use crate::state::{
-    Config, Market, MarketStatus, Pool, Position, BPS, MARKET_SEED, POOL_SEED, POOL_VAULT_SEED,
-    POSITION_SEED,
+    Config, Market, Pool, Position, BPS, MARKET_SEED, POOL_SEED, POOL_VAULT_SEED, POSITION_SEED,
 };
 
 #[derive(Accounts)]
@@ -85,7 +84,7 @@ pub struct Buy<'info> {
 /// # Arguments
 /// * `side`      — 0 = UP, 1 = DOWN
 /// * `amount_in` — USDC base units to spend (fee included; full amount
-///                 lands in the pool, treasury slice swept at settlement)
+///   lands in the pool, treasury slice swept at settlement)
 pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
     let side = Side::from_u8(side)?;
     require!(amount_in > 0, KernoError::ZeroAmount);

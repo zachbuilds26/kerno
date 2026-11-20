@@ -10,8 +10,8 @@ use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
 use crate::errors::KernoError;
 use crate::events::Claimed;
 use crate::state::{
-    Config, Market, MarketStatus, Outcome, Pool, Position, MARKET_SEED, POOL_SEED,
-    POOL_VAULT_SEED, POSITION_SEED,
+    Config, Market, MarketStatus, Pool, Position, MARKET_SEED, POOL_SEED, POOL_VAULT_SEED,
+    POSITION_SEED,
 };
 
 #[derive(Accounts)]

@@ -18,3 +18,17 @@ pub mod claim;
 pub mod initialize_config;
 pub mod open_window;
 pub mod settle_window;
+
+// Anchor's `#[program]` codegen emits `pub use crate::__client_accounts_*::*`
+// at the **crate root**, but `#[derive(Accounts)]` places those modules inside
+// each instruction submodule (e.g. `instructions::open_window`). Glob
+// re-exports hoist both the Accounts structs and the generated client-account
+// modules to the root so that generated code resolves (E0432 otherwise).
+// Handler wrappers call `kerno::<name>(...)` qualified, so the bare-name
+// function globs below cannot collide with them.
+pub use add_liquidity::*;
+pub use buy::*;
+pub use claim::*;
+pub use initialize_config::*;
+pub use open_window::*;
+pub use settle_window::*;
