@@ -769,27 +769,34 @@ async function main() {
     console.log(`  … waiting ${waitSecs}s for window ${windowId} to end`);
     await sleep(waitSecs * 1000);
   }
-  try {
-    // Fetched AFTER window_end: the program requires publish_time ≥ window_end.
-    const sig = await crankWithPyth(connection, admin, (priceUpdate) =>
-      program.methods
-        .settleWindow(new anchor.BN(windowId))
-        .accountsStrict({
-          crank: admin.publicKey,
-          config: configPda,
-          priceUpdate,
-          market: marketPda,
-          pool: poolPda,
-          poolVault: poolVaultPda,
-          treasury: treasuryPda,
-          usdcMint: USDC_MINT,
-          tokenProgram: TOKEN_PROGRAM_ID,
-        })
-        .instruction(),
-    );
-    log("settle_window", `sig=${sig.slice(0, 16)}…`);
-  } catch (e) {
-    fail("settle_window", e);
+  // Settle with a retry: transient RPC failures (e.g. blockhash fetch) are
+  // common right after window end — retry a few times with short backoff.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      // Fetched AFTER window_end: the program requires publish_time ≥ window_end.
+      const sig = await crankWithPyth(connection, admin, (priceUpdate) =>
+        program.methods
+          .settleWindow(new anchor.BN(windowId))
+          .accountsStrict({
+            crank: admin.publicKey,
+            config: configPda,
+            priceUpdate,
+            market: marketPda,
+            pool: poolPda,
+            poolVault: poolVaultPda,
+            treasury: treasuryPda,
+            usdcMint: USDC_MINT,
+            tokenProgram: TOKEN_PROGRAM_ID,
+          })
+          .instruction(),
+      );
+      log("settle_window", `sig=${sig.slice(0, 16)}…`);
+      break;
+    } catch (e) {
+      if (attempt >= 4) fail("settle_window", e);
+      console.log(`  ! settle_window attempt ${attempt} failed, retrying in 10s…`);
+      await sleep(10_000);
+    }
   }
 
   // ── 7. claim (demo) ───────────────────────────────────────────────
