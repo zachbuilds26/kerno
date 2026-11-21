@@ -14,7 +14,8 @@
     "",
     "S1 core loop: initialize_config, open_window, buy, settle_window, claim,",
     "add_liquidity (seed), claim_bonus ($100 signup). S2 adds sell,",
-    "remove_liquidity, collect_fees, sponsorship."
+    "remove_liquidity, collect_fees, sponsorship, and the late-window policy",
+    "(trade cutoff + time-ramped fee)."
   ],
   "instructions": [
     {
@@ -1066,7 +1067,8 @@
     {
       "name": "initialize_config",
       "docs": [
-        "One-time platform setup: fee split, Pyth feed, USDC mint, PDAs."
+        "One-time platform setup: fee split, Pyth feed, USDC mint, PDAs,",
+        "signup bonus and the late-window policy (cutoff + fee ramp)."
       ],
       "discriminator": [
         208,
@@ -1242,6 +1244,18 @@
         {
           "name": "bonus_amount",
           "type": "u64"
+        },
+        {
+          "name": "trade_cutoff_secs",
+          "type": "u16"
+        },
+        {
+          "name": "fee_ramp_bps",
+          "type": "u16"
+        },
+        {
+          "name": "fee_ramp_window_secs",
+          "type": "u16"
         }
       ]
     },
@@ -1874,6 +1888,16 @@
       "code": 6027,
       "name": "PoolMismatch",
       "msg": "Pool does not belong to this market"
+    },
+    {
+      "code": 6028,
+      "name": "TradingClosed",
+      "msg": "Trading closed: the window is past its cutoff"
+    },
+    {
+      "code": 6029,
+      "name": "InvalidCutoff",
+      "msg": "Invalid cutoff: must be shorter than the 900s window"
     }
   ],
   "types": [
@@ -2178,6 +2202,31 @@
               "Number of windows opened through this config (stats for the UI)."
             ],
             "type": "u64"
+          },
+          {
+            "name": "trade_cutoff_secs",
+            "docs": [
+              "Seconds after `window_end` during which buys are rejected — the pool",
+              "stops selling \"already-decided\" tickets near expiry. 0 = no cutoff."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "fee_ramp_bps",
+            "docs": [
+              "Extra fee (bps of the base fee) the fill pays as the window expires:",
+              "the time-ramp that makes late flow pay for LPs' risk. 0 = flat fee."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "fee_ramp_window_secs",
+            "docs": [
+              "Ramp duration: the fee ramps from the base up to the full",
+              "`fee_ramp_bps` over the last this many seconds of the window",
+              "(0 = disabled). Must be ≤ `WINDOW_SECS`."
+            ],
+            "type": "u16"
           }
         ]
       }
