@@ -95,6 +95,15 @@ pub struct ConfigInitialized {
     pub treasury_bps: u16,
 }
 
+/// Late-window policy (S2) was set: trading cutoff + time-ramped fee.
+#[event]
+pub struct PolicySet {
+    pub trade_cutoff_secs: u16,
+    pub fee_ramp_bps: u16,
+    pub fee_ramp_window_secs: u16,
+    pub policy_bump: u8,
+}
+
 /// A wallet took the one-time signup bonus ($100 by default).
 #[event]
 pub struct BonusClaimed {

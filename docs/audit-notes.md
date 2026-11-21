@@ -130,10 +130,17 @@ described). On Kerno that turns into a *large* profit paid by the LP pool
 
 | Mechanism | Value | Location |
 |---|---|---|
-| Trading cutoff | buys rejected for `window_end - now <= 45s` | `buy` / `buy_with_bonus` (`Config::accepting_trades`) |
-| Fee ramp | +5% extra (base 1% → 6%) over the final 180s; `lp`/`treasury` scale with the effective fee; `lp + treasury == fee_total` by construction | `Config::effective_fee_bps`, `apply_fill` |
-| `initialize_config` args | `trade_cutoff_secs=45, fee_ramp_bps=500, fee_ramp_window_secs=180` | validated by `ramp_valid()` |
-| Errors | `TradingClosed`, `InvalidCutoff` | `errors.rs` |
+| Trading cutoff | buys rejected for `window_end - now <= 45s` (`TradingClosed`) | `buy` / `buy_with_bonus` (`Policy::accepting_trades`) |
+| Fee ramp | +5% extra (base 1% → 6%) over the final 180s; `lp`/`treasury` scale with the effective fee; `lp + treasury == fee_total` by construction | `Policy::effective_fee_bps`, `apply_fill` |
+| `set_policy` | admin: create/update cutoff + ramp (`InvalidCutoff` / `InvalidFeeSplit`) | new instruction; emits `PolicySet` |
+| Errors | `TradingClosed`, `InvalidCutoff`, `PolicySet` event | `errors.rs`, `events.rs` |
+
+**Design change 2026-11-21:** the policy lives in a new `Policy` PDA
+(`[b"policy", config]`) instead of extra `Config` fields. A raw
+`CloseConfig` migration had no verifiable close-instruction discriminant
+(removed from `solana-system-interface`/`solana-program` in the
+Agave 4.x toolchain), so the PDA approach keeps `Config`'s deployed layout —
+nothing to migrate, nothing to re-deploy.
 
 Reference: Paradigm's pm-AMM (dynamic fees at expiry to compensate LPs).
 Full write-up, residual risks, and tests: `docs/trading-window-policy.md`.

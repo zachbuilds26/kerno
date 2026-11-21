@@ -24,7 +24,8 @@ pub mod kerno {
     use super::*;
 
     /// One-time platform setup: fee split, Pyth feed, USDC mint, PDAs,
-    /// signup bonus and the late-window policy (cutoff + fee ramp).
+    /// signup bonus. The S2 late-window policy lives in `set_policy`
+    /// (admin) — see `docs/trading-window-policy.md`.
     pub fn initialize_config(
         ctx: Context<InitializeConfig>,
         fee_bps: u16,
@@ -34,9 +35,6 @@ pub mod kerno {
         pm_amm_program: Pubkey,
         gas_sponsor: bool,
         bonus_amount: u64,
-        trade_cutoff_secs: u16,
-        fee_ramp_bps: u16,
-        fee_ramp_window_secs: u16,
     ) -> Result<()> {
         instructions::initialize_config::initialize_config(
             ctx,
@@ -47,16 +45,23 @@ pub mod kerno {
             pm_amm_program,
             gas_sponsor,
             bonus_amount,
+        )
+    }
+
+    /// Admin-only: set or update the S2 late-window policy (cutoff +
+    /// time-ramped fee).
+    pub fn set_policy(
+        ctx: Context<SetPolicy>,
+        trade_cutoff_secs: u16,
+        fee_ramp_bps: u16,
+        fee_ramp_window_secs: u16,
+    ) -> Result<()> {
+        instructions::set_policy::set_policy(
+            ctx,
             trade_cutoff_secs,
             fee_ramp_bps,
             fee_ramp_window_secs,
         )
-    }
-
-    /// Admin-only: close the `Config` PDA (devnet migration; see
-    /// `close_config.rs`).
-    pub fn close_config(ctx: Context<CloseConfig>) -> Result<()> {
-        instructions::close_config::close_config(ctx)
     }
 
     /// Permissionless crank: open the current 15-min window + capture Pyth OPEN.

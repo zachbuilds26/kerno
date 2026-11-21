@@ -23,8 +23,8 @@ use crate::amm::{Amm, QuoteParams, Side};
 use crate::errors::KernoError;
 use crate::events::Bought;
 use crate::state::{
-    Config, Market, Pool, Position, BPS, MARKET_SEED, MAX_FEE_BPS, POOL_SEED, POOL_VAULT_SEED,
-    POSITION_SEED,
+    Config, Market, Pool, Position, Policy, BPS, MARKET_SEED, MAX_FEE_BPS, POLICY_SEED, POOL_SEED,
+    POOL_VAULT_SEED, POSITION_SEED,
 };
 
 #[derive(Accounts)]
@@ -35,6 +35,13 @@ pub struct Buy<'info> {
     pub user: Signer<'info>,
 
     pub config: Account<'info, Config>,
+
+    /// Late-window policy (S2): trading cutoff + time-ramped fee.
+    #[account(
+        seeds = [POLICY_SEED, config.key().as_ref()],
+        bump = policy.bump
+    )]
+    pub policy: Account<'info, Policy>,
 
     /// The current window's market — PDA re-derived from its own window_id
     /// so a forged market account can never satisfy the seeds constraint.
@@ -217,13 +224,13 @@ pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
     // Trading closes `trade_cutoff_secs` after `window_end`: nobody trades a
     // window that is about to be decided (see docs/trading-window-policy.md).
     require!(
-        ctx.accounts.config.accepting_trades(&ctx.accounts.market, now),
+        ctx.accounts.policy.accepting_trades(&ctx.accounts.market, now),
         KernoError::TradingClosed
     );
-    let fee_bps = ctx
-        .accounts
-        .config
-        .effective_fee_bps(ctx.accounts.market.window_end.saturating_sub(now) as u64)?;
+    let fee_bps = ctx.accounts.policy.effective_fee_bps(
+        ctx.accounts.config.fee_bps,
+        ctx.accounts.market.window_end.saturating_sub(now) as u64,
+    )?;
 
     let market_key = ctx.accounts.market.key();
     let user_key = ctx.accounts.user.key();

@@ -281,37 +281,34 @@ async function main() {
     [Buffer.from("bonus"), demo.publicKey.toBuffer()],
     programId,
   )[0];
+  const policyPda = PublicKey.findProgramAddressSync(
+    [Buffer.from("policy"), configPda.toBuffer()],
+    programId,
+  )[0];
 
   // $5M supply split: $500k signup bonuses (5,000 wallets × $100),
   // $4.4M AMM pool seed, the rest stays with the admin for tests.
   const BONUS_AMOUNT = 100_000_000; // $100
   const BONUS_BUDGET = 500_000_000_000; // $500k
 
-  // ── 2a. devnet migration (S2): close a pre-S2 config, if present ─────
-  // The config may have been created by an older program version whose
-  // `Config` lacks the late-window fields; the current program can't
-  // deserialize it (AccountDoesNotDeserialize in `open_window`).
+  // ── 2a. set_policy (S2): trading cutoff + time-ramped fee ────────────
+  // Set after init — idempotent; on devnet the config may predate the S2
+  // layout, which the new program reads fine (Config layout is unchanged).
   {
-    let cfgInfo = await connection.getAccountInfo(configPda);
-    if (cfgInfo) {
-      try {
-        await program.methods
-          .closeConfig()
-          .accountsStrict({
-            authority: admin.publicKey,
-            config: configPda,
-            systemProgram: SystemProgram.programId,
-          })
-          .signers([admin])
-          .rpc();
-        log("close_config", "closed legacy config; re-initializing with S2 layout");
-      } catch {
-        // Config exists and is readable: nothing to migrate.
-      }
-      cfgInfo = await connection.getAccountInfo(configPda);
-      if (cfgInfo) {
-        log("close_config skipped", "config is already current-layout");
-      }
+    try {
+      const sig = await program.methods
+        .setPolicy(45, 500, 180)
+        .accountsStrict({
+          authority: admin.publicKey,
+          config: configPda,
+          policy: policyPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([admin])
+        .rpc();
+      log("set_policy", `cutoff=45s ramp=+500bps/180s sig=${sig.slice(0, 16)}…`);
+    } catch (e) {
+      fail("set_policy", e);
     }
   }
 
@@ -331,9 +328,6 @@ async function main() {
           PublicKey.default, // pm-AMM wired in S2
           false,              // gas sponsorship in S2
           new anchor.BN(BONUS_AMOUNT),
-          45,   // trade_cutoff_secs (S2: stop trading 45s before expiry)
-          500,  // fee_ramp_bps (S2: +0.5%/s of base at the end of the window)
-          180,  // fee_ramp_window_secs (S2: the ramp spans the final 180s)
         )
         .accountsStrict({
           authority: admin.publicKey,
@@ -556,6 +550,7 @@ async function main() {
       .accountsStrict({
         user: demo.publicKey,
         config: configPda,
+        policy: policyPda,
         market: marketPda,
         pool: poolPda,
         poolVault: poolVaultPda,
@@ -589,6 +584,7 @@ async function main() {
       .accountsStrict({
         user: demo.publicKey,
         config: configPda,
+        policy: policyPda,
         market: marketPda,
         pool: poolPda,
         poolVault: poolVaultPda,

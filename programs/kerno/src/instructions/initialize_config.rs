@@ -74,10 +74,8 @@ pub struct InitializeConfig<'info> {
 /// * `pm_amm_program`— PREDICTSpark pm-AMM program id (zero until P1 wires it)
 /// * `gas_sponsor`   — whether the sponsor co-signs user transactions
 /// * `bonus_amount`  — USDC a fresh wallet may claim once ($100 = 100_000_000)
-/// * `trade_cutoff_secs` — no fills once `window_end - now` ≤ this (S2)
-/// * `fee_ramp_bps`  — extra fee charged at expiry (S2); 0 = flat fee
-/// * `fee_ramp_window_secs` — over the last this many seconds the fee ramps
-///   from the base to the full `fee_ramp_bps` (S2)
+///
+/// The S2 late-window policy lives in its own PDA — `set_policy` (admin).
 pub fn initialize_config(
     ctx: Context<InitializeConfig>,
     fee_bps: u16,
@@ -87,9 +85,6 @@ pub fn initialize_config(
     pm_amm_program: Pubkey,
     gas_sponsor: bool,
     bonus_amount: u64,
-    trade_cutoff_secs: u16,
-    fee_ramp_bps: u16,
-    fee_ramp_window_secs: u16,
 ) -> Result<()> {
     require!(fee_bps > 0, KernoError::ZeroFee);
     require!(
@@ -104,27 +99,6 @@ pub fn initialize_config(
 
     let config = &mut ctx.accounts.config;
     require!(config.fees_valid(), KernoError::InvalidFeeSplit);
-    require!(
-        trade_cutoff_secs < crate::state::WINDOW_SECS as u16,
-        KernoError::InvalidCutoff
-    );
-    require!(
-        fee_ramp_window_secs <= crate::state::WINDOW_SECS as u16,
-        KernoError::InvalidCutoff
-    );
-    require!(
-        (fee_ramp_bps as u64) + fee_bps as u64 <= crate::state::MAX_FEE_BPS as u64,
-        KernoError::InvalidFeeSplit
-    );
-    // Ramp is enabled only as a pair (ramp > 0 AND window > 0).
-    require!(
-        fee_ramp_bps == 0 || fee_ramp_window_secs > 0,
-        KernoError::InvalidFeeSplit
-    );
-    require!(
-        fee_ramp_bps > 0 || fee_ramp_window_secs == 0,
-        KernoError::InvalidFeeSplit
-    );
 
     config.authority = ctx.accounts.authority.key();
     config.usdc_mint = ctx.accounts.usdc_mint.key();
@@ -137,9 +111,6 @@ pub fn initialize_config(
     config.bonus_amount = bonus_amount;
     config.bonus_enabled = bonus_amount > 0;
     config.bonus_claimed = 0;
-    config.trade_cutoff_secs = trade_cutoff_secs;
-    config.fee_ramp_bps = fee_ramp_bps;
-    config.fee_ramp_window_secs = fee_ramp_window_secs;
     config.bump = ctx.bumps.config;
     config.treasury_bump = ctx.bumps.treasury;
     config.sponsor_bump = ctx.bumps.sponsor_vault;
@@ -156,13 +127,10 @@ pub fn initialize_config(
     });
 
     msg!(
-        "kerno config initialized: fee={}bps (lp={} treasury={}) cutoff={}s ramp={}bps/{}s feed=0x{}",
+        "kerno config initialized: fee={}bps (lp={} treasury={}) feed=0x{}",
         fee_bps,
         lp_bps,
         treasury_bps,
-        trade_cutoff_secs,
-        fee_ramp_bps,
-        fee_ramp_window_secs,
         hex(&pyth_feed_id[..4])
     );
     Ok(())

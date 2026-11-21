@@ -19,8 +19,8 @@ use crate::amm::Side;
 use crate::errors::KernoError;
 use crate::events::Bought;
 use crate::state::{
-    BonusCredit, Config, Market, Pool, Position, BONUS_SEED, BONUS_VAULT_SEED, CONFIG_SEED,
-    MARKET_SEED, POOL_SEED, POOL_VAULT_SEED, POSITION_SEED,
+    BonusCredit, Config, Market, Pool, Position, Policy, BONUS_SEED, BONUS_VAULT_SEED,
+    CONFIG_SEED, MARKET_SEED, POLICY_SEED, POOL_SEED, POOL_VAULT_SEED, POSITION_SEED,
 };
 
 use super::buy::apply_fill;
@@ -33,6 +33,13 @@ pub struct BuyWithBonus<'info> {
     pub user: Signer<'info>,
 
     pub config: Account<'info, Config>,
+
+    /// Late-window policy (S2): trading cutoff + time-ramped fee.
+    #[account(
+        seeds = [POLICY_SEED, config.key().as_ref()],
+        bump = policy.bump
+    )]
+    pub policy: Account<'info, Policy>,
 
     #[account(
         mut,
@@ -107,14 +114,14 @@ pub fn buy_with_bonus(ctx: Context<BuyWithBonus>, side: u8, amount_in: u64) -> R
     require!(ctx.accounts.config.bonus_enabled, KernoError::BonusDisabled);
     require!(amount_in > 0, KernoError::ZeroAmount);
     require!(
-        ctx.accounts.config.accepting_trades(&ctx.accounts.market, now),
+        ctx.accounts.policy.accepting_trades(&ctx.accounts.market, now),
         KernoError::TradingClosed
     );
     require!(amount_in <= ctx.accounts.bonus_credit.remaining, KernoError::BonusCreditExceeded);
-    let fee_bps = ctx
-        .accounts
-        .config
-        .effective_fee_bps(ctx.accounts.market.window_end.saturating_sub(now) as u64)?;
+    let fee_bps = ctx.accounts.policy.effective_fee_bps(
+        ctx.accounts.config.fee_bps,
+        ctx.accounts.market.window_end.saturating_sub(now) as u64,
+    )?;
 
     let market_key = ctx.accounts.market.key();
     let user_key = ctx.accounts.user.key();
