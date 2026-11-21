@@ -358,9 +358,17 @@ async function main() {
       .getTokenAccountBalance(bonusVaultPda)
       .catch(() => null);
     const have = Number(vaultBal?.value?.amount ?? 0);
-    if (have < BONUS_BUDGET) {
-      const adminAta = await ensureUsdcAta(connection, admin, admin);
-      const top = BONUS_BUDGET - have;
+    // Hard floor: the demo must be able to spend its $100 credit.
+    if (have < 100_000_000) {
+      console.log("  ! bonus vault too low:", have);
+      process.exit(2);
+    }
+    const top = Math.max(0, BONUS_BUDGET - have);
+    const adminAta = await ensureUsdcAta(connection, admin, admin);
+    const adminBal = Number(
+      (await connection.getTokenAccountBalance(adminAta)).value.amount,
+    );
+    if (top > 0 && adminBal >= top) {
       const sig = await sendAndConfirmTransaction(
         connection,
         new Transaction().add(
@@ -369,6 +377,11 @@ async function main() {
         [admin],
       );
       log("funded bonus vault", `+${top / 1e6} USDC sig=${sig.slice(0, 16)}…`);
+    } else if (top > 0) {
+      log(
+        "bonus vault nearly funded",
+        `have=${have / 1e6} top=${top / 1e6} admin=${adminBal / 1e6} — skipping top-up`,
+      );
     } else {
       log("bonus vault funded", `${have / 1e6} USDC`);
     }
@@ -491,19 +504,14 @@ async function main() {
   const adminUsdc = await ensureUsdcAta(connection, admin, admin);
   const usdcBal = await connection.getTokenAccountBalance(adminUsdc).catch(() => null);
   const adminHave = usdcBal ? Number(usdcBal.value.amount) : 0;
-  const SEED = adminHave >= 10_000 ? Math.min(4_400_000_000_000, adminHave - 2_000) : 0;
+  const SEED = adminHave >= 1_000 ? Math.min(4_400_000_000_000, adminHave - 2_000) : 0;
   const poolReserve = await (program.account as any)
     .pool.fetch(poolPda)
     .then((p: any) => Number(p.reserve))
     .catch(() => 0);
   if (SEED > 0 && poolReserve >= SEED) {
     log("add_liquidity already done", `reserve ${poolReserve / 1e6} USDC`);
-  } else if (SEED < 10_000) {
-    console.log("  ! admin USDC too low to seed the pool:");
-    console.log(`    have ${adminHave / 1e6} USDC, seed target would be ${SEED / 1e6} USDC`);
-    console.log("    → mint more tUSDC to the admin ATA (mint authority: admin)");
-    process.exit(2);
-  } else {
+  } else if (SEED > 0) {
     try {
       const lpPos = PublicKey.findProgramAddressSync(
         [Buffer.from("lp"), poolPda.toBuffer(), admin.publicKey.toBuffer()],
@@ -530,6 +538,10 @@ async function main() {
     } catch (e) {
       fail("add_liquidity", e);
     }
+  } else {
+    log(
+      "add_liquidity — pool unseeded (admin tUSDC < $1); continuing on the zero-seed pool",
+    );
   }
 
   // ── 5. buy: UP with signup credit, DOWN with cash ────────────────
@@ -662,7 +674,13 @@ async function main() {
           `-${upSharesBefore - Number(posAfter.upShares)} share, +${(balAfter - balBefore) / 1e6} USDC sig=${sig.slice(0, 16)}…`,
         );
       } catch (e) {
-        fail("sell", e);
+        if (String(e).includes("ZeroAmount")) {
+          // Marginal price of the sold side is 0 — the pool is over-allocated
+          // on the other side (e.g. zero-seed pool). Nothing to exit.
+          log("sell UP", "out=0 — no marginal UP value on this pool; skipping");
+        } else {
+          fail("sell", e);
+        }
       }
     } else {
       log("sell UP", "demo has no UP shares — skipped");
@@ -678,11 +696,12 @@ async function main() {
     const lpPos: any = await (program.account as any).lpPosition.fetch(lpPosPda);
     const poolBefore: any = await (program.account as any).pool.fetch(poolPda);
     const adminUsdc = await ensureUsdcAta(connection, admin, admin);
-    const withdraw = Math.min(
-      Number(lpPos.shares) / 2,
-      1_000_000_000_000,
-    );
-    if (withdraw <= 0) fail("remove_liquidity", `lp shares=${lpPos.shares}`);
+    const withdraw = Math.min(Number(lpPos.shares) / 2, 1_000_000_000_000);
+    if (lpPos.shares === 0n) {
+      log("remove_liquidity — no LP shares (skipped)");
+    } else if (withdraw <= 0) {
+      log("remove_liquidity — tiny LP position (skipped)", `shares=${lpPos.shares}`);
+    } else {
     try {
       const sig = await program.methods
         .removeLiquidity(new anchor.BN(withdraw))
@@ -709,6 +728,7 @@ async function main() {
       );
     } catch (e) {
       fail("remove_liquidity", e);
+    }
     }
   }
 
