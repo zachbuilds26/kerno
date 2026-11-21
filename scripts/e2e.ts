@@ -291,27 +291,6 @@ async function main() {
   const BONUS_AMOUNT = 100_000_000; // $100
   const BONUS_BUDGET = 500_000_000_000; // $500k
 
-  // ── 2a. set_policy (S2): trading cutoff + time-ramped fee ────────────
-  // Set after init — idempotent; on devnet the config may predate the S2
-  // layout, which the new program reads fine (Config layout is unchanged).
-  {
-    try {
-      const sig = await program.methods
-        .setPolicy(45, 500, 180)
-        .accountsStrict({
-          authority: admin.publicKey,
-          config: configPda,
-          policy: policyPda,
-          systemProgram: SystemProgram.programId,
-        })
-        .signers([admin])
-        .rpc();
-      log("set_policy", `cutoff=45s ramp=+500bps/180s sig=${sig.slice(0, 16)}…`);
-    } catch (e) {
-      fail("set_policy", e);
-    }
-  }
-
   // ── 2. initialize_config (skip if exists) ─────────────────────────
   const configInfo = await connection.getAccountInfo(configPda);
   if (!configInfo) {
@@ -347,6 +326,27 @@ async function main() {
     }
   } else {
     log("initialize_config already done");
+  }
+
+  // ── 2a. set_policy (S2): trading cutoff + time-ramped fee ────────────
+  // Idempotent; the Policy PDA is created on the first call and updated on
+  // later runs. `Config` layout is unchanged, so old configs work as-is.
+  {
+    try {
+      const sig = await program.methods
+        .setPolicy(45, 500, 180)
+        .accountsStrict({
+          authority: admin.publicKey,
+          config: configPda,
+          policy: policyPda,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([admin])
+        .rpc();
+      log("set_policy", `cutoff=45s ramp=+500bps/180s sig=${sig.slice(0, 16)}…`);
+    } catch (e) {
+      fail("set_policy", e);
+    }
   }
 
   // ── 2b. signup credit: fund the vault, grant $100 to the demo ─────
