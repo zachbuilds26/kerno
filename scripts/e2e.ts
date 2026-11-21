@@ -483,44 +483,53 @@ async function main() {
   }
 
   // ── 4. add_liquidity (seed) ───────────────────────────────────────
-  // The vault IS the pool.reserve. Admin holds 5M minus the 500k bonus
-  // budget and the 100 sent to the demo wallet → seed 4.4M.
-  const SEED = 4_400_000_000_000; // 4.4M tokens (6 dec) — the ~$5M vault
+  // The pool's `reserve` is the vault's liquidity. The planned seed is 4.4M
+  // ($5M devnet supply: 500k bonus vault + 4.4M pool seed + ~100k admin).
+  // The mint is fully issued on devnet, so seed with what the admin can
+  // afford — the lifecycle does not depend on the seed size. Skip if already
+  // seeded.
   const adminUsdc = await ensureUsdcAta(connection, admin, admin);
   const usdcBal = await connection.getTokenAccountBalance(adminUsdc).catch(() => null);
-  if (!usdcBal || Number(usdcBal.value.amount) < SEED) {
-    console.log("  ! admin USDC below seed amount — top up via `spl-token mint`:");
-    console.log(`    mint authority (admin): ${admin.publicKey.toBase58()}`);
-    console.log(
-      `    need ≥ ${SEED / 1e6} USDC, have ${usdcBal ? Number(usdcBal.value.amount) / 1e6 : 0}`,
-    );
+  const adminHave = usdcBal ? Number(usdcBal.value.amount) : 0;
+  const SEED = adminHave >= 10_000 ? Math.min(4_400_000_000_000, adminHave - 2_000) : 0;
+  const poolReserve = await (program.account as any)
+    .pool.fetch(poolPda)
+    .then((p: any) => Number(p.reserve))
+    .catch(() => 0);
+  if (SEED > 0 && poolReserve >= SEED) {
+    log("add_liquidity already done", `reserve ${poolReserve / 1e6} USDC`);
+  } else if (SEED < 10_000) {
+    console.log("  ! admin USDC too low to seed the pool:");
+    console.log(`    have ${adminHave / 1e6} USDC, seed target would be ${SEED / 1e6} USDC`);
+    console.log("    → mint more tUSDC to the admin ATA (mint authority: admin)");
     process.exit(2);
-  }
-  try {
-    const lpPos = PublicKey.findProgramAddressSync(
-      [Buffer.from("lp"), poolPda.toBuffer(), admin.publicKey.toBuffer()],
-      programId,
-    )[0];
-    const sig = await program.methods
-      .addLiquidity(new anchor.BN(SEED))
-      .accountsStrict({
-        lp: admin.publicKey,
-        config: configPda,
-        market: marketPda,
-        pool: poolPda,
-        poolVault: poolVaultPda,
-        lpUsdc: adminUsdc,
-        lpPosition: lpPos,
-        usdcMint: USDC_MINT,
-        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-        tokenProgram: TOKEN_PROGRAM_ID,
-        systemProgram: SystemProgram.programId,
-      })
-      .signers([admin])
-      .rpc();
-    log("add_liquidity", `seeded ${SEED / 1e6} USDC sig=${sig.slice(0, 16)}…`);
-  } catch (e) {
-    fail("add_liquidity", e);
+  } else {
+    try {
+      const lpPos = PublicKey.findProgramAddressSync(
+        [Buffer.from("lp"), poolPda.toBuffer(), admin.publicKey.toBuffer()],
+        programId,
+      )[0];
+      const sig = await program.methods
+        .addLiquidity(new anchor.BN(SEED))
+        .accountsStrict({
+          lp: admin.publicKey,
+          config: configPda,
+          market: marketPda,
+          pool: poolPda,
+          poolVault: poolVaultPda,
+          lpUsdc: adminUsdc,
+          lpPosition: lpPos,
+          usdcMint: USDC_MINT,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([admin])
+        .rpc();
+      log("add_liquidity", `seeded ${SEED / 1e6} USDC sig=${sig.slice(0, 16)}…`);
+    } catch (e) {
+      fail("add_liquidity", e);
+    }
   }
 
   // ── 5. buy: UP with signup credit, DOWN with cash ────────────────
