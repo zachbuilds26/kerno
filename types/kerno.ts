@@ -291,6 +291,31 @@ export type Kerno = {
           "name": "config"
         },
         {
+          "name": "policy",
+          "docs": [
+            "Late-window policy (S2): trading cutoff + time-ramped fee."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  108,
+                  105,
+                  99,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config"
+              }
+            ]
+          }
+        },
+        {
           "name": "market",
           "docs": [
             "The current window's market — PDA re-derived from its own window_id",
@@ -548,6 +573,31 @@ export type Kerno = {
         },
         {
           "name": "config"
+        },
+        {
+          "name": "policy",
+          "docs": [
+            "Late-window policy (S2): trading cutoff + time-ramped fee."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  108,
+                  105,
+                  99,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config"
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -1074,7 +1124,8 @@ export type Kerno = {
       "name": "initializeConfig",
       "docs": [
         "One-time platform setup: fee split, Pyth feed, USDC mint, PDAs,",
-        "signup bonus and the late-window policy (cutoff + fee ramp)."
+        "signup bonus. The S2 late-window policy lives in `set_policy`",
+        "(admin) — see `docs/trading-window-policy.md`."
       ],
       "discriminator": [
         208,
@@ -1250,18 +1301,6 @@ export type Kerno = {
         {
           "name": "bonusAmount",
           "type": "u64"
-        },
-        {
-          "name": "tradeCutoffSecs",
-          "type": "u16"
-        },
-        {
-          "name": "feeRampBps",
-          "type": "u16"
-        },
-        {
-          "name": "feeRampWindowSecs",
-          "type": "u16"
         }
       ]
     },
@@ -1401,6 +1440,95 @@ export type Kerno = {
         {
           "name": "windowId",
           "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "setPolicy",
+      "docs": [
+        "Admin-only: set or update the S2 late-window policy (cutoff +",
+        "time-ramped fee)."
+      ],
+      "discriminator": [
+        40,
+        133,
+        12,
+        157,
+        235,
+        202,
+        2,
+        132
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "docs": [
+            "Admin — sole signer, must be the config authority."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "policy",
+          "docs": [
+            "Created by the first `set_policy` call, updated afterwards."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  108,
+                  105,
+                  99,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config"
+              }
+            ]
+          }
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "tradeCutoffSecs",
+          "type": "u16"
+        },
+        {
+          "name": "feeRampBps",
+          "type": "u16"
+        },
+        {
+          "name": "feeRampWindowSecs",
+          "type": "u16"
         }
       ]
     },
@@ -1609,6 +1737,19 @@ export type Kerno = {
       ]
     },
     {
+      "name": "policy",
+      "discriminator": [
+        222,
+        135,
+        7,
+        163,
+        235,
+        177,
+        33,
+        68
+      ]
+    },
+    {
       "name": "pool",
       "discriminator": [
         241,
@@ -1725,6 +1866,19 @@ export type Kerno = {
         64,
         217,
         161
+      ]
+    },
+    {
+      "name": "policySet",
+      "discriminator": [
+        126,
+        246,
+        69,
+        48,
+        9,
+        240,
+        226,
+        52
       ]
     },
     {
@@ -2208,31 +2362,6 @@ export type Kerno = {
               "Number of windows opened through this config (stats for the UI)."
             ],
             "type": "u64"
-          },
-          {
-            "name": "tradeCutoffSecs",
-            "docs": [
-              "Seconds after `window_end` during which buys are rejected — the pool",
-              "stops selling \"already-decided\" tickets near expiry. 0 = no cutoff."
-            ],
-            "type": "u16"
-          },
-          {
-            "name": "feeRampBps",
-            "docs": [
-              "Extra fee (bps of the base fee) the fill pays as the window expires:",
-              "the time-ramp that makes late flow pay for LPs' risk. 0 = flat fee."
-            ],
-            "type": "u16"
-          },
-          {
-            "name": "feeRampWindowSecs",
-            "docs": [
-              "Ramp duration: the fee ramps from the base up to the full",
-              "`fee_ramp_bps` over the last this many seconds of the window",
-              "(0 = disabled). Must be ≤ `WINDOW_SECS`."
-            ],
-            "type": "u16"
           }
         ]
       }
@@ -2535,6 +2664,75 @@ export type Kerno = {
           },
           {
             "name": "push"
+          }
+        ]
+      }
+    },
+    {
+      "name": "policy",
+      "docs": [
+        "Late-window policy (S2) — stored in its own PDA so `Config` keeps the",
+        "layout of accounts created by earlier program versions (no migration).",
+        "PDA: `[b\"policy\", config]`."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tradeCutoffSecs",
+            "docs": [
+              "No buys once `window_end - now <= trade_cutoff_secs` — the pool stops",
+              "selling \"already-decided\" tickets near expiry (`TradingClosed`)."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "feeRampBps",
+            "docs": [
+              "Extra fee (bps of the base fee) a fill pays at the end of the window:",
+              "the time-ramp that makes late flow pay for LPs' risk. 0 = flat fee."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "feeRampWindowSecs",
+            "docs": [
+              "Ramp duration: the fee ramps from the base up to the full",
+              "`fee_ramp_bps` over the last this many seconds of the window.",
+              "Must be ≤ `WINDOW_SECS`."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
+          }
+        ]
+      }
+    },
+    {
+      "name": "policySet",
+      "docs": [
+        "Late-window policy (S2) was set: trading cutoff + time-ramped fee."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "tradeCutoffSecs",
+            "type": "u16"
+          },
+          {
+            "name": "feeRampBps",
+            "type": "u16"
+          },
+          {
+            "name": "feeRampWindowSecs",
+            "type": "u16"
+          },
+          {
+            "name": "policyBump",
+            "type": "u8"
           }
         ]
       }
