@@ -16,6 +16,12 @@
  *   rent — all in one atomic transaction.
  * - window_id = floor(now / 900). `open_window` requires now inside the
  *   window, so if we're within 45s of the boundary we wait for the next one.
+ * - Late-window policy (S2): buys are rejected when `window_end - now <=
+ *   trade_cutoff_secs` (`TradingClosed`); the fill fee is flat + the time
+ *   ramp (`effective_fee_bps`).
+ * - Pyth data: the free Hermes endpoint (https://hermes.pyth.network) has
+ *   become API-key-gated. If it is unavailable, set KERNO_TEST_VAA to a
+ *   file containing a base64 VAA (see docs/pyth-integration.md).
  * - The script is re-runnable: each step skips if already done (init/open),
  *   and settle/claim simply fail fast with the on-chain error.
  *
@@ -99,6 +105,14 @@ function windowIdLe(id: bigint): Buffer {
  * with a raw-endpoint fallback in case its API drifts.
  */
 async function fetchBtcVaa(): Promise<string> {
+  // Escape hatch when Hermes is unavailable: the free public endpoint
+  // (https://hermes.pyth.network) has become API-key-gated, so the e2e can
+  // also read a freshly fetched VAA from a file:
+  //   set KERNO_TEST_VAA=/path/to/vaa.b64 && npx tsx scripts/e2e.ts
+  const vaaFromFile = process.env.KERNO_TEST_VAA
+    ? readFileSync(process.env.KERNO_TEST_VAA, "utf8").trim()
+    : "";
+  if (vaaFromFile) return vaaFromFile;
   try {
     const [vaa] = await HERMES.getLatestVaas([FEED_ID]);
     if (vaa) return vaa;
@@ -268,6 +282,9 @@ async function main() {
           PublicKey.default, // pm-AMM wired in S2
           false,              // gas sponsorship in S2
           new anchor.BN(BONUS_AMOUNT),
+          45,   // trade_cutoff_secs (S2: stop trading 45s before expiry)
+          500,  // fee_ramp_bps (S2: +0.5%/s of base at the end of the window)
+          180,  // fee_ramp_window_secs (S2: the ramp spans the final 180s)
         )
         .accountsStrict({
           authority: admin.publicKey,

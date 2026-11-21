@@ -122,6 +122,22 @@ Residual, accepted:
 - **R3 (INFO)** Sybil resistance across multiple wallets is out of scope
   (devnet). The vault's 5,000 × $100 budget is the hard cap.
 
+### 4.6.1 (2026-11-21) S2 — late-window policy (decision recorded, implemented)
+
+Near-expiry prices drift to ~0.97+ (the "small profit for sure" the user
+described). On Kerno that turns into a *large* profit paid by the LP pool
+(LVR). Shipped to cut it:
+
+| Mechanism | Value | Location |
+|---|---|---|
+| Trading cutoff | buys rejected for `window_end - now <= 45s` | `buy` / `buy_with_bonus` (`Config::accepting_trades`) |
+| Fee ramp | +5% extra (base 1% → 6%) over the final 180s; `lp`/`treasury` scale with the effective fee; `lp + treasury == fee_total` by construction | `Config::effective_fee_bps`, `apply_fill` |
+| `initialize_config` args | `trade_cutoff_secs=45, fee_ramp_bps=500, fee_ramp_window_secs=180` | validated by `ramp_valid()` |
+| Errors | `TradingClosed`, `InvalidCutoff` | `errors.rs` |
+
+Reference: Paradigm's pm-AMM (dynamic fees at expiry to compensate LPs).
+Full write-up, residual risks, and tests: `docs/trading-window-policy.md`.
+
 ## 5. Sign-off
 
 - [ ] Full test suite green (`anchor test` + devnet e2e)

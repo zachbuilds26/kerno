@@ -107,9 +107,14 @@ pub fn buy_with_bonus(ctx: Context<BuyWithBonus>, side: u8, amount_in: u64) -> R
     require!(ctx.accounts.config.bonus_enabled, KernoError::BonusDisabled);
     require!(amount_in > 0, KernoError::ZeroAmount);
     require!(
-        amount_in <= ctx.accounts.bonus_credit.remaining,
-        KernoError::BonusCreditExceeded
+        ctx.accounts.config.accepting_trades(&ctx.accounts.market, now),
+        KernoError::TradingClosed
     );
+    require!(amount_in <= ctx.accounts.bonus_credit.remaining, KernoError::BonusCreditExceeded);
+    let fee_bps = ctx
+        .accounts
+        .config
+        .effective_fee_bps(ctx.accounts.market.window_end.saturating_sub(now) as u64)?;
 
     let market_key = ctx.accounts.market.key();
     let user_key = ctx.accounts.user.key();
@@ -124,6 +129,7 @@ pub fn buy_with_bonus(ctx: Context<BuyWithBonus>, side: u8, amount_in: u64) -> R
         side,
         amount_in,
         true,
+        fee_bps,
     )?;
 
     // ── Effects: draw the credit down before moving any tokens ──────────

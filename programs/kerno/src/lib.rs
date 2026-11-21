@@ -17,12 +17,14 @@ declare_id!("9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m");
 ///
 /// S1 core loop: initialize_config, open_window, buy, settle_window, claim,
 /// add_liquidity (seed), claim_bonus ($100 signup). S2 adds sell,
-/// remove_liquidity, collect_fees, sponsorship.
+/// remove_liquidity, collect_fees, sponsorship, and the late-window policy
+/// (trade cutoff + time-ramped fee).
 #[program]
 pub mod kerno {
     use super::*;
 
-    /// One-time platform setup: fee split, Pyth feed, USDC mint, PDAs.
+    /// One-time platform setup: fee split, Pyth feed, USDC mint, PDAs,
+    /// signup bonus and the late-window policy (cutoff + fee ramp).
     pub fn initialize_config(
         ctx: Context<InitializeConfig>,
         fee_bps: u16,
@@ -32,6 +34,9 @@ pub mod kerno {
         pm_amm_program: Pubkey,
         gas_sponsor: bool,
         bonus_amount: u64,
+        trade_cutoff_secs: u16,
+        fee_ramp_bps: u16,
+        fee_ramp_window_secs: u16,
     ) -> Result<()> {
         instructions::initialize_config::initialize_config(
             ctx,
@@ -42,6 +47,9 @@ pub mod kerno {
             pm_amm_program,
             gas_sponsor,
             bonus_amount,
+            trade_cutoff_secs,
+            fee_ramp_bps,
+            fee_ramp_window_secs,
         )
     }
 

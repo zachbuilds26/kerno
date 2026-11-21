@@ -1,14 +1,16 @@
 //! `buy` — open or increase a position in the current window.
 //!
 //! Flow (checks-effects-interactions):
-//! 1. Guards: market Open, amount > 0, side valid
-//! 2. Fee split (100 bps total → 50 pool / 50 treasury, held in the vault)
-//! 3. FPMM quote → shares
-//! 4. Effects on position / market / pool
-//! 5. Transfer `amount_in` user → pool vault (single transfer; treasury's
+//! 1. Guards: market Open, fill accepted (before the settlement cutoff,
+//!    `now < window_end - trade_cutoff_secs`), amount > 0, side valid
+//! 2. Effective fee (flat + time-ramp) — see `Config::effective_fee_bps`
+//! 3. Fee split (lp_bps / treasury_bps of the base fee; treasury = total − LP)
+//! 4. FPMM quote → shares
+//! 5. Effects on position / market / pool
+//! 6. Transfer `amount_in` user → pool vault (single transfer; treasury's
 //!    slice is swept at settlement so a Push can refund fees whole)
 //!
-//! The state side of steps 2–4 lives in `apply_fill`, shared with
+//! The state side of steps 3–5 lives in `apply_fill`, shared with
 //! `buy_with_bonus` (signup credit) so both funding sources are identical to
 //! the AMM and cannot drift apart.
 
@@ -21,7 +23,8 @@ use crate::amm::{Amm, QuoteParams, Side};
 use crate::errors::KernoError;
 use crate::events::Bought;
 use crate::state::{
-    Config, Market, Pool, Position, BPS, MARKET_SEED, POOL_SEED, POOL_VAULT_SEED, POSITION_SEED,
+    Config, Market, Pool, Position, BPS, MARKET_SEED, MAX_FEE_BPS, POOL_SEED, POOL_VAULT_SEED,
+    POSITION_SEED,
 };
 
 #[derive(Accounts)]
@@ -111,18 +114,18 @@ pub(crate) fn apply_fill(
     side: Side,
     amount_in: u64,
     from_bonus: bool,
+    fee_bps: u16,
 ) -> Result<FillResult> {
     require!(amount_in > 0, KernoError::ZeroAmount);
+    require!(fee_bps <= MAX_FEE_BPS, KernoError::InvalidFeeSplit);
 
     // ── Fee split (checked math; u128 intermediate) ────────────────────
-    // Each slice floors independently, so the sum can land one unit below
-    // floor(amount × fee_bps) (e.g. 9_999 in at 50/50). The slices are what
-    // the pool actually accrues, so they define the fee actually taken.
-    let lp_fee = mul_bps(amount_in, config.lp_bps)?;
-    let treasury_fee = mul_bps(amount_in, config.treasury_bps)?;
-    let fee_total = lp_fee
-        .checked_add(treasury_fee)
-        .ok_or(KernoError::Overflow)?;
+    // `fee_bps` is the *effective* fee (flat or time-ramped). `lp_bps` and
+    // `treasury_bps` are fractions of the base fee, scaled up to the
+    // effective fee so the split stays lp + treasury == fee_total.
+    let fee_total = mul_bps(amount_in, fee_bps)?;
+    let lp_fee = mul_bps_scaled(fee_total, config.lp_bps, config.fee_bps)?;
+    let treasury_fee = fee_total.saturating_sub(lp_fee);
 
     // ── AMM quote ──────────────────────────────────────────────────────
     let shares = Fpmm::quote(
@@ -211,6 +214,16 @@ pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
         ctx.accounts.market.is_trading(now),
         KernoError::MarketNotOpen
     );
+    // Trading closes `trade_cutoff_secs` after `window_end`: nobody trades a
+    // window that is about to be decided (see docs/trading-window-policy.md).
+    require!(
+        ctx.accounts.config.accepting_trades(&ctx.accounts.market, now),
+        KernoError::TradingClosed
+    );
+    let fee_bps = ctx
+        .accounts
+        .config
+        .effective_fee_bps(ctx.accounts.market.window_end.saturating_sub(now) as u64)?;
 
     let market_key = ctx.accounts.market.key();
     let user_key = ctx.accounts.user.key();
@@ -225,6 +238,7 @@ pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
         side,
         amount_in,
         false,
+        fee_bps,
     )?;
 
     // ── Interaction: user → pool vault ─────────────────────────────────
@@ -264,12 +278,25 @@ pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
     Ok(())
 }
 
-/// amount × bps / 10_000 with checked u128 math.
+/// `amount × bps / 10_000` with checked u128 math.
 fn mul_bps(amount: u64, bps: u16) -> Result<u64> {
     let v = (amount as u128)
         .checked_mul(bps as u128)
         .ok_or(KernoError::Overflow)?
         .checked_div(BPS as u128)
+        .ok_or(KernoError::DivisionByZero)?;
+    u64::try_from(v).map_err(|_| error!(KernoError::Overflow))
+}
+
+/// The LP slice of a fill: `amount × frac / base_bps`, i.e. `frac` is the
+/// fraction of the *base* fee (`config.fee_bps`) that `apply_fill` pays.
+/// `fee_total` is the effective fee; scaling from the base keeps the split
+/// proportional when the fee is time-ramped.
+fn mul_bps_scaled(amount: u64, frac: u16, base_bps: u16) -> Result<u64> {
+    let v = (amount as u128)
+        .checked_mul(frac as u128)
+        .ok_or(KernoError::Overflow)?
+        .checked_div(base_bps as u128)
         .ok_or(KernoError::DivisionByZero)?;
     u64::try_from(v).map_err(|_| error!(KernoError::Overflow))
 }

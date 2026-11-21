@@ -163,9 +163,9 @@ Responsive: mobile-first, verified at 360 / 768 / 1440 px before launch.
 
 | # | Instruction | Who | P | Notes |
 |---|---|---|---|---|
-| 1 | `initialize_config(fee_bps, pyth_feed_id, ...)` | admin | P0 | one-time |
+| 1 | `initialize_config(fee_bps, pyth_feed_id, ...)` | admin | P0 | one-time; **S2: +`trade_cutoff_secs=45`, `fee_ramp_bps=500`, `fee_ramp_window_secs=180`** |
 | 2 | `open_window(window_id)` | anyone | P0 | posts Pyth update → stores `open_price` (i64 + expo) |
-| 3 | `buy(side, amount_in)` | user | P0 | USDC in → shares out at AMM price; fee split; **sponsored fee payer** |
+| 3 | `buy(side, amount_in)` | user | P0 | USDC in → shares out at AMM price; fee split; **sponsored fee payer**; **S2: closed at `window_end - now <= trade_cutoff_secs` (`TradingClosed`) + time-ramped fee** |
 | 4 | `settle_window(window_id)` | anyone | P0 | posts Pyth update → `close_price` → Up/Down/Push |
 | 5 | `claim()` | user | P0 | winners: `$1 × shares`; push: cash stake refunded + credit slice back to `BonusVault` |
 | 6 | `sell(side, shares)` | user | P1 | early exit at AMM price before close |
@@ -177,6 +177,8 @@ Responsive: mobile-first, verified at 360 / 768 / 1440 px before launch.
 **$5M devnet supply split:** $500k → `BonusVault` (5,000 signups × $100), $4.4M → AMM pool seed, ~$100k → admin (tests/faucet top-ups). The bonus vault is a hard budget: when it empties, claims fail; sybil resistance across multiple wallets is devnet-accepted.
 
 **Why credit, not cash:** the $100 must be bet on the BTC 15-minute window, not withdrawn. `claim_bonus` only opens a `BonusCredit` record (`granted`/`remaining`); `buy_with_bonus` moves tokens from the `BonusVault` straight into that market's pool. Winnings on a bonus-funded position are ordinary withdrawable cash (that is the point of a free bet); on a Push the unspent stake returns to the `BonusVault`, never to the wallet. Neither path ever debits a pool's `reserve` for a bonus — that would make the AMM insolvent.
+
+**Late-window policy (S2)** — the anti-arbitrage half of the S1 economic risk review: buys stop `trade_cutoff_secs` (45s) before `window_end`, and the fill fee ramps from the base (1%) to base+`fee_ramp_bps` (5% at expiry) over the final `fee_ramp_window_secs` (180s). Full design + rationale: `docs/trading-window-policy.md`; decision recorded in `docs/audit-notes.md` §4.6.1.
 
 ### 4.4 AMM layer (adapter pattern)
 
@@ -250,7 +252,7 @@ kerno/
 |---|---|---|---|
 | **S0 · Backend foundation** | Nov 19–20 | Tooling, repo, devnet wallets, faucets (SOL + Circle USDC), Pyth BTC feed ID, **pm-AMM docs hunt**, OrbitFlare claim | `anchor build` passes; funded devnet wallets; feed ID documented |
 | **S1 · Core loop** | Nov 21–23 | Config, open/buy/settle/claim, FPMM, events, Rust unit tests | `scripts/e2e.ts` full lifecycle passes on devnet |
-| **S2 · Economics** | Nov 24–26 | Fee split (50/50), Treasury, gas sponsorship, LP add/remove, early sell, **pm-AMM adapter** | Fees verified in tests; fresh zero-SOL wallet bets via sponsor; bounty criteria checked |
+| **S2 · Economics** | Nov 24–26 | Fee split (50/50), Treasury, gas sponsorship, LP add/remove, early sell, **pm-AMM adapter, late-window policy (cutoff + fee ramp)** | Fees verified in tests; fresh zero-SOL wallet bets via sponsor; bounty criteria checked |
 | **S3 · Backend audit & hardening — 🚦 GATE** | Nov 27–28 | Full test suite green, **threat model + audit checklist** (`docs/audit-notes.md`), security review: signer/PDA checks, checked math, time-window guards, idempotent cranks, double-claim/double-settle impossibility, vault-drain analysis · clippy/fmt clean · 24h keeper soak started | **Backend 100% done, audited, tested — code freeze. Frontend does not start until this gate passes.** |
 | **S4 · App page** | Nov 29 – Dec 1 | Next.js app on Verity design system: `/` Trade + `/liquidity` + `/history`, chart, order panel, claim, wallet, **responsive PC + mobile**, design tokens extracted to `docs/design-tokens.md` | Judge can bet + claim unaided on desktop **and** phone viewport |
 | **S5 · Landing page** | Dec 2–3 | Framer Verity remix rebranded for Kerno (all 11 sections), responsive pass, SEO basics, nav → Launch App | Published URL live; sections render at 360/768/1440 |

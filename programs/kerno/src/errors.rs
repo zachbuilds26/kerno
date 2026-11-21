@@ -76,4 +76,13 @@ pub enum KernoError {
     WrongMint,
     #[msg("Pool does not belong to this market")]
     PoolMismatch,
+
+    // ── Late-window protection (S2) ───────────────────────────────────────
+    /// Buys are rejected once the window is within `trade_cutoff_secs` of its
+    /// end — nobody may trade a window that is about to be decided.
+    #[msg("Trading closed: the window is past its cutoff")]
+    TradingClosed,
+    /// Cutoff must be within the window (0 < trade_cutoff_secs < WINDOW_SECS).
+    #[msg("Invalid cutoff: must be shorter than the 900s window")]
+    InvalidCutoff,
 }

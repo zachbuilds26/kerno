@@ -5,7 +5,7 @@
  * IDL can be found at `target/idl/kerno.json`.
  */
 export type Kerno = {
-  "address": "EcKFZA48FjGu4y1eGQdy5Dyhv43RwEd6kZKnLtkwW9Ru",
+  "address": "9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m",
   "metadata": {
     "name": "kerno",
     "version": "0.1.0",

@@ -19,6 +19,8 @@ pub const BPS: u64 = 10_000;
 
 /// Platform fee on every fill: 100 bps (1%).
 pub const FEE_BPS: u64 = 100;
+/// Cap for the effective fee of any fill: 10% of notional.
+pub const MAX_FEE_BPS: u16 = 1_000;
 /// Of the fee: 50 bps stay in the pool for LPs.
 pub const LP_BPS: u64 = 50;
 /// Of the fee: 50 bps go to the Treasury.
@@ -29,6 +31,15 @@ pub const TREASURY_BPS: u64 = 50;
 /// `open_window` and `settle_window` — defined once to keep the glob
 /// re-exports in `instructions/mod.rs` unambiguous.
 pub const MAX_PRICE_AGE_SECONDS: u64 = 30;
+
+/// Default seconds after `window_end` during which buys are rejected.
+pub const DEFAULT_TRADE_CUTOFF_SECS: u16 = 45;
+/// Default extra fee (bps of the base fee) a fill pays at the end of the
+/// window (+5%): LPs are compensated for late flow.
+pub const DEFAULT_FEE_RAMP_BPS: u16 = 500;
+/// Default ramp duration in seconds (the fee ramps from the base to the
+/// full `fee_ramp_bps` over the last this many seconds of the window).
+pub const DEFAULT_FEE_RAMP_WINDOW_SECS: u16 = 180;
 
 /// Seed prefixes.
 pub const CONFIG_SEED: &[u8] = b"config";
@@ -80,13 +91,69 @@ pub struct Config {
     pub bonus_vault_bump: u8,
     /// Number of windows opened through this config (stats for the UI).
     pub windows_opened: u64,
+    /// Seconds after `window_end` during which buys are rejected — the pool
+    /// stops selling "already-decided" tickets near expiry. 0 = no cutoff.
+    pub trade_cutoff_secs: u16,
+    /// Extra fee (bps of the base fee) the fill pays as the window expires:
+    /// the time-ramp that makes late flow pay for LPs' risk. 0 = flat fee.
+    pub fee_ramp_bps: u16,
+    /// Ramp duration: the fee ramps from the base up to the full
+    /// `fee_ramp_bps` over the last this many seconds of the window
+    /// (0 = disabled). Must be ≤ `WINDOW_SECS`.
+    pub fee_ramp_window_secs: u16,
 }
 
 impl Config {
-    /// Fee invariants enforced at init: `lp + treasury <= fee <= 10_000`.
+    /// Fee invariants enforced at init: `fee_bps > 0`, `lp + treasury <= fee`
+    /// and `fee <= MAX_FEE_BPS`.
     pub fn fees_valid(&self) -> bool {
-        (self.lp_bps as u64) + (self.treasury_bps as u64) <= self.fee_bps as u64
+        self.fee_bps > 0
+            && (self.lp_bps as u64) + (self.treasury_bps as u64) <= self.fee_bps as u64
             && self.fee_bps as u64 <= BPS
+    }
+
+    /// Is the signup bonus usable?
+    pub fn bonus_valid(&self) -> bool {
+        self.bonus_enabled && self.bonus_amount <= BPS
+    }
+
+    /// Ramp invariants enforced at init: cutoff within the window, ramp
+    /// window ≤ `WINDOW_SECS`, and base + ramp ≤ `MAX_FEE_BPS`.
+    pub fn ramp_valid(&self) -> bool {
+        self.trade_cutoff_secs < WINDOW_SECS as u16
+            && self.fee_ramp_window_secs <= WINDOW_SECS as u16
+            && self.fee_ramp_bps as u64 + self.fee_bps as u64 <= MAX_FEE_BPS as u64
+    }
+
+    /// Is trading still allowed at `now`? Separate from `Market::is_trading`
+    /// so the cutoff applies to *fills* only — settling, which is the
+    /// arbitrage-relevant moment, stays open until the window ends.
+    pub fn accepting_trades(&self, market: &Market, now: i64) -> bool {
+        market.is_trading(now)
+            && market.window_end.saturating_sub(now) > self.trade_cutoff_secs as i64
+    }
+
+    /// The fee charged by a fill that starts `seconds_left` seconds before
+    /// `window_end`: flat base plus the time-ramp slice (see the field docs
+    /// and `docs/trading-window-policy.md`). The ramp starts
+    /// `fee_ramp_window_secs` before the window ends; the fee reaches
+    /// `base + fee_ramp_bps` exactly at expiry.
+    pub fn effective_fee_bps(&self, seconds_left: u64) -> Result<u16> {
+        let base = self.fee_bps as u128;
+        if self.fee_ramp_bps == 0 || self.fee_ramp_window_secs == 0 {
+            return Ok(self.fee_bps);
+        }
+        let span = self.fee_ramp_window_secs as u128;
+        if span > WINDOW_SECS as u128 {
+            // Init validates this; defensive clamp for a hand-edited account.
+            return Ok(self.fee_bps);
+        }
+        let ramp_start = (WINDOW_SECS as u128).saturating_sub(span);
+        let ttes = seconds_left.min(WINDOW_SECS as u64) as u128;
+        let elapsed = WINDOW_SECS as u128 - ttes; // seconds since window opened
+        let used = elapsed.saturating_sub(ramp_start).min(span);
+        let extra = (self.fee_ramp_bps as u128 * used) / span;
+        Ok((base + extra).min(MAX_FEE_BPS as u128) as u16)
     }
 }
 
@@ -282,4 +349,120 @@ pub struct BonusCredit {
     /// When it was granted (unix seconds).
     pub claimed_at: i64,
     pub bump: u8,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_config(fee_ramp_bps: u16, trade_cutoff_secs: u16) -> Config {
+        Config {
+            authority: Pubkey::default(),
+            usdc_mint: Pubkey::default(),
+            pyth_feed_id: [0u8; 32],
+            pm_amm_program: Pubkey::default(),
+            fee_bps: 100,
+            lp_bps: 50,
+            treasury_bps: 50,
+            gas_sponsor: true,
+            bonus_amount: 100_000_000,
+            bonus_enabled: true,
+            bonus_claimed: 0,
+            bump: 0,
+            treasury_bump: 0,
+            sponsor_bump: 0,
+            bonus_vault_bump: 0,
+            windows_opened: 0,
+            trade_cutoff_secs,
+            fee_ramp_bps,
+            fee_ramp_window_secs: 180,
+        }
+    }
+
+    fn test_market() -> Market {
+        Market {
+            window_id: 1,
+            window_start: 1000,
+            window_end: 1900,
+            status: MarketStatus::Open,
+            outcome: Outcome::Pending,
+            open_price: 0,
+            open_exp: 0,
+            open_publish_time: 0,
+            close_price: 0,
+            close_exp: 0,
+            close_publish_time: 0,
+            up_shares: 0,
+            down_shares: 0,
+            up_cost: 0,
+            down_cost: 0,
+            bump: 0,
+            pool_bump: 0,
+        }
+    }
+
+    #[test]
+    fn effective_fee_is_flat_when_ramp_disabled() {
+        let c = test_config(0, 45);
+        for ttes in [0, 450, 900] {
+            assert_eq!(c.effective_fee_bps(900 - ttes).unwrap(), 100);
+        }
+    }
+
+    #[test]
+    fn fee_ramp_is_zero_until_the_ramp_window_starts() {
+        let c = test_config(500, 45);
+        assert_eq!(c.effective_fee_bps(900).unwrap(), 100); // just opened
+        assert_eq!(c.effective_fee_bps(601).unwrap(), 100); // mid-window
+        assert_eq!(c.effective_fee_bps(181).unwrap(), 100); // ramp not started
+    }
+
+    #[test]
+    fn fee_ramp_is_linear_in_the_final_window() {
+        let c = test_config(500, 45);
+        // elapsed = 900 - ttes; ramp_start = 900 - 180 = 720.
+        assert_eq!(c.effective_fee_bps(180).unwrap(), 100); // elapsed=720
+        assert_eq!(c.effective_fee_bps(179).unwrap(), 102); // elapsed=721: 500*1/180 = 2
+        assert_eq!(c.effective_fee_bps(1).unwrap(), 597); // elapsed=899: 500*179/180
+        assert_eq!(c.effective_fee_bps(0).unwrap(), 600); // elapsed=900
+    }
+
+    #[test]
+    fn fee_ramp_is_monotonic_as_the_window_expires() {
+        let c = test_config(500, 45);
+        let mut prev = 0u16;
+        for ttes in 0..=900u64 {
+            let f = c.effective_fee_bps(900 - ttes).unwrap();
+            assert!(f >= prev, "fee must not decrease near expiry (tt es={})", 900 - ttes);
+            prev = f;
+        }
+        assert_eq!(prev, 600);
+    }
+
+    #[test]
+    fn fee_ramp_is_capped_at_max() {
+        let mut c = test_config(0, 45);
+        c.fee_ramp_bps = 500;
+        c.fee_bps = 600; // base + ramp = 1100 > MAX
+        assert_eq!(c.effective_fee_bps(0).unwrap(), MAX_FEE_BPS);
+    }
+
+    #[test]
+    fn accepting_trades_blocks_after_the_cutoff() {
+        let c = test_config(500, 45);
+        let m = test_market();
+        assert!(c.accepting_trades(&m, 1000));
+        assert!(c.accepting_trades(&m, 1854)); // window_end - now = 46 > 45
+        assert!(!c.accepting_trades(&m, 1855)); // window_end - now = 45
+        assert!(!c.accepting_trades(&m, 1900)); // window closed
+    }
+
+    #[test]
+    fn zero_cutoff_never_blocks_while_trading() {
+        let c = test_config(500, 0);
+        let m = test_market();
+        assert!(c.accepting_trades(&m, 1001));
+        assert!(c.accepting_trades(&m, 1899));
+        assert!(!c.accepting_trades(&m, 1900));
+    }
 }

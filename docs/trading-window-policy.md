@@ -1,125 +1,111 @@
-# Trading-window policy: late-window adverse selection (proposal, S2)
+# Trading-window policy (implemented in S2)
 
-Status: **proposed** — not implemented. Decision needed before the app page wires
-`buy` (changing `Config` afterwards means re-initializing the devnet config).
+Problem and reference: see the §1 background in the file's original form
+(LVR / late-window adverse selection; Paradigm's pm-AMM as the design
+reference). This doc is the shipped implementation.
 
-## 1. The problem
+## 2. Chosen policy
 
-A 15-minute BTC up/down market converges to certainty near expiry. With 30
-seconds left and BTC up $80, the fair price of UP is ~0.98–0.99. Anyone can buy
-UP at the pool's price and collect the remaining cents risk-free.
-
-In a market with an order book, that trade is fine: a seller is voluntarily
-offering 0.97 for 30 seconds of risk. In an AMM, **the pool is that seller**,
-and it has no idea what BTC is doing. Kerno's FPMM prices purely from its own
-inventory:
-
-    p_up = down_shares / (up_shares + down_shares)
-
-So with no late flow, UP still trades near $0.50 thirty seconds before a window
-that is already decided. The arbitrage is therefore not "a small profit" — it is
-up to ~100% per window, paid by LPs. This is adverse selection / LVR, and it is
-the standard way an AMM-style prediction market bleeds out.
-
-Reference: Paradigm's **pm-AMM** (the design this project is named after) exists
-specifically to compensate LPs for this flow. Its main lever is not an oracle —
-it is **dynamic fees that grow as expiry approaches**.
-
-## 2. Chosen policy (proposal)
-
-Two independent, cheap guards. Both are config-driven so they can be tuned or
-switched off without a redeploy.
+Two independent, cheap guards. Both are config-driven.
 
 ### 2.1 Trading cutoff
 
-Stop accepting fills `trade_cutoff_secs` (default **45 s**) before `window_end`.
+No `buy` / `buy_with_bonus` once the window is within
+`trade_cutoff_secs` of `window_end` (rejects with `TradingClosed`):
 
-- One extra condition in `Market::is_trading` / `apply_fill`.
-- `settle_window` is unaffected (it already needs `now >= window_end`).
-- Kills the "already decided" window outright: after the cutoff, the only
-  thing that can happen is settlement.
+    window_end - now > trade_cutoff_secs
+
+- Default `trade_cutoff_secs = 45`. Init requires `0 < cutoff < 900`.
+- `settle_window` is unaffected — the keeper closes windows on time.
+- Invariant: `trading is allowed while ttes > cutoff` (verified by unit tests).
 
 ### 2.2 Time-ramped fee
 
-The fee rises as time-to-expiry shrinks, so late flow pays for the risk it
-takes from the pool.
+`Config::effective_fee_bps(seconds_left)`: the fee of a fill that starts
+`seconds_left` seconds before `window_end`:
 
-    ttes   = window_end - now                     (seconds)
-    ramp   = clamp(fee_ramp_window_secs - ttes, 0, fee_ramp_window_secs)
-    fee    = base_fee_bps + ramp_bps * ramp / fee_ramp_window_secs
+    fee_bps = base_fee_bps + ramp_bps * used / ramp_window_secs
+    where used = clamp(elapsed - (900 - ramp_window_secs), 0, ramp_window_secs)
+          elapsed = 900 - seconds_left
 
-Defaults: `base_fee_bps = 100` (1%), `ramp_bps = 500` (up to +5%),
-`fee_ramp_window_secs = 180` (last 3 minutes).
+Defaults: `base_fee_bps = 100` (1%), `fee_ramp_bps = 500` (up to +5%),
+`fee_ramp_window_secs = 180` — the fee ramps from the base to the full
+extra over the final 180 seconds of the window.
 
-Example (fee on notional):
+Example table (base 1%, +5% ramp, span 180):
 
 | time left | fee |
 |---|---|
-| 15:00 – 3:00 | 1.0% |
-| 2:00 | ~2.7% |
-| 1:00 | ~4.3% |
-| 0:45 (cutoff) | 5.5% |
+| 15:00 | 1.0% |
+| 600s | 1.0% (ramp not started) |
+| 180s | 1.0% |
+| 179s | 1.0% + 2 = 2.0% |
+| 45s | 1.0% + 3.75 = 4.75% |
+| 0s | 6.0% |
 
-The ramp is integer math (`u128` intermediate) and is applied **before** the
-LP/treasury split, so the split stays exactly 50/50 of whatever is taken.
-`lp_bps + treasury_bps == fee_bps` is preserved by construction: the split is
-computed from the *effective* fee, not the base.
+The fee is integer math (`u128`, floor). `MAX_FEE_BPS = 1000` bounds it and
+is enforced at init and in the computation.
 
-### 2.3 Bounds and safety
+### 2.3 Fee split under the ramp
 
-- `fee ≤ MAX_FEE_BPS` (1000 = 10%) enforced at init and in the ramp math; the
-  fee can never eat a whole ticket by accident.
-- Fee ramp never applies to `claim` or `settle` (settlement is free; the keeper
-  must never be priced out).
-- Cutting trading early reduces the pool's *expected* payout exposure for the
-  same seed: the LP's worst case is unchanged (shares outstanding are still
-  fully backed), only the flow that can hurt it is filtered.
+`apply_fill(..., fee_bps)` now takes the *effective* fee:
 
-## 3. What this does NOT fix
+    fee_total  = amount_in × fee_bps / 10_000
+    lp_fee     = fee_total × lp_bps / fee_bps(base)
+    treasury_fee = fee_total - lp_fee
 
-- A trader who buys at T-3:00 with a real edge still gets a good price. That is
-  correct — the pool should sell risk, just not free money.
-- Windows that open *late* (crank downtime) still start at 50/50 even if spot
-  has already moved. Mitigation (not proposed for S2): seed with an
-  oracle-skewed inventory, or refuse to open a window that is already > N
-  seconds into its life.
+`lp_bps`/`treasury_bps` stay the fractions of the *base* fee, so the split
+scales with the effective fee (the LP slice grows during the ramp, e.g.
+2% of notional at 4.75% fee) and `lp_fee + treasury_fee == fee_total` holds
+exactly by construction (treasury = total − LP).
+
+### 2.4 Residual, accepted
+
+- A trader with a real edge still gets a good price early in the window —
+  correct.
+- Exact ties (BTC up by 0.000001 or down by the same) still push risk to the
+  LP; the tree can't price that.
 - Matched betting on the $100 signup credit (bounded per wallet; see
   `docs/audit-notes.md` §4.6).
 
-## 4. Implementation sketch
+### 2.5 Implementation sketch (as built)
 
 `state.rs`
 
 ```rust
+pub const MAX_FEE_BPS: u16 = 1_000;
 pub const DEFAULT_TRADE_CUTOFF_SECS: u16 = 45;
 pub const DEFAULT_FEE_RAMP_BPS: u16 = 500;
 pub const DEFAULT_FEE_RAMP_WINDOW_SECS: u16 = 180;
-pub const MAX_FEE_BPS: u16 = 1_000;
 
-// Config gains (pre-deploy: free; post-deploy: needs re-init on devnet)
+// Config gains:
 pub trade_cutoff_secs: u16,
 pub fee_ramp_bps: u16,
 pub fee_ramp_window_secs: u16,
+
+impl Config {
+    pub fn ramp_valid(&self) -> bool;          // init invariants
+    pub fn accepting_trades(&self, market, now) -> bool;  // cutoff
+    pub fn effective_fee_bps(&self, seconds_left) -> Result<u16>; // the ramp
+}
 ```
 
 `buy.rs` / `buy_with_bonus.rs`
 
 ```rust
-let fee_bps = config.effective_fee_bps(market.window_end - now, config.fee_bps)?;
-// apply_fill(..., fee_bps) — replaces config.lp_bps/treasury_bps reads
-// lp_bps / treasury_bps scale proportionally: lp = fee * lp_bps / base_bps
+// both handlers:
+require!(config.accepting_trades(&market, now), KernoError::TradingClosed);
+let fee_bps = config.effective_fee_bps(market.window_end - now)?;
+apply_fill(..., fee_bps);
 ```
 
-`errors.rs` — `TradingClosed` (new variant; appended, so existing codes stay).
+`errors.rs` — appended `TradingClosed` + `InvalidCutoff`.
+`initialize_config.rs` — validates `ramp_valid()` and the new args.
 
-Order of work:
+Unit tests (`state.rs`, 8 new): flat fee, ramp starts after `900 - span`,
+linear growth, monotonic over the window, cap at `MAX_FEE_BPS`, cutoff
+boundaries (`window_end - now > cutoff`), zero-cutoff.
 
-1. `is_trading` cutoff + `TradingClosed` + tests (no config change needed: default
-   can be a constant first, config field in the same PR).
-2. Fee ramp in `apply_fill` + unit tests (monotonic, bounded, split preserves
-   `lp + treasury == fee`).
-3. e2e: attempt a fill `cutoff - 10 s` before expiry and assert it fails with
-   `TradingClosed`; assert the fee charged at T-1:00 > fee at T-10:00 via the
-   `Bought` event.
-4. UI copy: show "trading closes in mm:ss" and the live fee, so the ramp is a
-   feature ("late entries pay a wider spread") rather than a surprise.
+e2e: `initializeConfig` passes `45, 500, 180`; the e2e gains a
+`KERNO_TEST_VAA` escape hatch (see `docs/pyth-integration.md`) because the
+free Hermes API is now gated.
