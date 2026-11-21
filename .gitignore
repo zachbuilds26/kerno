@@ -10,6 +10,8 @@ build/
 .next/
 out/
 *.tsbuildinfo
+# CI artifact staging (scripts/ci-build.ps1 / gh run download)
+kerno-build/
 
 # Env / secrets — NEVER commit keys
 .env

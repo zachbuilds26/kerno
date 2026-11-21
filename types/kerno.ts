@@ -5,7 +5,7 @@
  * IDL can be found at `target/idl/kerno.json`.
  */
 export type Kerno = {
-  "address": "8fpZaDGPAryiKvi68M7ay6Vphj6x81hrADjM8YURSVJP",
+  "address": "EcKFZA48FjGu4y1eGQdy5Dyhv43RwEd6kZKnLtkwW9Ru",
   "metadata": {
     "name": "kerno",
     "version": "0.1.0",
@@ -521,6 +521,217 @@ export type Kerno = {
       ]
     },
     {
+      "name": "buyWithBonus",
+      "docs": [
+        "Buy UP (side=0) or DOWN (side=1) shares with the $100 signup credit."
+      ],
+      "discriminator": [
+        208,
+        207,
+        195,
+        106,
+        109,
+        219,
+        18,
+        84
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "docs": [
+            "The credit owner — signs. May have zero SOL when the fee payer is the",
+            "sponsor (S2); today it also pays the position's rent."
+          ],
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config"
+        },
+        {
+          "name": "market",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  97,
+                  114,
+                  107,
+                  101,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market.window_id",
+                "account": "market"
+              }
+            ]
+          },
+          "relations": [
+            "pool"
+          ]
+        },
+        {
+          "name": "pool",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "poolVault",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  108,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "bonusVault",
+          "docs": [
+            "The bonus treasury: `[b\"bonus_vault\", config]`, authority = config PDA."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  111,
+                  110,
+                  117,
+                  115,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config"
+              }
+            ]
+          }
+        },
+        {
+          "name": "bonusCredit",
+          "docs": [
+            "One per wallet, created by `claim_bonus`."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  111,
+                  110,
+                  117,
+                  115
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "position",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  115,
+                  105,
+                  116,
+                  105,
+                  111,
+                  110
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "market"
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdcMint"
+        },
+        {
+          "name": "tokenProgram",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "systemProgram",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "side",
+          "type": "u8"
+        },
+        {
+          "name": "amountIn",
+          "type": "u64"
+        }
+      ]
+    },
+    {
       "name": "claim",
       "docs": [
         "Winner payout ($1/share) or Push refund for one position."
@@ -618,6 +829,37 @@ export type Kerno = {
               {
                 "kind": "account",
                 "path": "market"
+              }
+            ]
+          }
+        },
+        {
+          "name": "bonusVault",
+          "docs": [
+            "Signup-credit reserve; receives the bonus slice of a Push refund."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  98,
+                  111,
+                  110,
+                  117,
+                  115,
+                  95,
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config"
               }
             ]
           }
@@ -754,7 +996,7 @@ export type Kerno = {
     {
       "name": "claimBonus",
       "docs": [
-        "One-time $100 signup USDC, paid from the BonusVault (never the pool)."
+        "One-time $100 signup **credit** (bet-only; never withdrawable)."
       ],
       "discriminator": [
         143,
@@ -770,7 +1012,7 @@ export type Kerno = {
         {
           "name": "user",
           "docs": [
-            "The wallet taking the bonus — pays the (tiny) rent for its claim record."
+            "The wallet taking the credit — pays the tiny rent for its credit record."
           ],
           "writable": true,
           "signer": true
@@ -795,45 +1037,7 @@ export type Kerno = {
           }
         },
         {
-          "name": "bonusVault",
-          "docs": [
-            "`[b\"bonus_vault\", config]`, authority = config PDA."
-          ],
-          "writable": true,
-          "pda": {
-            "seeds": [
-              {
-                "kind": "const",
-                "value": [
-                  98,
-                  111,
-                  110,
-                  117,
-                  115,
-                  95,
-                  118,
-                  97,
-                  117,
-                  108,
-                  116
-                ]
-              },
-              {
-                "kind": "account",
-                "path": "config"
-              }
-            ]
-          }
-        },
-        {
-          "name": "userUsdc",
-          "docs": [
-            "The claimer's collateral account (create it first with the ATA program)."
-          ],
-          "writable": true
-        },
-        {
-          "name": "bonusClaim",
+          "name": "bonusCredit",
           "docs": [
             "One per wallet, forever: `init` (not `init_if_needed`) makes a second",
             "claim impossible rather than merely idempotent."
@@ -857,10 +1061,6 @@ export type Kerno = {
               }
             ]
           }
-        },
-        {
-          "name": "tokenProgram",
-          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         },
         {
           "name": "systemProgram",
@@ -1343,16 +1543,16 @@ export type Kerno = {
   ],
   "accounts": [
     {
-      "name": "bonusClaim",
+      "name": "bonusCredit",
       "discriminator": [
-        141,
-        83,
-        181,
-        93,
-        190,
-        95,
-        196,
-        102
+        239,
+        116,
+        151,
+        109,
+        99,
+        31,
+        125,
+        45
       ]
     },
     {
@@ -1643,69 +1843,46 @@ export type Kerno = {
     },
     {
       "code": 6020,
+      "name": "bonusAccountMismatch",
+      "msg": "Signup credit account is missing or does not belong to this wallet"
+    },
+    {
+      "code": 6021,
+      "name": "bonusCreditExceeded",
+      "msg": "Amount exceeds the remaining signup credit"
+    },
+    {
+      "code": 6022,
       "name": "overflow",
       "msg": "Arithmetic overflow"
     },
     {
-      "code": 6021,
+      "code": 6023,
       "name": "divisionByZero",
       "msg": "Division by zero"
     },
     {
-      "code": 6022,
+      "code": 6024,
       "name": "sponsorDisabled",
       "msg": "Gas sponsorship is disabled"
     },
     {
-      "code": 6023,
+      "code": 6025,
       "name": "invalidSide",
       "msg": "Side must be 0 (UP) or 1 (DOWN)"
     },
     {
-      "code": 6024,
+      "code": 6026,
       "name": "wrongMint",
       "msg": "Token mint does not match the configured USDC mint"
     },
     {
-      "code": 6025,
+      "code": 6027,
       "name": "poolMismatch",
       "msg": "Pool does not belong to this market"
     }
   ],
   "types": [
-    {
-      "name": "bonusClaim",
-      "docs": [
-        "Proof that a wallet took the signup bonus. PDA: `[b\"bonus\", user]`.",
-        "",
-        "The PDA is created with `init` (not `init_if_needed`), so a wallet can",
-        "claim exactly once — forever, and across every market."
-      ],
-      "type": {
-        "kind": "struct",
-        "fields": [
-          {
-            "name": "user",
-            "type": "pubkey"
-          },
-          {
-            "name": "amount",
-            "type": "u64"
-          },
-          {
-            "name": "claimedAt",
-            "docs": [
-              "When it was claimed (unix seconds)."
-            ],
-            "type": "i64"
-          },
-          {
-            "name": "bump",
-            "type": "u8"
-          }
-        ]
-      }
-    },
     {
       "name": "bonusClaimed",
       "docs": [
@@ -1732,6 +1909,51 @@ export type Kerno = {
               "Running total of wallets that have claimed."
             ],
             "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "bonusCredit",
+      "docs": [
+        "A wallet's one-time signup credit. PDA: `[b\"bonus\", user]`.",
+        "",
+        "The money never leaves the `BonusVault` until it is **spent on a market**:",
+        "`claim_bonus` only opens this account, and `buy_with_bonus` draws it down",
+        "straight into that market's pool vault. A wallet can therefore bet its",
+        "$100 but cannot withdraw it."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "user",
+            "type": "pubkey"
+          },
+          {
+            "name": "granted",
+            "docs": [
+              "Granted once at claim time (config.bonus_amount)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "remaining",
+            "docs": [
+              "Still spendable on markets."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "claimedAt",
+            "docs": [
+              "When it was granted (unix seconds)."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "bump",
+            "type": "u8"
           }
         ]
       }
@@ -1788,6 +2010,14 @@ export type Kerno = {
           {
             "name": "treasuryFee",
             "type": "u64"
+          },
+          {
+            "name": "fundedByBonus",
+            "docs": [
+              "true when the fill was paid from the $100 signup credit instead of the",
+              "user's own collateral — the UI badges these as \"free bet\"."
+            ],
+            "type": "bool"
           }
         ]
       }
@@ -1818,6 +2048,14 @@ export type Kerno = {
           },
           {
             "name": "payout",
+            "type": "u64"
+          },
+          {
+            "name": "bonusRefund",
+            "docs": [
+              "Push only: the slice of the stake that came from signup credit, sent",
+              "back to the BonusVault (the wallet's credit is restored)."
+            ],
             "type": "u64"
           },
           {
@@ -2366,6 +2604,15 @@ export type Kerno = {
           },
           {
             "name": "downCost",
+            "type": "u64"
+          },
+          {
+            "name": "bonusCost",
+            "docs": [
+              "Of the above, the slice that came from the signup credit. On a Push it",
+              "goes back to the BonusVault (not to the user), so credit can never be",
+              "laundered into withdrawable cash."
+            ],
             "type": "u64"
           },
           {
