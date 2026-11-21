@@ -31,9 +31,16 @@ Control → Off (UI), reboot once more.
    Admin AHwqF8PV… / sponsor D7iphAYd… / demo 4dCLoqCP… (0 SOL at reboot).
 
 ## Resume order
+
+**S1 lifecycle: PASSED on devnet (2026-11-21)** — `initialize_config`,
+`set_policy` (cutoff+ramp), bonus vault funding, `claim_bonus` (+$100
+credit; replay blocked), `open_window`, `add_liquidity`, `buy_with_bonus`
+(UP, credit; drawdown asserted), `buy` (DOWN, cash), settle, claim.
+Outcome: down.
+
 1. Verify SAC off (above).
-2. `cargo test --lib` in C:\Users\Emmanuel\kerno — 17 tests (FPMM properties,
-   sweeps, classify).
+2. `cargo test --lib` in C:\Users\Emmanuel\kerno — 25 tests (FPMM properties,
+   sweeps, Policy ramp/cutoff/validity).
 3. Build: **`pwsh -File scripts\ci-build.ps1`** — builds in GitHub Actions
    (`zachbuilds26/kerno`, private) and drops `target/deploy/kerno.so` +
    `target/idl/kerno.json` locally. The local `anchor build` is still blocked
@@ -41,7 +48,8 @@ Control → Off (UI), reboot once more.
    Solana toolchain needs them even though the default `rustc` host is GNU.
 4. `pwsh -File scripts\deploy.ps1` → devnet deploy under
    `9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m`.
-5. `npx tsx scripts/e2e.ts` (~15–20 min: waits for a real window boundary).
+5. `npx tsx scripts/e2e.ts` (~15–20 min: waits for a real window boundary) —
+   **S1 lifecycle gate — PASSED** (2026-11-21, outcome: down).
 6. Collateral: **custom devnet mint** `BDVBJrse1k68UVCkshdMqtbcmXYiAhkvnF4BRm7LTLs2`
    (6 decimals, 5M supply, admin = mint authority, admin ATA
    `FGbUBPQQb1mK6QWzgZ1JVbBnEUwNNTBWBjXjwZE5urMA`). Circle's faucet
