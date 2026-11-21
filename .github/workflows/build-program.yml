@@ -39,6 +39,20 @@ jobs:
       - name: anchor build
         run: anchor build --tools-version v1.57
 
+      # CI has no `target/deploy/kerno-keypair.json` (it is gitignored), so
+      # `anchor build` mints a throwaway keypair and stamps the IDL with THAT
+      # pubkey, while the .so keeps the `declare_id!` constant. Clients read the
+      # program id from the IDL, so re-pin it to the real one.
+      - name: Pin IDL address to declare_id
+        run: |
+          ID=$(grep -oE 'declare_id!\("[1-9A-HJ-NP-Za-km-z]+"\)' programs/kerno/src/lib.rs \
+                 | grep -oE '[1-9A-HJ-NP-Za-km-z]{32,44}' | head -n1)
+          echo "declare_id: $ID"
+          tmp=$(mktemp)
+          jq --arg id "$ID" '.address = $id' target/idl/kerno.json > "$tmp"
+          mv "$tmp" target/idl/kerno.json
+          echo "idl address: $(jq -r '.address' target/idl/kerno.json)"
+
       - name: Show artifacts
         run: |
           ls -la target/deploy target/idl target/types || true
