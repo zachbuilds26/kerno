@@ -287,6 +287,34 @@ async function main() {
   const BONUS_AMOUNT = 100_000_000; // $100
   const BONUS_BUDGET = 500_000_000_000; // $500k
 
+  // ── 2a. devnet migration (S2): close a pre-S2 config, if present ─────
+  // The config may have been created by an older program version whose
+  // `Config` lacks the late-window fields; the current program can't
+  // deserialize it (AccountDoesNotDeserialize in `open_window`).
+  {
+    let cfgInfo = await connection.getAccountInfo(configPda);
+    if (cfgInfo) {
+      try {
+        await program.methods
+          .closeConfig()
+          .accountsStrict({
+            authority: admin.publicKey,
+            config: configPda,
+            systemProgram: SystemProgram.programId,
+          })
+          .signers([admin])
+          .rpc();
+        log("close_config", "closed legacy config; re-initializing with S2 layout");
+      } catch {
+        // Config exists and is readable: nothing to migrate.
+      }
+      cfgInfo = await connection.getAccountInfo(configPda);
+      if (cfgInfo) {
+        log("close_config skipped", "config is already current-layout");
+      }
+    }
+  }
+
   // ── 2. initialize_config (skip if exists) ─────────────────────────
   const configInfo = await connection.getAccountInfo(configPda);
   if (!configInfo) {

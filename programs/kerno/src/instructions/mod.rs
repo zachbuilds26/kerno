@@ -13,12 +13,14 @@
 //! | 9 | `remove_liquidity`       | LP     | S2     |
 //! | 10| `sell`                   | user   | S2     |
 //! | 11| `collect_fees`           | admin  | S2     |
+//! | 12| `close_config`           | admin  | S2+    | devnet migration (pre-S2 config layout) |
 
 pub mod add_liquidity;
 pub mod buy;
 pub mod buy_with_bonus;
 pub mod claim;
 pub mod claim_bonus;
+pub mod close_config;
 pub mod initialize_config;
 pub mod open_window;
 pub mod settle_window;
@@ -35,6 +37,7 @@ pub use buy::*;
 pub use buy_with_bonus::*;
 pub use claim::*;
 pub use claim_bonus::*;
+pub use close_config::*;
 pub use initialize_config::*;
 pub use open_window::*;
 pub use settle_window::*;

@@ -53,6 +53,12 @@ pub mod kerno {
         )
     }
 
+    /// Admin-only: close the `Config` PDA (devnet migration; see
+    /// `close_config.rs`).
+    pub fn close_config(ctx: Context<CloseConfig>) -> Result<()> {
+        instructions::close_config::close_config(ctx)
+    }
+
     /// Permissionless crank: open the current 15-min window + capture Pyth OPEN.
     pub fn open_window(ctx: Context<OpenWindow>, window_id: u64) -> Result<()> {
         instructions::open_window::open_window(ctx, window_id)
