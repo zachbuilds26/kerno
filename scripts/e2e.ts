@@ -305,7 +305,7 @@ async function main() {
           treasuryBps,
           Array.from(feedIdBuf),
           PublicKey.default, // pm-AMM wired in S2
-          false,              // gas sponsorship in S2
+          false,              // gas sponsorship: client-side (see docs/sponsorship.md); set true in the S3 wire-up
           new anchor.BN(BONUS_AMOUNT),
         )
         .accountsStrict({
@@ -634,6 +634,31 @@ async function main() {
     fail("position.down_cost", `expected ≥ ${BUY}, got ${pos.downCost}`);
   }
   log("position funding split", `bonus ${Number(pos.bonusCost)} / cash ${Number(pos.downCost)}`);
+
+  // ── 5b. gas sponsorship: the sponsor (admin) fee-pays the demo's buy ──
+  // The demo signs the tx; the admin is the fee payer — the user pays $0 SOL.
+  {
+    const sponsored = await program.methods
+      .buy(0, new anchor.BN(1_000))
+      .accountsStrict({
+        user: demo.publicKey,
+        config: configPda,
+        policy: policyPda,
+        market: marketPda,
+        pool: poolPda,
+        poolVault: poolVaultPda,
+        userUsdc: demoUsdc,
+        position: positionPda,
+        usdcMint: USDC_MINT,
+        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+        tokenProgram: TOKEN_PROGRAM_ID,
+        systemProgram: SystemProgram.programId,
+      })
+      .transaction();
+    sponsored.feePayer = admin.publicKey;
+    const sig = await sendAndConfirmTransaction(connection, sponsored, [demo, admin]);
+    log("gas sponsorship", `demo signs, admin fee-pays: sig=${sig.slice(0, 16)}…`);
+  }
 
   // ── 5c. sell (demo): early exit — 1 UP share back to the pool (S2) ──
   {
