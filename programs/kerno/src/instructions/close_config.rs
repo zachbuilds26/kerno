@@ -27,7 +27,9 @@ pub struct CloseConfig<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
 
-    /// The config PDA — read raw (the stored layout may be pre-S2).
+    /// CHECK: read raw (the stored layout may be pre-S2); verified manually —
+    /// the account is the config PDA owned by this program, and its stored
+    /// authority matches the signer — in the handler.
     #[account(mut)]
     pub config: UncheckedAccount<'info>,
 
