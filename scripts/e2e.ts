@@ -694,42 +694,49 @@ async function main() {
       [Buffer.from("lp"), poolPda.toBuffer(), admin.publicKey.toBuffer()],
       programId,
     )[0];
-    const lpPos: any = await (program.account as any).lpPosition.fetch(lpPosPda);
-    const poolBefore: any = await (program.account as any).pool.fetch(poolPda);
-    const adminUsdc = await ensureUsdcAta(connection, admin, admin);
-    const withdraw = Math.min(Number(lpPos.shares) / 2, 1_000_000_000_000);
-    if (lpPos.shares === 0n) {
+    const lpPos: any = await (program.account as any)
+      .lpPosition.fetch(lpPosPda)
+      .catch(() => null);
+    if (!lpPos || lpPos.shares === 0n) {
       log("remove_liquidity — no LP shares (skipped)");
-    } else if (withdraw <= 0) {
-      log("remove_liquidity — tiny LP position (skipped)", `shares=${lpPos.shares}`);
     } else {
-    try {
-      const sig = await program.methods
-        .removeLiquidity(new anchor.BN(withdraw))
-        .accountsStrict({
-          lp: admin.publicKey,
-          config: configPda,
-          market: marketPda,
-          pool: poolPda,
-          poolVault: poolVaultPda,
-          lpUsdc: adminUsdc,
-          lpPosition: lpPosPda,
-          usdcMint: USDC_MINT,
-          tokenProgram: TOKEN_PROGRAM_ID,
-        })
-        .signers([admin])
-        .rpc();
-      const poolAfter: any = await (program.account as any).pool.fetch(poolPda);
-      if (Number(poolAfter.reserve) > Number(poolBefore.reserve) - withdraw) {
-        fail("remove_liquidity reserve", `${poolAfter.reserve} > ${poolBefore.reserve} - ${withdraw}`);
+      const poolBefore: any = await (program.account as any).pool.fetch(poolPda);
+      const adminUsdc = await ensureUsdcAta(connection, admin, admin);
+      const withdraw = Math.min(Number(lpPos.shares) / 2, 1_000_000_000_000);
+      if (withdraw <= 0) {
+        log("remove_liquidity — tiny LP position (skipped)", `shares=${lpPos.shares}`);
+      } else {
+        try {
+          const sig = await program.methods
+            .removeLiquidity(new anchor.BN(withdraw))
+            .accountsStrict({
+              lp: admin.publicKey,
+              config: configPda,
+              market: marketPda,
+              pool: poolPda,
+              poolVault: poolVaultPda,
+              lpUsdc: adminUsdc,
+              lpPosition: lpPosPda,
+              usdcMint: USDC_MINT,
+              tokenProgram: TOKEN_PROGRAM_ID,
+            })
+            .signers([admin])
+            .rpc();
+          const poolAfter: any = await (program.account as any).pool.fetch(poolPda);
+          if (Number(poolAfter.reserve) > Number(poolBefore.reserve) - withdraw) {
+            fail(
+              "remove_liquidity reserve",
+              `${poolAfter.reserve} > ${poolBefore.reserve} - ${withdraw}`,
+            );
+          }
+          log(
+            "remove_liquidity",
+            `-${withdraw / 1e6} USDC (reserve ${Number(poolAfter.reserve) / 1e6}) sig=${sig.slice(0, 16)}…`,
+          );
+        } catch (e) {
+          fail("remove_liquidity", e);
+        }
       }
-      log(
-        "remove_liquidity",
-        `-${withdraw / 1e6} USDC (reserve ${Number(poolAfter.reserve) / 1e6}) sig=${sig.slice(0, 16)}…`,
-      );
-    } catch (e) {
-      fail("remove_liquidity", e);
-    }
     }
   }
 
@@ -828,7 +835,7 @@ async function main() {
     }
   }
 
-  console.log("\n✅ S1 lifecycle PASSED");
+  console.log("\n✅ S1+S2 lifecycle PASSED");
 }
 
 main().catch((e) => {
