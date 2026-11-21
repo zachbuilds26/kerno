@@ -577,7 +577,8 @@ export type Kerno = {
         {
           "name": "policy",
           "docs": [
-            "Late-window policy (S2): trading cutoff + time-ramped fee."
+            "Late-window policy (S2): trading cutoff + time-ramped fee.",
+            "(Bump: canonical, same derivation as `SetPolicy` — see `set_policy`.)"
           ],
           "pda": {
             "seeds": [
