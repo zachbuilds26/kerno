@@ -114,7 +114,7 @@ impl Config {
 
     /// Is the signup bonus usable?
     pub fn bonus_valid(&self) -> bool {
-        self.bonus_enabled && self.bonus_amount <= BPS
+        self.bonus_enabled && self.bonus_amount > 0
     }
 
     /// Ramp invariants enforced at init: cutoff within the window, ramp
