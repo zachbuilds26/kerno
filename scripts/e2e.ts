@@ -438,7 +438,7 @@ async function main() {
     try {
       const sig = await crankWithPyth(connection, admin, (priceUpdate) =>
         program.methods
-          .openWindow(windowId)
+          .openWindow(new anchor.BN(windowId))
           .accountsStrict({
             crank: admin.publicKey,
             config: configPda,
@@ -599,7 +599,7 @@ async function main() {
     // Fetched AFTER window_end: the program requires publish_time ≥ window_end.
     const sig = await crankWithPyth(connection, admin, (priceUpdate) =>
       program.methods
-        .settleWindow(windowId)
+        .settleWindow(new anchor.BN(windowId))
         .accountsStrict({
           crank: admin.publicKey,
           config: configPda,
