@@ -36,6 +36,21 @@ jobs:
           anchor --version
           rustc --version
 
+      # `anchor build` runs a key sync: without `target/deploy/kerno-keypair.json`
+      # it mints a throwaway keypair and rewrites `declare_id!`, producing a .so
+      # that refuses to run at the real address (DeclaredProgramIdMismatch).
+      # The keypair only pins the program *address* — the upgrade authority is
+      # the admin wallet — so it is stored as a repo secret.
+      - name: Restore program keypair
+        env:
+          PROGRAM_KEYPAIR: ${{ secrets.PROGRAM_KEYPAIR }}
+        run: |
+          mkdir -p target/deploy
+          printf '%s' "$PROGRAM_KEYPAIR" | base64 -d > target/deploy/kerno-keypair.json
+          ID=$(solana-keygen pubkey target/deploy/kerno-keypair.json)
+          echo "program keypair: $ID"
+          test "$ID" = "9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m"
+
       - name: anchor build
         run: anchor build --tools-version v1.57
 
