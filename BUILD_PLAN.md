@@ -168,18 +168,25 @@ Responsive: mobile-first, verified at 360 / 768 / 1440 px before launch.
 | 3 | `buy(side, amount_in)` | user | P0 | USDC in → shares out at AMM price; fee split; **sponsored fee payer**; **S2: closed at `window_end - now <= trade_cutoff_secs` (`TradingClosed`) + time-ramped fee** (policy = the `Policy` PDA) |
 | 4 | `settle_window(window_id)` | anyone | P0 | posts Pyth update → `close_price` → Up/Down/Push |
 | 5 | `claim()` | user | P0 | winners: `$1 × shares`; push: cash stake refunded + credit slice back to `BonusVault` |
-| 6 | `sell(side, shares)` | user | P1 | early exit at AMM price before close |
-| 7 | `add_liquidity` / `remove_liquidity` | LP | P1 | LP shares; 50 bps fee accrues to pool |
-| 8 | `collect_fees()` | admin | P1 | treasury → platform wallet |
-| 9 | `claim_bonus()` | user | P0 | one-time **$100 signup credit**: creates a `BonusCredit` PDA (`[b"bonus", user]`) — **no tokens move**, credit is bet-only |
-| 10 | `buy_with_bonus(side, amount_in)` | user | P0 | spends credit `BonusVault → pool_vault`; same `apply_fill` engine as `buy`, so the AMM/fee math is identical |
-| 11 | `set_policy(cutoff, ramp, span)` | admin | S2 | create/update the late-window policy (trading cutoff + time-ramped fee) in the `Policy` PDA — see `docs/trading-window-policy.md` |
+| 6 | `add_liquidity()` | LP | P1 (seed) | LP shares; 1:1 with USDC deposited |
+| 7 | `sell(side, shares)` | user | P2 | early exit at the AMM marginal price before close |
+| 8 | `remove_liquidity(amount)` | LP | P2 | withdraw USDC behind the payout obligation (`Pool.paid_out`) |
+| 9 | `collect_fees()` | admin | P2 | flush the pending treasury slice to the Treasury vault early (`sweep_cap`, shared with settle) |
+| 10 | `claim_bonus()` | user | P0 | one-time **$100 signup credit**: creates a `BonusCredit` PDA (`[b"bonus", user]`) — **no tokens move**, credit is bet-only |
+| 11 | `buy_with_bonus(side, amount_in)` | user | P0 | spends credit `BonusVault → pool_vault`; same `apply_fill` engine as `buy`, so the AMM/fee math is identical |
+| 12 | `set_policy(cutoff, ramp, span)` | admin | S2 | create/update the late-window policy (trading cutoff + time-ramped fee) in the `Policy` PDA — see `docs/trading-window-policy.md` |
+
+**S2 verification status (live on devnet):** `sell` (marginal-price sell-out, `Position` bookkeeping, 9 unit tests), `remove_liquidity` (payout-obligation floor: `Pool.paid_out` + decisive winner's shares, 3 unit tests), `collect_fees` (shared `sweep_cap` with settle), `set_policy` — exercised by the S2 e2e steps; `state.rs` unit tests 32/32.
+
+**S3 (optional, not built):** per-window exposure caps on the pool (`Config` knob + checks in `buy`/`buy_with_bonus`) would make the LVR gap hard-capped; see `docs/trading-window-policy.md` §3.4.
 
 **$5M devnet supply split:** $500k → `BonusVault` (5,000 signups × $100), $4.4M → AMM pool seed, ~$100k → admin (tests/faucet top-ups). The bonus vault is a hard budget: when it empties, claims fail; sybil resistance across multiple wallets is devnet-accepted.
 
 **Why credit, not cash:** the $100 must be bet on the BTC 15-minute window, not withdrawn. `claim_bonus` only opens a `BonusCredit` record (`granted`/`remaining`); `buy_with_bonus` moves tokens from the `BonusVault` straight into that market's pool. Winnings on a bonus-funded position are ordinary withdrawable cash (that is the point of a free bet); on a Push the unspent stake returns to the `BonusVault`, never to the wallet. Neither path ever debits a pool's `reserve` for a bonus — that would make the AMM insolvent.
 
 **Late-window policy (S2)** — the anti-arbitrage half of the S1 economic risk review: buys stop `trade_cutoff_secs` (45s) before `window_end`, and the fill fee ramps from the base (1%) to base+`fee_ramp_bps` (5% at expiry) over the final `fee_ramp_window_secs` (180s). Full design + rationale: `docs/trading-window-policy.md`; decision recorded in `docs/audit-notes.md` §4.6.1. Policy lives in the `Policy` PDA (`[b"policy", config]`) so `Config` keeps the deployed layout (no migration).
+
+**Late-window economics (S2, continued)**: `sell(side, shares)` exits a position at the AMM's marginal price before close; `remove_liquidity(amount)` lets an LP withdraw USDC behind the payout obligation (`Pool.paid_out` + decisive winner's shares); `collect_fees()` (admin) flushes the pending treasury slice to the Treasury vault (shared `sweep_cap` with settle). Per-window exposure caps (S3, optional) would bound worst-case LP loss further.
 
 ### 4.4 AMM layer (adapter pattern)
 

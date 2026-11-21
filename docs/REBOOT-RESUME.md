@@ -39,8 +39,8 @@ credit; replay blocked), `open_window`, `add_liquidity`, `buy_with_bonus`
 Outcome: down.
 
 1. Verify SAC off (above).
-2. `cargo test --lib` in C:\Users\Emmanuel\kerno — 25 tests (FPMM properties,
-   sweeps, Policy ramp/cutoff/validity).
+2. `cargo test --lib` in C:\Users\Emmanuel\kerno — 32 tests (FPMM properties,
+   sweeps, Policy ramp/cutoff/validity, sell/remove_liquidity guards).
 3. Build: **`pwsh -File scripts\ci-build.ps1`** — builds in GitHub Actions
    (`zachbuilds26/kerno`, private) and drops `target/deploy/kerno.so` +
    `target/idl/kerno.json` locally. The local `anchor build` is still blocked
@@ -50,7 +50,12 @@ Outcome: down.
    `9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m`.
 5. `npx tsx scripts/e2e.ts` (~15–20 min: waits for a real window boundary) —
    **S1 lifecycle gate — PASSED** (2026-11-21, outcome: down).
-6. Collateral: **custom devnet mint** `BDVBJrse1k68UVCkshdMqtbcmXYiAhkvnF4BRm7LTLs2`
+6. **S2** (late-window policy + early exit): `pwsh -File scripts\ci-build.ps1`
+   → copy artifacts → `pwsh -File scripts\deploy.ps1` (upgrade) →
+   `npx tsx scripts/e2e.ts` again — now the e2e also runs `sell` (demo),
+   `remove_liquidity` (admin), `collect_fees` (admin). Details in
+   `docs/trading-window-policy.md`.
+7. Collateral: **custom devnet mint** `BDVBJrse1k68UVCkshdMqtbcmXYiAhkvnF4BRm7LTLs2`
    (6 decimals, 5M supply, admin = mint authority, admin ATA
    `FGbUBPQQb1mK6QWzgZ1JVbBnEUwNNTBWBjXjwZE5urMA`). Circle's faucet
    (20 USDC/2h, mint `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`) is no

@@ -76,6 +76,21 @@ construction.
   LP; the tree can't price that.
 - Matched betting on the $100 signup credit (bounded per wallet; see
   `docs/audit-notes.md` §4.6).
+- **LVR is now reduced but not eliminated**: the cutoff + fee ramp bound the
+  arbitrage, and per-window exposure caps (max shares per side as a % of the
+  seed, bounded to a few hundred percent of base) are an option for S3 to
+  make it hard-capped. Not built yet (design below).
+
+## 3.4 Optional exposure caps (S3, not built)
+
+- `Config` gains `max_shares_per_side` (bps of the base-fee-equivalent? no —
+  of the seed: e.g., 3× the seed per side). `buy` checks:
+  `market.up_shares + new_shares <= config.max_shares_per_side`; reject with
+  `InsufficientLiquidity`-ish (`MarketNotOpen`? use `KernoError::Overflow`).
+- This caps worst-case LP exposure per window (not implementable retroactively
+  — it only binds future windows).
+- Cheap: 1 line per fill, one require, a `set_config_max_shares` admin
+  instruction? or fold into `set_policy` (policy owns the guard knobs).
 
 ## 3.3 Why the policy is a PDA, not `Config` fields
 

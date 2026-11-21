@@ -145,6 +145,22 @@ nothing to migrate, nothing to re-deploy.
 Reference: Paradigm's pm-AMM (dynamic fees at expiry to compensate LPs).
 Full write-up, residual risks, and tests: `docs/trading-window-policy.md`.
 
+### 4.7 (2026-11-21) S2 — late-window economics: cutoff + fee ramp + sell/remove_liquidity/collect_fees
+
+Shipped with the S2 build (`d710a25`):
+
+| Mechanism | Value | Location |
+|---|---|---|
+| Trading cutoff | buys rejected for `window_end - now <= 45s` (`TradingClosed`) — applies to `buy` and `buy_with_bonus`; settling unaffected | `Policy::accepting_trades` |
+| Fee ramp | +5% extra (base 1% → 6%) over the final 180s; `lp`/`treasury` scale with the effective fee; `lp + treasury == fee_total` by construction | `Policy::effective_fee_bps`, `apply_fill` |
+| `sell(side, shares)` | user sells shares at the FPMM marginal price (`sell_out`); pool gains `out` USDC, user loses the shares (`Sold` event) | `sell.rs` |
+| `remove_liquidity(amount)` | LP withdraws USDC; guard: `reserve_after >= max(winner_shares, paid_out)` (`InsufficientLiquidity`) — keeps the outstanding-payout obligation covered | `remove_liquidity.rs` |
+| `collect_fees()` | admin flushes `pool.pending_treasury_fees` to the Treasury vault via the shared `sweep_cap`; on Push the slice stays in the pool | `collect_fees.rs` |
+| Errors | `TradingClosed`, `InvalidCutoff` (appended) | `errors.rs` |
+
+Verified: devnet S2 lifecycle (sell, remove_liquidity, collect_fees exercised in
+the e2e; `state.rs` unit tests 32/32).
+
 ## 5. Sign-off
 
 - [ ] Full test suite green (`anchor test` + devnet e2e)
