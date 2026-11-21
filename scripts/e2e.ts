@@ -105,9 +105,30 @@ function windowIdLe(id: bigint): Buffer {
  * with a raw-endpoint fallback in case its API drifts.
  */
 async function fetchBtcVaa(): Promise<string> {
-  // Escape hatch when Hermes is unavailable: the free public endpoint
-  // (https://hermes.pyth.network) has become API-key-gated, so the e2e can
-  // also read a freshly fetched VAA from a file:
+  // Escape hatch #1: if a Pyth API key is set (free trial from Pyth Terminal —
+  // see docs/pyth-integration.md), use the authenticated Hermes endpoints:
+  //   PYTH_API_KEY=<key> npx tsx scripts/e2e.ts
+  const key = process.env.PYTH_API_KEY;
+  if (key) {
+    const urls = [
+      `https://hermes.pyth.network/v2/updates/price/latest?ids[]=0x${FEED_ID}&encoding=base64&parsed=false`,
+      `https://pyth.dourolabs.app/hermes/v2/updates/price/latest?ids[]=0x${FEED_ID}&encoding=base64&parsed=false`,
+    ];
+    for (const url of urls) {
+      try {
+        const r = await fetch(url, { headers: { Authorization: `Bearer ${key}` } });
+        if (r.ok) {
+          const data: any = await r.json();
+          const vaa: string | undefined = data?.binary?.data?.[0];
+          if (vaa) return vaa;
+        }
+      } catch {
+        /* try the next endpoint */
+      }
+    }
+  }
+  // Escape hatch #2: a pre-fetched VAA file (when the free endpoint is
+  // unavailable and no key is available):
   //   set KERNO_TEST_VAA=/path/to/vaa.b64 && npx tsx scripts/e2e.ts
   const vaaFromFile = process.env.KERNO_TEST_VAA
     ? readFileSync(process.env.KERNO_TEST_VAA, "utf8").trim()
