@@ -626,13 +626,14 @@ async function main() {
   // The position must record the two funding sources separately — that is
   // what lets a Push refund cash to the wallet and credit to the vault.
   const pos: any = await (program.account as any).position.fetch(positionPda);
-  if (Number(pos.bonusCost) !== BUY) {
-    fail("position.bonus_cost", `expected ${BUY}, got ${pos.bonusCost}`);
+  // NOTE: `>=` (not `==`) because re-runs append to the same position.
+  if (Number(pos.bonusCost) < BUY) {
+    fail("position.bonus_cost", `expected ≥ ${BUY}, got ${pos.bonusCost}`);
   }
-  if (Number(pos.downCost) !== BUY) {
-    fail("position.down_cost", `expected ${BUY}, got ${pos.downCost}`);
+  if (Number(pos.downCost) < BUY) {
+    fail("position.down_cost", `expected ≥ ${BUY}, got ${pos.downCost}`);
   }
-  log("position funding split", `bonus ${BUY} / cash ${BUY}`);
+  log("position funding split", `bonus ${Number(pos.bonusCost)} / cash ${Number(pos.downCost)}`);
 
   // ── 5c. sell (demo): early exit — 1 UP share back to the pool (S2) ──
   {
