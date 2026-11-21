@@ -622,6 +622,119 @@ async function main() {
   }
   log("position funding split", `bonus ${BUY} / cash ${BUY}`);
 
+  // ── 5c. sell (demo): early exit — 1 UP share back to the pool (S2) ──
+  {
+    const posBefore: any = await (program.account as any).position.fetch(positionPda);
+    const upSharesBefore = Number(posBefore.upShares);
+    if (upSharesBefore > 0) {
+      try {
+        const balBefore = Number(
+          (await connection.getTokenAccountBalance(demoUsdc)).value.amount,
+        );
+        const sig = await program.methods
+          .sell(0, new anchor.BN(1))
+          .accountsStrict({
+            user: demo.publicKey,
+            config: configPda,
+            policy: policyPda,
+            market: marketPda,
+            pool: poolPda,
+            poolVault: poolVaultPda,
+            userUsdc: demoUsdc,
+            position: positionPda,
+            usdcMint: USDC_MINT,
+            tokenProgram: TOKEN_PROGRAM_ID,
+          })
+          .signers([demo])
+          .rpc();
+        const posAfter: any = await (program.account as any).position.fetch(positionPda);
+        const balAfter = Number(
+          (await connection.getTokenAccountBalance(demoUsdc)).value.amount,
+        );
+        if (Number(posAfter.upShares) !== upSharesBefore - 1) {
+          fail("sell up_shares", `${posAfter.upShares} != ${upSharesBefore} - 1`);
+        }
+        if (balAfter - balBefore <= 0) {
+          fail("sell out", `out=${balAfter - balBefore}`);
+        }
+        log(
+          "sell UP",
+          `-${upSharesBefore - Number(posAfter.upShares)} share, +${(balAfter - balBefore) / 1e6} USDC sig=${sig.slice(0, 16)}…`,
+        );
+      } catch (e) {
+        fail("sell", e);
+      }
+    } else {
+      log("sell UP", "demo has no UP shares — skipped");
+    }
+  }
+
+  // ── 5d. remove_liquidity (admin): withdraw half the LP seed (S2) ───
+  {
+    const lpPosPda = PublicKey.findProgramAddressSync(
+      [Buffer.from("lp"), poolPda.toBuffer(), admin.publicKey.toBuffer()],
+      programId,
+    )[0];
+    const lpPos: any = await (program.account as any).lpPosition.fetch(lpPosPda);
+    const poolBefore: any = await (program.account as any).pool.fetch(poolPda);
+    const adminUsdc = await ensureUsdcAta(connection, admin, admin);
+    const withdraw = Math.min(
+      Number(lpPos.shares) / 2,
+      1_000_000_000_000,
+    );
+    if (withdraw <= 0) fail("remove_liquidity", `lp shares=${lpPos.shares}`);
+    try {
+      const sig = await program.methods
+        .removeLiquidity(new anchor.BN(withdraw))
+        .accountsStrict({
+          lp: admin.publicKey,
+          config: configPda,
+          market: marketPda,
+          pool: poolPda,
+          poolVault: poolVaultPda,
+          lpUsdc: adminUsdc,
+          lpPosition: lpPosPda,
+          usdcMint: USDC_MINT,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .signers([admin])
+        .rpc();
+      const poolAfter: any = await (program.account as any).pool.fetch(poolPda);
+      if (Number(poolAfter.reserve) > Number(poolBefore.reserve) - withdraw) {
+        fail("remove_liquidity reserve", `${poolAfter.reserve} > ${poolBefore.reserve} - ${withdraw}`);
+      }
+      log(
+        "remove_liquidity",
+        `-${withdraw / 1e6} USDC (reserve ${Number(poolAfter.reserve) / 1e6}) sig=${sig.slice(0, 16)}…`,
+      );
+    } catch (e) {
+      fail("remove_liquidity", e);
+    }
+  }
+
+  // ── 5e. collect_fees (admin): flush the pending treasury slice (S2) ─
+  {
+    try {
+      const sig = await program.methods
+        .collectFees()
+        .accountsStrict({
+          authority: admin.publicKey,
+          config: configPda,
+          market: marketPda,
+          pool: poolPda,
+          poolVault: poolVaultPda,
+          treasury: treasuryPda,
+          usdcMint: USDC_MINT,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .signers([admin])
+        .rpc();
+      log("collect_fees", `sig=${sig.slice(0, 16)}…`);
+    } catch (e) {
+      fail("collect_fees", e);
+    }
+  }
+
   // ── 6. wait for window end, then settle (Pyth CLOSE) ──────────────
   const waitSecs = windowEnd - Math.floor(Date.now() / 1000) + 3;
   if (waitSecs > 0) {

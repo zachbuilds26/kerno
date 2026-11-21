@@ -48,8 +48,7 @@ pub mod kerno {
         )
     }
 
-    /// Admin-only: set or update the S2 late-window policy (cutoff +
-    /// time-ramped fee).
+    /// S2: admin — set or update the late-window policy (cutoff + fee ramp).
     pub fn set_policy(
         ctx: Context<SetPolicy>,
         trade_cutoff_secs: u16,
@@ -62,6 +61,21 @@ pub mod kerno {
             fee_ramp_bps,
             fee_ramp_window_secs,
         )
+    }
+
+    /// S2: user — sell shares back to the pool at the AMM marginal price.
+    pub fn sell(ctx: Context<Sell>, side: u8, shares: u64) -> Result<()> {
+        instructions::sell::sell(ctx, side, shares)
+    }
+
+    /// S2: LP — withdraw USDC from the pool (behind the payout obligation).
+    pub fn remove_liquidity(ctx: Context<RemoveLiquidity>, amount: u64) -> Result<()> {
+        instructions::remove_liquidity::remove_liquidity(ctx, amount)
+    }
+
+    /// S2: admin — flush the pending treasury slice to the platform wallet.
+    pub fn collect_fees(ctx: Context<CollectFees>) -> Result<()> {
+        instructions::collect_fees::collect_fees(ctx)
     }
 
     /// Permissionless crank: open the current 15-min window + capture Pyth OPEN.

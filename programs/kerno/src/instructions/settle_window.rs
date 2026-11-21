@@ -188,8 +188,16 @@ pub fn settle_window(ctx: Context<SettleWindow>, window_id: u64) -> Result<()> {
 /// possible while leaving `reserve >= max(up_cost + down_cost, winner_shares)`
 /// behind. Saturating headroom yields 0 in a (should-be-impossible) broken
 /// state, so settlement still succeeds and simply sweeps nothing.
-fn sweep_cap(reserve: u64, pending: u64, up_cost: u64, down_cost: u64, winner_shares: u64) -> u64 {
-    let refund_floor = up_cost.saturating_add(down_cost);
+///
+/// Shared with `collect_fees` (admin, S2) so both paths agree on how much can
+/// be swept without breaking the solvency invariant.
+pub(crate) fn sweep_cap(
+    reserve: u64,
+    pending: u64,
+    up_cost: u64,
+    down_cost: u64,
+    winner_shares: u64,
+) -> u64 {    let refund_floor = up_cost.saturating_add(down_cost);
     let floor = winner_shares.max(refund_floor);
     pending.min(reserve.saturating_sub(floor))
 }

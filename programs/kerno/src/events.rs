@@ -76,6 +76,25 @@ pub struct LiquidityAdded {
     pub lp_shares: u64,
 }
 
+/// An LP withdrew USDC from a pool (`remove_liquidity`).
+#[event]
+pub struct LiquidityRemoved {
+    pub window_id: u64,
+    pub lp: Pubkey,
+    pub amount: u64,
+    pub pool_reserve: u64,
+}
+
+/// A user sold shares back to the pool at the AMM's marginal price (`sell`).
+#[event]
+pub struct Sold {
+    pub window_id: u64,
+    pub user: Pubkey,
+    pub side: u8,
+    pub shares: u64,
+    pub amount_out: u64,
+}
+
 /// Treasury sweep (admin, P1).
 #[event]
 pub struct FeesCollected {
