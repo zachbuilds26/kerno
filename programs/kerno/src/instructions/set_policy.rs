@@ -66,6 +66,12 @@ pub fn set_policy(
     policy.trade_cutoff_secs = trade_cutoff_secs;
     policy.fee_ramp_bps = fee_ramp_bps;
     policy.fee_ramp_window_secs = fee_ramp_window_secs;
+    // `init_if_needed` creates a new account zero-filled, so write the
+    // canonical PDA bump (Bare `bump` in the accounts constraints derives
+    // the same canonical address, so the seeds checks agree).
+    let (_, canonical_bump) =
+        Pubkey::find_program_address(&[POLICY_SEED, ctx.accounts.config.key().as_ref()], &crate::ID);
+    policy.bump = canonical_bump;
 
     emit!(PolicySet {
         trade_cutoff_secs: policy.trade_cutoff_secs,

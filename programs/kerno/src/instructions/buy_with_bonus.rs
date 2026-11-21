@@ -35,9 +35,10 @@ pub struct BuyWithBonus<'info> {
     pub config: Account<'info, Config>,
 
     /// Late-window policy (S2): trading cutoff + time-ramped fee.
+    /// (Bump: canonical, same derivation as `SetPolicy` — see `set_policy`.)
     #[account(
         seeds = [POLICY_SEED, config.key().as_ref()],
-        bump = policy.bump
+        bump
     )]
     pub policy: Account<'info, Policy>,
 
