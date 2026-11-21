@@ -55,6 +55,11 @@ pub mod kerno {
         instructions::buy::buy(ctx, side, amount_in)
     }
 
+    /// Buy UP (side=0) or DOWN (side=1) shares with the $100 signup credit.
+    pub fn buy_with_bonus(ctx: Context<BuyWithBonus>, side: u8, amount_in: u64) -> Result<()> {
+        instructions::buy_with_bonus::buy_with_bonus(ctx, side, amount_in)
+    }
+
     /// Permissionless crank: settle after window end + capture Pyth CLOSE.
     pub fn settle_window(ctx: Context<SettleWindow>, window_id: u64) -> Result<()> {
         instructions::settle_window::settle_window(ctx, window_id)
@@ -70,7 +75,7 @@ pub mod kerno {
         instructions::add_liquidity::add_liquidity(ctx, amount)
     }
 
-    /// One-time $100 signup USDC, paid from the BonusVault (never the pool).
+    /// One-time $100 signup **credit** (bet-only; never withdrawable).
     pub fn claim_bonus(ctx: Context<ClaimBonus>) -> Result<()> {
         instructions::claim_bonus::claim_bonus(ctx)
     }

@@ -1,61 +1,38 @@
-//! `claim_bonus` — a fresh wallet takes the $100 signup USDC **once**.
+//! `claim_bonus` — open a wallet's one-time $100 **trading credit**.
 //!
-//! Paid from the BonusVault PDA, which is funded from the platform's
-//! collateral supply — never from an AMM `Pool.reserve`, whose balance must
-//! keep backing every outstanding share (see `state::Pool`).
+//! No tokens move here. The credit is a `BonusCredit` PDA whose funds stay in
+//! the `BonusVault` until `buy_with_bonus` spends them straight into a market
+//! pool. A wallet can therefore bet its $100 but can never withdraw it.
 //!
-//! One claim per wallet is enforced on chain by `init`ing a `BonusClaim` PDA
-//! at `[b"bonus", user]`: the account cannot exist twice, so a second call
-//! fails with `AccountAlreadyInitialized`. (Sybil resistance across *multiple*
-//! wallets is a devnet-accepted limitation; the vault's balance is the hard
-//! budget.)
+//! One credit per wallet is enforced by `init`ing the PDA at `[b"bonus", user]`
+//! — a second call fails with `AccountAlreadyInitialized`.
 
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Token, TokenAccount, Transfer};
 
 use crate::errors::KernoError;
 use crate::events::BonusClaimed;
-use crate::state::{BonusClaim, Config, BONUS_SEED, BONUS_VAULT_SEED, CONFIG_SEED};
+use crate::state::{BonusCredit, Config, BONUS_SEED, CONFIG_SEED};
 
 #[derive(Accounts)]
 pub struct ClaimBonus<'info> {
-    /// The wallet taking the bonus — pays the (tiny) rent for its claim record.
+    /// The wallet taking the credit — pays the tiny rent for its credit record.
     #[account(mut)]
     pub user: Signer<'info>,
 
     #[account(mut, seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
 
-    /// `[b"bonus_vault", config]`, authority = config PDA.
-    #[account(
-        mut,
-        seeds = [BONUS_VAULT_SEED, config.key().as_ref()],
-        bump = config.bonus_vault_bump,
-        token::mint = config.usdc_mint,
-        token::authority = config
-    )]
-    pub bonus_vault: Account<'info, TokenAccount>,
-
-    /// The claimer's collateral account (create it first with the ATA program).
-    #[account(
-        mut,
-        token::mint = config.usdc_mint,
-        token::authority = user
-    )]
-    pub user_usdc: Account<'info, TokenAccount>,
-
     /// One per wallet, forever: `init` (not `init_if_needed`) makes a second
     /// claim impossible rather than merely idempotent.
     #[account(
         init,
         payer = user,
-        space = 8 + BonusClaim::INIT_SPACE,
+        space = 8 + BonusCredit::INIT_SPACE,
         seeds = [BONUS_SEED, user.key().as_ref()],
         bump
     )]
-    pub bonus_claim: Account<'info, BonusClaim>,
+    pub bonus_credit: Account<'info, BonusCredit>,
 
-    pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }
 
@@ -65,43 +42,28 @@ pub fn claim_bonus(ctx: Context<ClaimBonus>) -> Result<()> {
     let amount = config.bonus_amount;
     require!(amount > 0, KernoError::BonusDisabled);
 
-    // Effects first (CEI).
-    let claim = &mut ctx.accounts.bonus_claim;
-    claim.user = ctx.accounts.user.key();
-    claim.amount = amount;
-    claim.claimed_at = Clock::get()?.unix_timestamp;
-    claim.bump = ctx.bumps.bonus_claim;
+    let credit = &mut ctx.accounts.bonus_credit;
+    credit.user = ctx.accounts.user.key();
+    credit.granted = amount;
+    credit.remaining = amount;
+    credit.claimed_at = Clock::get()?.unix_timestamp;
+    credit.bump = ctx.bumps.bonus_credit;
+
     config.bonus_claimed = config
         .bonus_claimed
         .checked_add(1)
         .ok_or(KernoError::Overflow)?;
 
-    // Interaction: bonus vault → user, signed by the config PDA.
-    let bump = config.bump;
-    let seeds: &[&[u8]] = &[CONFIG_SEED, &[bump]];
-    token::transfer(
-        CpiContext::new_with_signer(
-            ctx.accounts.token_program.to_account_info(),
-            Transfer {
-                from: ctx.accounts.bonus_vault.to_account_info(),
-                to: ctx.accounts.user_usdc.to_account_info(),
-                authority: config.to_account_info(),
-            },
-            &[seeds],
-        ),
-        amount,
-    )?;
-
     emit!(BonusClaimed {
-        user: claim.user,
+        user: credit.user,
         amount,
-        claimed_at: claim.claimed_at,
+        claimed_at: credit.claimed_at,
         total_claims: config.bonus_claimed,
     });
 
     msg!(
-        "bonus: {} claimed {} (claim #{})",
-        claim.user,
+        "bonus credit: {} granted {} (claim #{}) — bet-only, never withdrawable",
+        credit.user,
         amount,
         config.bonus_claimed
     );

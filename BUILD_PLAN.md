@@ -167,13 +167,16 @@ Responsive: mobile-first, verified at 360 / 768 / 1440 px before launch.
 | 2 | `open_window(window_id)` | anyone | P0 | posts Pyth update → stores `open_price` (i64 + expo) |
 | 3 | `buy(side, amount_in)` | user | P0 | USDC in → shares out at AMM price; fee split; **sponsored fee payer** |
 | 4 | `settle_window(window_id)` | anyone | P0 | posts Pyth update → `close_price` → Up/Down/Push |
-| 5 | `claim()` | user | P0 | winners: `$1 × shares`; push: stake refunded |
+| 5 | `claim()` | user | P0 | winners: `$1 × shares`; push: cash stake refunded + credit slice back to `BonusVault` |
 | 6 | `sell(side, shares)` | user | P1 | early exit at AMM price before close |
 | 7 | `add_liquidity` / `remove_liquidity` | LP | P1 | LP shares; 50 bps fee accrues to pool |
 | 8 | `collect_fees()` | admin | P1 | treasury → platform wallet |
-| 9 | `claim_bonus()` | user | P0 | one-time **$100** signup USDC from the dedicated `BonusVault` PDA (`[b"bonus_vault", config]`), one `BonusClaim` PDA per wallet — **never** from a pool's `reserve` |
+| 9 | `claim_bonus()` | user | P0 | one-time **$100 signup credit**: creates a `BonusCredit` PDA (`[b"bonus", user]`) — **no tokens move**, credit is bet-only |
+| 10 | `buy_with_bonus(side, amount_in)` | user | P0 | spends credit `BonusVault → pool_vault`; same `apply_fill` engine as `buy`, so the AMM/fee math is identical |
 
 **$5M devnet supply split:** $500k → `BonusVault` (5,000 signups × $100), $4.4M → AMM pool seed, ~$100k → admin (tests/faucet top-ups). The bonus vault is a hard budget: when it empties, claims fail; sybil resistance across multiple wallets is devnet-accepted.
+
+**Why credit, not cash:** the $100 must be bet on the BTC 15-minute window, not withdrawn. `claim_bonus` only opens a `BonusCredit` record (`granted`/`remaining`); `buy_with_bonus` moves tokens from the `BonusVault` straight into that market's pool. Winnings on a bonus-funded position are ordinary withdrawable cash (that is the point of a free bet); on a Push the unspent stake returns to the `BonusVault`, never to the wallet. Neither path ever debits a pool's `reserve` for a bonus — that would make the AMM insolvent.
 
 ### 4.4 AMM layer (adapter pattern)
 

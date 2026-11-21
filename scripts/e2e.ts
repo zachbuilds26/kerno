@@ -241,6 +241,11 @@ async function main() {
     [Buffer.from("bonus_vault"), configPda.toBuffer()],
     programId,
   )[0];
+  /// The demo wallet's one-time signup credit (created by `claim_bonus`).
+  const bonusCreditPda = PublicKey.findProgramAddressSync(
+    [Buffer.from("bonus"), demo.publicKey.toBuffer()],
+    programId,
+  )[0];
 
   // $5M supply split: $500k signup bonuses (5,000 wallets × $100),
   // $4.4M AMM pool seed, the rest stays with the admin for tests.
@@ -284,9 +289,10 @@ async function main() {
     log("initialize_config already done");
   }
 
-  // ── 2b. signup bonus: fund the vault, claim $100 as the demo ──────
-  // The bonus is paid from its own PDA vault, never from a market's
-  // pool.reserve (which must keep backing every outstanding share).
+  // ── 2b. signup credit: fund the vault, grant $100 to the demo ─────
+  // The credit lives in its own PDA vault, never in a market's
+  // pool.reserve (which must keep backing every outstanding share), and
+  // no token moves at claim time — only `buy_with_bonus` can spend it.
   {
     const vaultBal = await connection
       .getTokenAccountBalance(bonusVaultPda)
@@ -307,44 +313,26 @@ async function main() {
       log("bonus vault funded", `${have / 1e6} USDC`);
     }
 
-    const demoAta = await ensureUsdcAta(connection, demo, admin);
-    const bonusClaimPda = PublicKey.findProgramAddressSync(
-      [Buffer.from("bonus"), demo.publicKey.toBuffer()],
-      programId,
-    )[0];
-
     const claimAccounts = {
       user: demo.publicKey,
       config: configPda,
-      bonusVault: bonusVaultPda,
-      userUsdc: demoAta,
-      bonusClaim: bonusClaimPda,
-      tokenProgram: TOKEN_PROGRAM_ID,
+      bonusCredit: bonusCreditPda,
       systemProgram: SystemProgram.programId,
     };
 
-    if (!(await connection.getAccountInfo(bonusClaimPda))) {
-      const before = Number(
-        (await connection.getTokenAccountBalance(demoAta)).value.amount,
-      );
+    if (!(await connection.getAccountInfo(bonusCreditPda))) {
       try {
         const sig = await program.methods
           .claimBonus()
           .accountsStrict(claimAccounts)
           .signers([demo])
           .rpc();
-        const after = Number(
-          (await connection.getTokenAccountBalance(demoAta)).value.amount,
-        );
-        if (after - before !== BONUS_AMOUNT) {
-          fail("claim_bonus payout", `expected +${BONUS_AMOUNT}, got +${after - before}`);
-        }
-        log("claim_bonus", `demo +$${BONUS_AMOUNT / 1e6} sig=${sig.slice(0, 16)}…`);
+        log("claim_bonus", `demo granted $${BONUS_AMOUNT / 1e6} credit sig=${sig.slice(0, 16)}…`);
       } catch (e) {
         fail("claim_bonus", e);
       }
 
-      // A second claim must be impossible — the claim PDA already exists.
+      // A second claim must be impossible — the credit PDA already exists.
       let doubleClaimed = false;
       try {
         await program.methods
@@ -357,10 +345,25 @@ async function main() {
         /* expected: AccountAlreadyInitialized */
       }
       if (doubleClaimed) fail("claim_bonus replay", "second claim succeeded");
-      log("claim_bonus replay blocked", "one claim per wallet");
+      log("claim_bonus replay blocked", "one credit per wallet");
     } else {
       log("claim_bonus already done");
     }
+
+    // The grant must not have moved any tokens: credit is bet-only.
+    const credit: any = await (program.account as any).bonusCredit.fetch(
+      bonusCreditPda,
+    );
+    if (Number(credit.granted) !== BONUS_AMOUNT) {
+      fail("bonus credit", `granted ${credit.granted} != ${BONUS_AMOUNT}`);
+    }
+    if (Number(credit.remaining) > Number(credit.granted)) {
+      fail("bonus credit", `remaining ${credit.remaining} > granted ${credit.granted}`);
+    }
+    log(
+      "bonus credit state",
+      `granted $${Number(credit.granted) / 1e6}, remaining $${Number(credit.remaining) / 1e6}`,
+    );
   }
 
   // ── 3. open_window (current window) + Pyth OPEN ──────────────────
@@ -460,16 +463,16 @@ async function main() {
     fail("add_liquidity", e);
   }
 
-  // ── 5. buy both sides (demo wallet) ──────────────────────────────
+  // ── 5. buy: UP with signup credit, DOWN with cash ────────────────
   const demoUsdc = await ensureUsdcAta(connection, demo, admin);
   const demoBal = await connection.getTokenAccountBalance(demoUsdc).catch(() => null);
-  const BUY = 2_000_000; // 2 USDC each side
-  if (!demoBal || Number(demoBal.value.amount) < 2 * BUY) {
-    console.log("  ! demo USDC insufficient for two 2-USDC buys:");
+  const BUY = 2_000_000; // 2 USDC (one side from credit, one from cash)
+  if (!demoBal || Number(demoBal.value.amount) < BUY) {
+    console.log("  ! demo USDC insufficient for a 2-USDC cash buy:");
     console.log(
-      `    need ≥ ${(2 * BUY) / 1e6} USDC, have ${demoBal ? Number(demoBal.value.amount) / 1e6 : 0}`,
+      `    need ≥ ${BUY / 1e6} USDC, have ${demoBal ? Number(demoBal.value.amount) / 1e6 : 0}`,
     );
-    console.log("    → https://faucet.circle.com (devnet) → transfer to demo address");
+    console.log("    → fund the demo wallet's USDC ATA, then re-run");
     process.exit(2);
   }
   const positionPda = PublicKey.findProgramAddressSync(
@@ -477,30 +480,76 @@ async function main() {
     programId,
   )[0];
 
-  for (const [side, label] of [[0, "UP"], [1, "DOWN"]] as const) {
-    try {
-      const sig = await program.methods
-        .buy(side, new anchor.BN(BUY))
-        .accountsStrict({
-          user: demo.publicKey,
-          config: configPda,
-          market: marketPda,
-          pool: poolPda,
-          poolVault: poolVaultPda,
-          userUsdc: demoUsdc,
-          position: positionPda,
-          usdcMint: USDC_MINT,
-          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-          tokenProgram: TOKEN_PROGRAM_ID,
-          systemProgram: SystemProgram.programId,
-        })
-        .signers([demo])
-        .rpc();
-      log(`buy ${label}`, `${BUY / 1e6} USDC → ${sig.slice(0, 16)}…`);
-    } catch (e) {
-      fail(`buy ${label}`, e);
-    }
+  // (a) UP funded by the $100 signup credit.
+  const creditBefore: any = await (program.account as any).bonusCredit.fetch(
+    bonusCreditPda,
+  );
+  try {
+    const sig = await program.methods
+      .buyWithBonus(0, new anchor.BN(BUY))
+      .accountsStrict({
+        user: demo.publicKey,
+        config: configPda,
+        market: marketPda,
+        pool: poolPda,
+        poolVault: poolVaultPda,
+        bonusVault: bonusVaultPda,
+        bonusCredit: bonusCreditPda,
+        position: positionPda,
+        usdcMint: USDC_MINT,
+        tokenProgram: TOKEN_PROGRAM_ID,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([demo])
+      .rpc();
+    log(`buy_with_bonus UP`, `${BUY / 1e6} credit → ${sig.slice(0, 16)}…`);
+  } catch (e) {
+    fail("buy_with_bonus UP", e);
   }
+
+  const creditAfter: any = await (program.account as any).bonusCredit.fetch(
+    bonusCreditPda,
+  );
+  const drawn = Number(creditBefore.remaining) - Number(creditAfter.remaining);
+  if (drawn !== BUY) {
+    fail("bonus credit drawdown", `expected ${BUY}, drew ${drawn}`);
+  }
+  log("bonus credit drawdown", `remaining $${Number(creditAfter.remaining) / 1e6}`);
+
+  // (b) DOWN funded by the demo's own USDC — same position, other side.
+  try {
+    const sig = await program.methods
+      .buy(1, new anchor.BN(BUY))
+      .accountsStrict({
+        user: demo.publicKey,
+        config: configPda,
+        market: marketPda,
+        pool: poolPda,
+        poolVault: poolVaultPda,
+        userUsdc: demoUsdc,
+        position: positionPda,
+        usdcMint: USDC_MINT,
+        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+        tokenProgram: TOKEN_PROGRAM_ID,
+        systemProgram: SystemProgram.programId,
+      })
+      .signers([demo])
+      .rpc();
+    log(`buy DOWN`, `${BUY / 1e6} USDC → ${sig.slice(0, 16)}…`);
+  } catch (e) {
+    fail("buy DOWN", e);
+  }
+
+  // The position must record the two funding sources separately — that is
+  // what lets a Push refund cash to the wallet and credit to the vault.
+  const pos: any = await (program.account as any).position.fetch(positionPda);
+  if (Number(pos.bonusCost) !== BUY) {
+    fail("position.bonus_cost", `expected ${BUY}, got ${pos.bonusCost}`);
+  }
+  if (Number(pos.downCost) !== BUY) {
+    fail("position.down_cost", `expected ${BUY}, got ${pos.downCost}`);
+  }
+  log("position funding split", `bonus ${BUY} / cash ${BUY}`);
 
   // ── 6. wait for window end, then settle (Pyth CLOSE) ──────────────
   const waitSecs = windowEnd - Math.floor(Date.now() / 1000) + 3;
@@ -556,6 +605,7 @@ async function main() {
         market: marketPda,
         pool: poolPda,
         poolVault: poolVaultPda,
+        bonusVault: bonusVaultPda,
         position: positionPda,
         userUsdc: demoUsdc,
         usdcMint: USDC_MINT,

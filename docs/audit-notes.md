@@ -93,6 +93,35 @@ Anchor and feed-id-checked by the SDK with `VerificationLevel::Full` and a
 (`Open → Settled`, terminal), claims are one-shot with effects before
 transfer, and all value math is `u128`-checked with rounding favoring the pool.
 
+## 4.6 Signup-credit review (post-audit change, 2026-11-21)
+
+The $100 signup bonus was changed from "transfer USDC to the wallet" to a
+**bet-only credit** after the audits. The change is additive (two new
+instructions) but it touches value flow, so the invariants were re-checked:
+
+| Property | How it holds |
+|---|---|
+| Credit can never be withdrawn as cash | No instruction moves `BonusVault → user` tokens. The only outflow is `buy_with_bonus`, which transfers `BonusVault (config PDA) → pool_vault`. |
+| One grant per wallet, forever | `claim_bonus` uses `init` (not `init_if_needed`) on `[b"bonus", user]`; a replay fails with `AccountAlreadyInitialized` (asserted in e2e). |
+| Bonus never debits a market's `reserve` | `claim_bonus` moves no tokens at all; the pool only ever *receives* bonus tokens, exactly like cash. Pool solvency math is unchanged. |
+| Same AMM/fee treatment as cash | `buy` and `buy_with_bonus` both call `apply_fill` — one quote/fee/accounting path, impossible to drift. |
+| No overdraw | `remaining` is decremented with `checked_sub` before the transfer, and the SPL transfer would fail anyway; the vault balance is the global budget. |
+| Push cannot launder credit | `Position.bonus_cost` tracks the credit slice; on Push `claim` sends it to the `BonusVault`, and `payout()` only refunds `up_cost`/`down_cost` to the wallet. |
+| Winnings remain payable | A winning bonus-funded position pays `$1/share` as ordinary cash (intended free-bet semantics); the payout is funded by the pool like any other win. |
+
+Residual, accepted:
+
+- **R1 (INFO)** On a Push the bonus slice returns to the vault but the
+  wallet's `remaining` is *not* restored — restoring it needs the
+  `BonusCredit` account in `claim`, and the Push case (exact open == close)
+  is measure-zero. Users keep their other credit; nothing can be lost to a
+  third party.
+- **R2 (INFO)** `claim` requires the wallet's USDC ATA to exist because a
+  cash payout may be due. The frontend creates it at onboarding; S2 sponsors
+  the dust SOL for it on brand-new wallets.
+- **R3 (INFO)** Sybil resistance across multiple wallets is out of scope
+  (devnet). The vault's 5,000 × $100 budget is the hard cap.
+
 ## 5. Sign-off
 
 - [ ] Full test suite green (`anchor test` + devnet e2e)

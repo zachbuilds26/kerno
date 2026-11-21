@@ -34,6 +34,9 @@ pub struct Bought {
     pub fee_total: u64,
     pub lp_fee: u64,
     pub treasury_fee: u64,
+    /// true when the fill was paid from the $100 signup credit instead of the
+    /// user's own collateral — the UI badges these as "free bet".
+    pub funded_by_bonus: bool,
 }
 
 /// Window settled with an outcome; Pyth CLOSE price captured.
@@ -56,6 +59,9 @@ pub struct Claimed {
     pub user: Pubkey,
     pub outcome: Outcome,
     pub payout: u64,
+    /// Push only: the slice of the stake that came from signup credit, sent
+    /// back to the BonusVault (the wallet's credit is restored).
+    pub bonus_refund: u64,
     pub up_shares: u64,
     pub down_shares: u64,
 }

@@ -56,6 +56,10 @@ pub enum KernoError {
     // ── Signup bonus ───────────────────────────────────────────────────────
     #[msg("Signup bonus is disabled or unconfigured")]
     BonusDisabled,
+    #[msg("Signup credit account is missing or does not belong to this wallet")]
+    BonusAccountMismatch,
+    #[msg("Amount exceeds the remaining signup credit")]
+    BonusCreditExceeded,
 
     // ── AMM / math ─────────────────────────────────────────────────────────
     #[msg("Arithmetic overflow")]

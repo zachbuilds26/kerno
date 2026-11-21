@@ -7,13 +7,17 @@
 //! 4. Effects on position / market / pool
 //! 5. Transfer `amount_in` user → pool vault (single transfer; treasury's
 //!    slice is swept at settlement so a Push can refund fees whole)
+//!
+//! The state side of steps 2–4 lives in `apply_fill`, shared with
+//! `buy_with_bonus` (signup credit) so both funding sources are identical to
+//! the AMM and cannot drift apart.
 
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::AssociatedToken;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
 
-use crate::amm::{Amm, QuoteParams, Side};
 use crate::amm::fpmm::Fpmm;
+use crate::amm::{Amm, QuoteParams, Side};
 use crate::errors::KernoError;
 use crate::events::Bought;
 use crate::state::{
@@ -81,34 +85,46 @@ pub struct Buy<'info> {
     pub system_program: Program<'info, System>,
 }
 
-/// # Arguments
-/// * `side`      — 0 = UP, 1 = DOWN
-/// * `amount_in` — USDC base units to spend (fee included; full amount
-///   lands in the pool, treasury slice swept at settlement)
-pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
-    let side = Side::from_u8(side)?;
+/// Outcome of the shared state transition (everything except the money leg).
+pub(crate) struct FillResult {
+    pub shares: u64,
+    pub fee_total: u64,
+    pub lp_fee: u64,
+    pub treasury_fee: u64,
+}
+
+/// Shared fill engine for `buy` (user cash) and `buy_with_bonus` (credit).
+///
+/// Fee split, FPMM quote, position bookkeeping and pool accounting — no token
+/// transfers. The caller then moves `amount_in` into the pool vault from its
+/// own funding source, so a bonus-funded fill is economically identical to a
+/// cash fill for the AMM, LPs and the treasury.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn apply_fill(
+    config: &Config,
+    market: &mut Market,
+    pool: &mut Pool,
+    position: &mut Position,
+    market_key: Pubkey,
+    user_key: Pubkey,
+    position_bump: u8,
+    side: Side,
+    amount_in: u64,
+    from_bonus: bool,
+) -> Result<FillResult> {
     require!(amount_in > 0, KernoError::ZeroAmount);
 
-    let now = Clock::get()?.unix_timestamp;
-    require!(
-        ctx.accounts.market.is_trading(now),
-        KernoError::MarketNotOpen
-    );
-
     // ── Fee split (checked math; u128 intermediate) ────────────────────
-    let cfg = &ctx.accounts.config;
     // Each slice floors independently, so the sum can land one unit below
     // floor(amount × fee_bps) (e.g. 9_999 in at 50/50). The slices are what
     // the pool actually accrues, so they define the fee actually taken.
-    let lp_fee = mul_bps(amount_in, cfg.lp_bps)?;
-    let treasury_fee = mul_bps(amount_in, cfg.treasury_bps)?;
+    let lp_fee = mul_bps(amount_in, config.lp_bps)?;
+    let treasury_fee = mul_bps(amount_in, config.treasury_bps)?;
     let fee_total = lp_fee
         .checked_add(treasury_fee)
         .ok_or(KernoError::Overflow)?;
 
     // ── AMM quote ──────────────────────────────────────────────────────
-    let market = &ctx.accounts.market;
-    let pool = &ctx.accounts.pool;
     let shares = Fpmm::quote(
         &QuoteParams {
             reserve: pool.reserve,
@@ -121,37 +137,42 @@ pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
     require!(shares > 0, KernoError::ZeroAmount);
 
     // ── Effects ────────────────────────────────────────────────────────
-    let position = &mut ctx.accounts.position;
     if position.market == Pubkey::default() {
         // First touch: initialize (init_if_needed zero-fills the account).
-        position.market = market.key();
-        position.user = ctx.accounts.user.key();
+        position.market = market_key;
+        position.user = user_key;
         position.claimed = false;
-        position.bump = ctx.bumps.position;
+        position.bump = position_bump;
     } else {
         // Reused position must belong to this user + market (seeds already
         // bind it, but fail loudly on any mismatch — cheap defense in depth).
         require!(
-            position.market == market.key() && position.user == ctx.accounts.user.key(),
-            KernoError::NothingToClaim
+            position.market == market_key && position.user == user_key,
+            KernoError::PoolMismatch
         );
         require!(!position.claimed, KernoError::AlreadyClaimed);
     }
 
-    let market = &mut ctx.accounts.market;
-    let pool = &mut ctx.accounts.pool;
     match side {
         Side::Up => {
             position.up_shares = position.up_shares.saturating_add(shares);
-            position.up_cost = position.up_cost.saturating_add(amount_in);
             market.up_shares = market.up_shares.saturating_add(shares);
             market.up_cost = market.up_cost.saturating_add(amount_in);
+            if from_bonus {
+                position.bonus_cost = position.bonus_cost.saturating_add(amount_in);
+            } else {
+                position.up_cost = position.up_cost.saturating_add(amount_in);
+            }
         }
         Side::Down => {
             position.down_shares = position.down_shares.saturating_add(shares);
-            position.down_cost = position.down_cost.saturating_add(amount_in);
             market.down_shares = market.down_shares.saturating_add(shares);
             market.down_cost = market.down_cost.saturating_add(amount_in);
+            if from_bonus {
+                position.bonus_cost = position.bonus_cost.saturating_add(amount_in);
+            } else {
+                position.down_cost = position.down_cost.saturating_add(amount_in);
+            }
         }
     }
 
@@ -170,6 +191,42 @@ pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
         .checked_add(lp_fee)
         .ok_or(KernoError::Overflow)?;
 
+    Ok(FillResult {
+        shares,
+        fee_total,
+        lp_fee,
+        treasury_fee,
+    })
+}
+
+/// # Arguments
+/// * `side`      — 0 = UP, 1 = DOWN
+/// * `amount_in` — USDC base units to spend (fee included; full amount
+///   lands in the pool, treasury slice swept at settlement)
+pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
+    let side = Side::from_u8(side)?;
+
+    let now = Clock::get()?.unix_timestamp;
+    require!(
+        ctx.accounts.market.is_trading(now),
+        KernoError::MarketNotOpen
+    );
+
+    let market_key = ctx.accounts.market.key();
+    let user_key = ctx.accounts.user.key();
+    let fill = apply_fill(
+        &ctx.accounts.config,
+        &mut ctx.accounts.market,
+        &mut ctx.accounts.pool,
+        &mut ctx.accounts.position,
+        market_key,
+        user_key,
+        ctx.bumps.position,
+        side,
+        amount_in,
+        false,
+    )?;
+
     // ── Interaction: user → pool vault ─────────────────────────────────
     token::transfer(
         CpiContext::new(
@@ -183,15 +240,17 @@ pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
         amount_in,
     )?;
 
+    let market = &ctx.accounts.market;
     emit!(Bought {
         window_id: market.window_id,
-        user: ctx.accounts.user.key(),
+        user: user_key,
         side: side.to_u8(),
         amount_in,
-        shares,
-        fee_total,
-        lp_fee,
-        treasury_fee,
+        shares: fill.shares,
+        fee_total: fill.fee_total,
+        lp_fee: fill.lp_fee,
+        treasury_fee: fill.treasury_fee,
+        funded_by_bonus: false,
     });
 
     msg!(
@@ -199,8 +258,8 @@ pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
         market.window_id,
         side.to_u8(),
         amount_in,
-        shares,
-        fee_total
+        fill.shares,
+        fill.fee_total
     );
     Ok(())
 }

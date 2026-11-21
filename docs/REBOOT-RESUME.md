@@ -46,4 +46,20 @@ Control → Off (UI), reboot once more.
    (6 decimals, 5M supply, admin = mint authority, admin ATA
    `FGbUBPQQb1mK6QWzgZ1JVbBnEUwNNTBWBjXjwZE5urMA`). Circle's faucet
    (20 USDC/2h, mint `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`) is no
-   longer used. e2e seeds 4.9M and the demo wallet holds 100.
+   longer used. The $5M splits as: **$500k → `BonusVault`** (5,000 × $100
+   signup credit), **$4.4M → pool seed**, ~$100k admin. The demo wallet holds
+   100 tUSDC for the cash leg.
+
+## Signup credit (bet-only) — shipped with the first deploy
+- `claim_bonus` **moves no tokens**; it creates `BonusCredit` PDA
+  `[b"bonus", user]` = `{ user, granted, remaining, claimed_at, bump }`.
+  One grant per wallet, enforced by `init` (replay → `AccountAlreadyInitialized`).
+- `buy_with_bonus(side, amount_in)` spends credit: tokens go
+  `BonusVault [b"bonus_vault", config] (authority = config PDA) → pool_vault`
+  through the same `apply_fill` engine as `buy`, so the AMM/fee math is shared.
+- `Position.bonus_cost` records the credit slice. `claim` takes `bonus_vault`
+  and, on a **Push**, refunds that slice to the vault (never the wallet) while
+  paying the cash stake to the user. Winnings on a bonus bet are normal cash.
+- e2e: funds $500k into the vault, grants the demo credit, proves replay is
+  blocked, buys UP with credit (asserts the drawdown), buys DOWN with cash,
+  asserts `position.bonus_cost`/`down_cost`, then claims.

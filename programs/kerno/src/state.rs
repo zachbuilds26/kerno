@@ -239,6 +239,10 @@ pub struct Position {
     /// USDC actually paid for those shares (push refunds this).
     pub up_cost: u64,
     pub down_cost: u64,
+    /// Of the above, the slice that came from the signup credit. On a Push it
+    /// goes back to the BonusVault (not to the user), so credit can never be
+    /// laundered into withdrawable cash.
+    pub bonus_cost: u64,
     /// Set BEFORE payout transfer (checks-effects-interactions) — claim is one-shot.
     pub claimed: bool,
     pub bump: u8,
@@ -247,7 +251,8 @@ pub struct Position {
 impl Position {
     /// Payout in USDC base units if claimed after settlement.
     /// Winners: $1 per share of the winning side.
-    /// Push: full refund of both costs (fees reversed).
+    /// Push: refund of both **cash** costs (fees reversed). Any signup-credit
+    /// slice is refunded separately to the `BonusVault` by `claim`.
     /// Losers: 0.
     pub fn payout(&self, outcome: Outcome) -> u64 {
         match outcome {
@@ -260,16 +265,21 @@ impl Position {
     }
 }
 
-/// Proof that a wallet took the signup bonus. PDA: `[b"bonus", user]`.
+/// A wallet's one-time signup credit. PDA: `[b"bonus", user]`.
 ///
-/// The PDA is created with `init` (not `init_if_needed`), so a wallet can
-/// claim exactly once — forever, and across every market.
+/// The money never leaves the `BonusVault` until it is **spent on a market**:
+/// `claim_bonus` only opens this account, and `buy_with_bonus` draws it down
+/// straight into that market's pool vault. A wallet can therefore bet its
+/// $100 but cannot withdraw it.
 #[account]
 #[derive(InitSpace)]
-pub struct BonusClaim {
+pub struct BonusCredit {
     pub user: Pubkey,
-    pub amount: u64,
-    /// When it was claimed (unix seconds).
+    /// Granted once at claim time (config.bonus_amount).
+    pub granted: u64,
+    /// Still spendable on markets.
+    pub remaining: u64,
+    /// When it was granted (unix seconds).
     pub claimed_at: i64,
     pub bump: u8,
 }
