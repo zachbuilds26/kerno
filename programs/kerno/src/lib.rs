@@ -24,8 +24,7 @@ pub mod kerno {
     use super::*;
 
     /// One-time platform setup: fee split, Pyth feed, USDC mint, PDAs,
-    /// signup bonus. The S2 late-window policy lives in `set_policy`
-    /// (admin) — see `docs/trading-window-policy.md`.
+    /// signup bonus, late-window policy (S2), exposure caps (S3).
     pub fn initialize_config(
         ctx: Context<InitializeConfig>,
         fee_bps: u16,
@@ -35,6 +34,7 @@ pub mod kerno {
         pm_amm_program: Pubkey,
         gas_sponsor: bool,
         bonus_amount: u64,
+        exposure_cap_per_side: u64,
     ) -> Result<()> {
         instructions::initialize_config::initialize_config(
             ctx,
@@ -45,6 +45,7 @@ pub mod kerno {
             pm_amm_program,
             gas_sponsor,
             bonus_amount,
+            exposure_cap_per_side,
         )
     }
 

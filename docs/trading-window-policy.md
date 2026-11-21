@@ -76,21 +76,31 @@ construction.
   LP; the tree can't price that.
 - Matched betting on the $100 signup credit (bounded per wallet; see
   `docs/audit-notes.md` §4.6).
-- **LVR is now reduced but not eliminated**: the cutoff + fee ramp bound the
-  arbitrage, and per-window exposure caps (max shares per side as a % of the
-  seed, bounded to a few hundred percent of base) are an option for S3 to
-  make it hard-capped. Not built yet (design below).
+- **LVR gap remains reduced but not eliminated**: the cutoff + fee ramp bound
+  the arbitrage (see §3.4 for the S3 exposure caps that bound worst-case LP
+  loss further).
 
-## 3.4 Optional exposure caps (S3, not built)
+## 3.4 Exposure caps (S3, implemented)
 
-- `Config` gains `max_shares_per_side` (bps of the base-fee-equivalent? no —
-  of the seed: e.g., 3× the seed per side). `buy` checks:
-  `market.up_shares + new_shares <= config.max_shares_per_side`; reject with
-  `InsufficientLiquidity`-ish (`MarketNotOpen`? use `KernoError::Overflow`).
-- This caps worst-case LP exposure per window (not implementable retroactively
-  — it only binds future windows).
-- Cheap: 1 line per fill, one require, a `set_config_max_shares` admin
-  instruction? or fold into `set_policy` (policy owns the guard knobs).
+`Config.exposure_cap_per_side: u64` (new field on `Config`, set at
+`initialize_config`; 0 = disabled). `apply_fill` checks, for every buy
+(`buy` and `buy_with_bonus`):
+
+```rust
+// exposure_ok: cap == 0 disables; else side_shares + shares <= cap
+require!(exposure_ok(config, side_shares, shares), KernoError::ExposureCapExceeded);
+```
+
+Semantics: `market.up_shares`/`down_shares` are per-window (each window is a
+new market), so the cap is effectively per-window: worst-case LP exposure of
+one side is hard-capped at `exposure_cap_per_side`. Unit tests cover 0=off,
+accept at cap, reject over cap (`exposure_cap_rejects_over` in `buy.rs`).
+
+Devnet note: the on-chain `Config` created by the pre-S3 program can't
+change (the layout is frozen — same `AccountDoesNotDeserialize` problem as
+with the Policy PDA), so on devnet the cap is 0 (disabled) and it activates
+at `initialize_config` on mainnet. On devnet the e2e exercises `exposure_ok`
+via the unit tests.
 
 ## 3.3 Why the policy is a PDA, not `Config` fields
 

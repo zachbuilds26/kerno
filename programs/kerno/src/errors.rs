@@ -85,4 +85,9 @@ pub enum KernoError {
     /// Cutoff must be within the window (0 < trade_cutoff_secs < WINDOW_SECS).
     #[msg("Invalid cutoff: must be shorter than the 900s window")]
     InvalidCutoff,
+
+    // ── Exposure caps (S3) ───────────────────────────────────────────────
+    /// S3 exposure cap: a fill would push a side over `exposure_cap_per_side`.
+    #[msg("Side exposure over the configured cap")]
+    ExposureCapExceeded,
 }
