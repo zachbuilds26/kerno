@@ -15,7 +15,15 @@
 - Known devnet degeneracy: the admin never had enough tUSDC to seed a pool, so
   `add_liquidity`/`sell`/`remove_liquidity` run against a zero-reserve pool and
   winning claims can fail with `insufficient funds` from the pool vault.
-- Next up: keeper (open/settle every window) + 24h soak, landing page, QA gate.
+- Next up: 24h soak (`docs/soak-24h.md`), landing page, final QA gate.
+- **Final e2e re-run** (2026-11-22, after all fixes): PASSED — the full
+  S1+S2 lifecycle again, including gas sponsorship, bonus drawdown,
+  zero-SOL claim. Outcome: down.
+- **Keeper + soak**: `scripts/keeper.ts` runs open_window every window and
+  settles past windows when their end passes (verified: it opened
+  1994820 while debugging, and fixed an `instruction()` await bug).
+  `scripts/soak.ts` samples status/outcome/pos/SOL every 60s; soak log at
+  `soak.log` during the 24h soak.
 
 ## What was done (2026-11-19)
 - Smart App Control was blocking ALL freshly-compiled executables (cargo build
