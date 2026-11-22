@@ -1,0 +1,288 @@
+// Kerno keeper - runs the 15-minute cranks that make the devnet demo live:
+//   1. `open_window` at the start of the current window (also creates the
+//      pool + pool_vault accounts).
+//   2. `settle_window` for any open window once its end has passed.
+// Both are permissionless; the keeper is "the platform" poking the buttons.
+//
+// The user-facing market never closes on its own until something cranks
+// settle_window — without a keeper the frontend shows "market not opened
+// yet" forever, so run this on a computer that stays on.
+//
+// Usage:
+//   npx tsx scripts/keeper.ts            # run forever
+//   npx tsx scripts/keeper.ts --once     # one pass, then exit
+//
+// Env:
+//   RPC_URL         - OrbitFlare etc. (default public devnet)
+//   KEEPER_KEYPAIR  - keypair file to crank with (default wallets/admin.json)
+//   KEEPER_INTERVAL - seconds between passes (default 10)
+//
+// Pattern copied from scripts/e2e.ts: the instruction is built lazily with a
+// `priceUpdate` PublicKey that the receiver replaces during
+// `addPriceConsumerInstructions`.
+import * as anchor from "@coral-xyz/anchor";
+import {
+  Connection,
+  Keypair,
+  PublicKey,
+  SystemProgram,
+  TransactionInstruction,
+} from "@solana/web3.js";
+import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import { PythSolanaReceiver } from "@pythnetwork/pyth-solana-receiver";
+import { PriceServiceConnection } from "@pythnetwork/price-service-client";
+import { readFileSync, existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+
+const RPC_URL = process.env.RPC_URL ?? "https://api.devnet.solana.com";
+const PROGRAM_ID = new PublicKey(
+  "9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m",
+);
+const USDC_MINT = new PublicKey(
+  "BDVBJrse1k68UVCkshdMqtbcmXYiAhkvnF4BRm7LTLs2",
+);
+const FEED_ID =
+  "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43";
+const HERMES = new PriceServiceConnection("https://hermes.pyth.network");
+const WINDOW_SECS = 900;
+const LOOKBACK = 3;
+
+const keeper = (process.env.KEEPER_KEYPAIR ?? "~/.config/solana/id.json") as string;
+const intervalSecs = Number(process.env.KEEPER_INTERVAL ?? 10);
+const once = process.argv.includes("--once");
+
+function loadKeypair(path: string): Keypair {
+  const p = path.startsWith("~") ? join(homedir(), path.slice(1)) : resolve(path);
+  const secret = Uint8Array.from(JSON.parse(readFileSync(p, "utf8")));
+  return Keypair.fromSecretKey(secret);
+}
+
+function windowIdNow(): bigint {
+  return BigInt(Math.floor(Date.now() / 1000 / WINDOW_SECS));
+}
+
+function windowIdLe(id: bigint): Buffer {
+  const b = Buffer.alloc(8);
+  b.writeBigUInt64LE(id);
+  return b;
+}
+
+const seed = (name: string, arg?: Uint8Array) =>
+  PublicKey.findProgramAddressSync(
+    arg ? [Buffer.from(name), arg] : [Buffer.from(name)],
+    PROGRAM_ID,
+  )[0];
+
+function marketPda(id: bigint): PublicKey {
+  return seed("market", windowIdLe(id));
+}
+function poolPda(market: PublicKey): PublicKey {
+  return seed("pool", market.toBuffer());
+}
+function poolVaultPda(market: PublicKey): PublicKey {
+  return seed("pool_vault", market.toBuffer());
+}
+function configPda(): PublicKey {
+  return seed("config");
+}
+function policyPda(): PublicKey {
+  return seed("policy", configPda().toBuffer());
+}
+function treasuryPda(): PublicKey {
+  return seed("treasury");
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const log = (step: string, detail = "") =>
+  console.log(
+    `[${new Date().toISOString().slice(11, 19)}] ${step}${detail ? ` — ${detail}` : ""}`,
+  );
+
+async function fetchBtcVaa(): Promise<string> {
+  try {
+    const key = process.env.PYTH_API_KEY;
+    if (key) {
+      const r = await fetch(
+        `https://hermes.pyth.network/v2/updates/price/latest?ids[]=0x${FEED_ID}&encoding=base64&parsed=false`,
+        { headers: { Authorization: `Bearer ${key}` } },
+      );
+      if (r.ok) {
+        const data: any = await r.json();
+        const vaa: string | undefined = data?.binary?.data?.[0];
+        if (vaa) return vaa;
+      }
+    }
+    const [vaa] = await HERMES.getLatestVaas([FEED_ID]);
+    if (vaa) return vaa;
+  } catch {
+    /* fall through to raw fetch */
+  }
+  const res = await fetch(
+    `https://hermes.pyth.network/v2/updates/price/latest?ids[]=${FEED_ID}&encoding=base64&parsed=false`,
+  );
+  if (!res.ok) throw new Error(`hermes http ${res.status}`);
+  const data: any = await res.json();
+  const vaa: string | undefined = data?.binary?.data?.[0];
+  if (!vaa) throw new Error("hermes returned no binary VAA");
+  return vaa;
+}
+
+async function crankWithPyth(
+  connection: Connection,
+  signer: Keypair,
+  buildKernoIx: (priceUpdate: PublicKey) => TransactionInstruction,
+): Promise<string> {
+  const vaa = await fetchBtcVaa();
+  const receiver = new PythSolanaReceiver({
+    connection,
+    wallet: new anchor.Wallet(signer),
+  });
+  const builder = receiver.newTransactionBuilder({ closeUpdateAccounts: true });
+  await builder.addPostPriceUpdates([vaa]);
+  await builder.addPriceConsumerInstructions(async (getPriceUpdateAccount) => [
+    {
+      instruction: await buildKernoIx(getPriceUpdateAccount(`0x${FEED_ID}`)),
+      signers: [],
+    },
+  ]);
+  const txs = await builder.buildVersionedTransactions({ computeUnitPriceMicroLamports: 5_000 });
+  let lastSig = "";
+  for (const { tx, signers } of txs) {
+    tx.sign([signer, ...signers]);
+    lastSig = await connection.sendRawTransaction(tx.serialize());
+    const bh = await connection.getLatestBlockhash("confirmed");
+    await connection.confirmTransaction({ signature: lastSig, ...bh }, "confirmed");
+  }
+  return lastSig;
+}
+
+function statusOf(m: any): string {
+  if (!m) return "";
+  const s = typeof m.status === "object" ? Object.keys(m.status)[0] : m.status;
+  return (s ?? "").toString().toLowerCase();
+}
+
+async function main() {
+  const cranked = loadKeypair(keeper);
+  const connection = new Connection(RPC_URL, "confirmed");
+  const idlPath = existsSync("./target/idl/kerno.json")
+    ? resolve("./target/idl/kerno.json")
+    : resolve("./idl/kerno.json");
+  const idl = JSON.parse(readFileSync(idlPath, "utf8"));
+  const provider = new anchor.AnchorProvider(connection, new anchor.Wallet(cranked));
+  const program = new anchor.Program(idl as anchor.Idl, provider);
+  const accounts = program.account as any;
+
+  const cfg = await accounts.config.fetch(configPda()).catch(() => null);
+  if (!cfg) throw new Error("config not found — run the e2e first (initialize_config)");
+  const pol = await accounts.policy.fetch(policyPda()).catch(() => null);
+  if (!pol) throw new Error("policy not found — run the e2e first (set_policy)");
+  log(
+    "ready",
+    `cranked by ${cranked.publicKey.toBase58().slice(0, 8)}… rpc ok, config+policy present`,
+  );
+
+  let shouldStop = false;
+  const stop = () => {
+    shouldStop = true;
+  };
+  process.on("SIGINT", stop);
+  process.on("SIGTERM", stop);
+
+  while (!shouldStop) {
+    const now = Math.floor(Date.now() / 1000);
+    const W = windowIdNow();
+
+    // 1. Settle any open window whose end has passed.
+    for (let back = 0; back <= LOOKBACK; back++) {
+      const id = W - BigInt(back);
+      const m = await accounts.market.fetch(marketPda(id)).catch(() => null);
+      if (!m) continue;
+      if (statusOf(m) !== "open") continue;
+      if (now < Number(id) * WINDOW_SECS + WINDOW_SECS) continue; // still trading
+
+      const settleIx = (pu: PublicKey) =>
+        program.methods
+          .settleWindow(new anchor.BN(id))
+          .accountsStrict({
+            crank: cranked.publicKey,
+            config: configPda(),
+            priceUpdate: pu,
+            market: marketPda(id),
+            pool: poolPda(marketPda(id)),
+            poolVault: poolVaultPda(marketPda(id)),
+            treasury: treasuryPda(),
+            usdcMint: USDC_MINT,
+            tokenProgram: TOKEN_PROGRAM_ID,
+          })
+          .instruction();
+
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const sig = await crankWithPyth(connection, cranked, settleIx);
+          log("settle_window", `window=${id} sig=${sig.slice(0, 12)}…`);
+          break;
+        } catch (e) {
+          if (attempt >= 3) {
+            log("settle_window FAILED", `window=${id}: ${errMsg(e)}`);
+            break;
+          }
+          log("settle_window retry", `window=${id} attempt ${attempt}`);
+          await sleep(8_000);
+        }
+      }
+    }
+
+    // 2. Open the current window if nobody has.
+    const m = await accounts.market.fetch(marketPda(W)).catch(() => null);
+    if (!m) {
+      const openIx = (pu: PublicKey) =>
+        program.methods
+          .openWindow(new anchor.BN(W))
+          .accountsStrict({
+            crank: cranked.publicKey,
+            config: configPda(),
+            priceUpdate: pu,
+            market: marketPda(W),
+            pool: poolPda(marketPda(W)),
+            poolVault: poolVaultPda(marketPda(W)),
+            usdcMint: USDC_MINT,
+            tokenProgram: TOKEN_PROGRAM_ID,
+            systemProgram: SystemProgram.programId,
+          })
+          .instruction();
+
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const sig = await crankWithPyth(connection, cranked, openIx);
+          log("open_window", `window=${W} sig=${sig.slice(0, 12)}…`);
+          break;
+        } catch (e) {
+          if (attempt >= 3) {
+            log("open_window FAILED", `window=${W}: ${errMsg(e)}`);
+            break;
+          }
+          log("open_window retry", `window=${W} attempt ${attempt}`);
+          await sleep(5_000);
+        }
+      }
+    }
+
+    if (once) {
+      log("once", "pass complete — exiting");
+      return;
+    }
+    await sleep(intervalSecs * 1000);
+  }
+  log("bye", "exiting on signal");
+}
+
+function errMsg(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+main().catch((e) => {
+  console.error("✗ keeper:", e);
+  process.exit(1);
+});

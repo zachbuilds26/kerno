@@ -5,6 +5,7 @@
 //   UP/DOWN order panel w/ AMM prices · pool stats · my positions card +
 //   claim · sponsor banner · permissionless open/settle crank buttons.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { Keypair } from "@solana/web3.js";
 import { parseKeypair } from "@/lib/wallet";
 import {
@@ -37,6 +38,7 @@ import SponsorBanner from "@/components/SponsorBanner";
 import CrankButtons from "@/components/CrankButtons";
 
 export default function TradePage() {
+  const landingUrl = process.env.NEXT_PUBLIC_LANDING_URL || null;
   const { connection, program } = useMemo(() => createClient(), []);
   const [userKeypairStr, setUserKeypairStr] = useState("");
   const [crankerStr, setCrankerStr] = useState("");
@@ -250,6 +252,17 @@ export default function TradePage() {
           </div>
         </div>
       )}
+      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+        {landingUrl && (
+          <Link
+            href={landingUrl}
+            className="muted"
+            style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+          >
+            ← Back to site
+          </Link>
+        )}
+      </div>
     </div>
   );
 }
