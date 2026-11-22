@@ -33,7 +33,13 @@ function line(row: Record<string, unknown>) {
     .map(([k, v]) => `${k}=${v}`)
     .join(" ")}`;
   console.log(s);
-  appendFileSync(resolve("soak.log"), s + "\n");
+  // soak.log is a convenience; when stdout is already redirected there it
+  // may be locked (Windows), so tolerate the failure silently.
+  try {
+    appendFileSync(resolve("soak.log"), s + "\n");
+  } catch {
+    /* ignore */
+  }
 }
 
 function expectAnomaly(m: MarketInfo | null, p: PositionInfo | null): string | null {
