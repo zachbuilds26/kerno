@@ -194,14 +194,11 @@ async function main() {
     const now = Math.floor(Date.now() / 1000);
     const W = windowIdNow();
 
-    // 1. Settle any open window whose end has passed.
+    // 1. Settle any open window whose end has passed. Re-fetch right before
+    //    sending so a race with another cranker (the e2e) doesn't produce a
+    //    double-settle attempt that fails on a not-yet-initialized account.
     for (let back = 0; back <= LOOKBACK; back++) {
       const id = W - BigInt(back);
-      const m = await accounts.market.fetch(marketPda(id)).catch(() => null);
-      if (!m) continue;
-      if (statusOf(m) !== "open") continue;
-      if (now < Number(id) * WINDOW_SECS + WINDOW_SECS) continue; // still trading
-
       const settleIx = (pu: PublicKey) =>
         program.methods
           .settleWindow(new anchor.BN(id))
@@ -219,6 +216,9 @@ async function main() {
           .instruction();
 
       for (let attempt = 1; ; attempt++) {
+        const m = await accounts.market.fetch(marketPda(id)).catch(() => null);
+        if (!m || statusOf(m) !== "open") break; // already settled elsewhere
+        if (now < Number(id) * WINDOW_SECS + WINDOW_SECS) break; // still trading
         try {
           const sig = await crankWithPyth(connection, cranked, settleIx);
           log("settle_window", `window=${id} sig=${sig.slice(0, 12)}…`);
