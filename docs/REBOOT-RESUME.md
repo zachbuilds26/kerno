@@ -1,6 +1,23 @@
 # Post-reboot resume checklist (SAC fix applied 2026-11-19 20:57)
 
-## What was done
+## Current state (2026-11-22)
+
+- **Devnet runs the S2 binary** (571,680 bytes). The S3 upgrade
+  (`03bf0e0`) was deployed, broke the live `Config`
+  (`AccountDidNotDeserialize`, error 3003), and was **rolled back** from the
+  `dl2/` CI artifacts. `idl/kerno.json` is the S2 IDL.
+- **S1+S2 lifecycle passes on devnet** (`npx tsx scripts/e2e.ts`, 2026-11-22,
+  attempt 3 of 3 after two transient `claim` failures on the zero-seed pool:
+  no liquidity ⇒ the pool vault can't pay a winning position).
+- **Frontend** (`frontend/`, Next 15.5.29) builds clean and its client lib
+  reads live devnet state (`npx tsx scripts/frontend-smoke.ts`): config, policy,
+  market, pool, position.
+- Known devnet degeneracy: the admin never had enough tUSDC to seed a pool, so
+  `add_liquidity`/`sell`/`remove_liquidity` run against a zero-reserve pool and
+  winning claims can fail with `insufficient funds` from the pool vault.
+- Next up: keeper (open/settle every window) + 24h soak, landing page, QA gate.
+
+## What was done (2026-11-19)
 - Smart App Control was blocking ALL freshly-compiled executables (cargo build
   scripts → cargo/anchor builds impossible; also blocked solana-keygen).
 - Fix: registry `HKLM\SYSTEM\CurrentControlSet\Control\CI\Policy`

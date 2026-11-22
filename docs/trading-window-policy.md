@@ -102,6 +102,11 @@ with the Policy PDA), so on devnet the cap is 0 (disabled) and it activates
 at `initialize_config` on mainnet. On devnet the e2e exercises `exposure_ok`
 via the unit tests.
 
+Devnet also still runs the **S2 binary**: deploying the S3 build against the
+live `Config` made every instruction fail with `AccountDidNotDeserialize`
+(3003), so the deploy was rolled back. The S3 code is on `HEAD` and builds in
+CI; it ships to devnet only behind a fresh `Config`, i.e. on mainnet launch.
+
 ## 3.3 Why the policy is a PDA, not `Config` fields
 
 `Config` is created once, early, and its layout is now **frozen for

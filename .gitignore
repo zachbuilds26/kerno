@@ -12,6 +12,10 @@ out/
 *.tsbuildinfo
 # CI artifact staging (scripts/ci-build.ps1 / gh run download)
 kerno-build/
+# devnet deploy artifact drops (dl/ = S3, dl2/ = S2 rollback) — re-downloadable
+dl/
+dl2/
+next-start.log
 
 # Env / secrets — NEVER commit keys
 .env
@@ -35,3 +39,6 @@ yarn-debug.log*
 
 # Framer / misc
 .framer/
+
+# Next generated
+next-env.d.ts

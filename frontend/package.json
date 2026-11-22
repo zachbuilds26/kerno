@@ -1,0 +1,32 @@
+{
+  "name": "kerno-app",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Kerno — the market never closes — Next.js trading terminal",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "^0.32.1",
+    "@pythnetwork/price-service-client": "^1.11.0",
+    "@pythnetwork/pyth-solana-receiver": "^0.17.0",
+    "@solana/spl-token": "^0.4.15",
+    "@solana/web3.js": "^1.99.0",
+    "lightweight-charts": "^5.0.1",
+    "next": "15.5.29",
+    "react": "^19.1.4",
+    "react-dom": "^19.1.4"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.1.16",
+    "@types/react-dom": "^19.1.9",
+    "typescript": "^5.8.3"
+  },
+  "overrides": {
+    "@solana/web3.js": "$@solana/web3.js"
+  }
+}

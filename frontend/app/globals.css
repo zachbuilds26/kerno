@@ -1,0 +1,219 @@
+/* Verity design system, extracted from the Verity template tokens
+ * (https://www.framer.com/marketplace/templates/verity/) + Kerno colors.
+ * Base bg #09090b, accent #21d2ed (UP), DOWN = warm red. */
+
+:root {
+  color-scheme: dark;
+
+  --bg: #09090b;
+  --bg-alt: #0d0d0f;
+  --surface: #111113;
+  --surface-2: #141416;
+  --surface-3: #18181b;
+  --border: #ffffff0f;
+  --border-2: #ffffff1f;
+  --border-strong: #ffffff2e;
+
+  --text-1: #ffffff;
+  --text-2: #b0b0b0;
+  --text-3: #55607a;
+
+  --accent: #21d2ed;
+  --accent-surface: #0d1f1a;
+  --accent-border: #1a3b37;
+
+  /* S4: DOWN — warm red (add token in S4) */
+  --down: #ff4d4d;
+
+  --font-inter: "Inter", system-ui, -apple-system, sans-serif;
+  --font-onest: "Onest", var(--font-inter), sans-serif;
+  --font-mono: "Fragment Mono", "Courier New", monospace;
+
+  --radius: 8px;
+}
+
+html {
+  font-family: var(--font-inter);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  min-height: 100vh;
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-onest);
+  font-weight: 700;
+}
+
+p {
+  margin: 0;
+}
+
+/* Price / countdown / label numerics — Fragment Mono */
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.app {
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 6px;
+  border: 1px solid var(--border-2);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-family: var(--font-inter);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.btn-up {
+  background: var(--accent-surface);
+  border-color: var(--accent-border);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.btn-up:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.btn-down {
+  background: var(--down)11;
+  border-color: var(--down)44;
+  color: var(--down);
+  font-weight: 700;
+}
+
+.btn-down:hover:not(:disabled) {
+  background: var(--down)1e;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #041012;
+  font-weight: 700;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #35e2ff;
+}
+
+.input,
+.select,
+.textarea {
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border-2);
+  background: var(--surface);
+  color: var(--text-1);
+  font-family: var(--font-inter);
+}
+
+.input:focus,
+.select:focus,
+.textarea:focus {
+  outline: 1px solid var(--accent);
+}
+
+.label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+
+.up {
+  color: var(--accent);
+}
+
+.down {
+  color: var(--down);
+}
+
+.muted {
+  color: var(--text-3);
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  border: 1px solid var(--border-2);
+  color: var(--text-2);
+  background: var(--surface-2);
+}
+
+.badge.open {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.badge.settled-up {
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.badge.settled-down {
+  border-color: #6b2020;
+  color: var(--down);
+}
+
+/* Fade-in for panel reveals */
+.reveal {
+  animation: fade 0.8s ease both;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

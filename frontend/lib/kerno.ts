@@ -1,0 +1,548 @@
+// Kerno client library — account fetches, PDAs, tx builders.
+// Mirrors scripts/e2e.ts (same PDAs, seeds, accountsStrict shapes).
+import {
+  Connection,
+  Keypair,
+  PublicKey,
+  SystemProgram,
+  Transaction,
+  sendAndConfirmTransaction,
+} from "@solana/web3.js";
+import {
+  ASSOCIATED_TOKEN_PROGRAM_ID,
+  TOKEN_PROGRAM_ID,
+  createAssociatedTokenAccountIdempotentInstruction,
+  getAssociatedTokenAddressSync,
+} from "@solana/spl-token";
+import * as anchor from "@coral-xyz/anchor";
+import idl from "../../idl/kerno.json";
+import { marginalPrices, type Side } from "./fpmm";
+
+export const RPC_URL =
+  process.env.NEXT_PUBLIC_RPC_URL ?? "https://api.devnet.solana.com";
+export const PROGRAM_ID = new PublicKey(
+  process.env.NEXT_PUBLIC_PROGRAM_ID ??
+    "9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m",
+);
+export const USDC_MINT = new PublicKey(
+  process.env.NEXT_PUBLIC_USDC_MINT ??
+    "BDVBJrse1k68UVCkshdMqtbcmXYiAhkvnF4BRm7LTLs2",
+);
+
+export const WINDOW_SECS = 900;
+
+const CONFIG_SEED = Buffer.from("config");
+const POLICY_SEED = Buffer.from("policy");
+const MARKET_SEED = Buffer.from("market");
+const POOL_SEED = Buffer.from("pool");
+const POOL_VAULT_SEED = Buffer.from("pool_vault");
+const POSITION_SEED = Buffer.from("position");
+const BONUS_SEED = Buffer.from("bonus");
+
+// ── time helpers ────────────────────────────────────────────────────────
+export function windowIdNow(): bigint {
+  return BigInt(Math.floor(Date.now() / 1000 / WINDOW_SECS));
+}
+export function windowIdLe(id: bigint): Buffer {
+  const b = Buffer.alloc(8);
+  b.writeBigUInt64LE(id);
+  return b;
+}
+export function windowStartOf(id: bigint): number {
+  return Number(id) * WINDOW_SECS;
+}
+export function countdownToWindowEnd(windowEnd: number): number {
+  return Math.max(0, windowEnd - Math.floor(Date.now() / 1000));
+}
+
+// ── PDAs (same seeds as the e2e) ───────────────────────────────────────
+export function configPda(): PublicKey {
+  return PublicKey.findProgramAddressSync([CONFIG_SEED], PROGRAM_ID)[0];
+}
+export function policyPda(): PublicKey {
+  return PublicKey.findProgramAddressSync(
+    [POLICY_SEED, configPda().toBuffer()],
+    PROGRAM_ID,
+  )[0];
+}
+export function marketPda(windowId: bigint): PublicKey {
+  return PublicKey.findProgramAddressSync(
+    [MARKET_SEED, windowIdLe(windowId)],
+    PROGRAM_ID,
+  )[0];
+}
+export function poolPda(market: PublicKey): PublicKey {
+  return PublicKey.findProgramAddressSync(
+    [POOL_SEED, market.toBuffer()],
+    PROGRAM_ID,
+  )[0];
+}
+export function poolVaultPda(market: PublicKey): PublicKey {
+  return PublicKey.findProgramAddressSync(
+    [POOL_VAULT_SEED, market.toBuffer()],
+    PROGRAM_ID,
+  )[0];
+}
+export function positionPda(market: PublicKey, user: PublicKey): PublicKey {
+  return PublicKey.findProgramAddressSync(
+    [POSITION_SEED, market.toBuffer(), user.toBuffer()],
+    PROGRAM_ID,
+  )[0];
+}
+export function lpPositionPda(pool: PublicKey, user: PublicKey): PublicKey {
+  return PublicKey.findProgramAddressSync(
+    [Buffer.from("lp"), pool.toBuffer(), user.toBuffer()],
+    PROGRAM_ID,
+  )[0];
+}
+export function bonusCreditPda(user: PublicKey): PublicKey {
+  return PublicKey.findProgramAddressSync(
+    [BONUS_SEED, user.toBuffer()],
+    PROGRAM_ID,
+  )[0];
+}
+export function treasuryPda(): PublicKey {
+  return PublicKey.findProgramAddressSync(
+    [Buffer.from("treasury"), configPda().toBuffer()],
+    PROGRAM_ID,
+  )[0];
+}
+export function sponsorVaultPda(): PublicKey {
+  return PublicKey.findProgramAddressSync(
+    [Buffer.from("sponsor"), configPda().toBuffer()],
+    PROGRAM_ID,
+  )[0];
+}
+export function bonusVaultPda(): PublicKey {
+  return PublicKey.findProgramAddressSync(
+    [Buffer.from("bonus_vault"), configPda().toBuffer()],
+    PROGRAM_ID,
+  )[0];
+}
+
+// ── client ─────────────────────────────────────────────────────────────
+// Fetch-only provider: the wallet slot is unused for reads. We pass a bare
+// `{ publicKey }` — `@coral-xyz/anchor` no longer exports a browser-safe
+// Wallet class, and write paths sign explicitly with the user's Keypair.
+export type WalletLike = {
+  publicKey: PublicKey;
+  signTransaction?: <T>(tx: T) => Promise<T>;
+  signAllTransactions?: <T>(txs: T[]) => Promise<T[]>;
+};
+
+function fetchOnlyWallet(): WalletLike {
+  return { publicKey: Keypair.generate().publicKey };
+}
+
+export function createClient(wallet?: WalletLike): {
+  connection: Connection;
+  program: KernoProgram;
+} {
+  const connection = new Connection(RPC_URL, "confirmed");
+  const provider = new anchor.AnchorProvider(
+    connection,
+    (wallet ?? fetchOnlyWallet()) as any,
+    { commitment: "confirmed" },
+  );
+  return {
+    connection,
+    program: new anchor.Program(idl as anchor.Idl, provider) as unknown as KernoProgram,
+  };
+}
+
+// The generated IDL JSON widens union discriminants, so `typeof idl` can't
+// satisfy anchor's `Idl` constraint. This is the slice of the program client
+// Kerno actually touches — accounts + methods.
+export type KernoProgram = {
+  programId: PublicKey;
+  account: Record<string, { fetch(addr: PublicKey): Promise<unknown> }>;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  methods: any;
+};
+
+// ── adapters — anchor-js hands back BigInt | BN | number ──────────────
+function B(v: unknown): bigint {
+  if (typeof v === "bigint") return v;
+  if (typeof v === "number") return BigInt(v);
+  const n = (v as { toString(): string } | undefined)?.toString?.() ?? "0";
+  try {
+    const [i] = n.split(".");
+    return BigInt(i || "0");
+  } catch {
+    return 0n;
+  }
+}
+
+// ── accounts ────────────────────────────────────────────────────────────
+export interface ConfigInfo {
+  authority: PublicKey;
+  feeBps: number;
+  lpBps: number;
+  treasuryBps: number;
+  gasSponsor: boolean;
+  bonusAmount: bigint;
+  windowsOpened: bigint;
+}
+export async function getConfig(
+  program: KernoProgram,
+): Promise<ConfigInfo | null> {
+  try {
+    const c: any = await program.account.config.fetch(configPda());
+    return {
+      authority: c.authority,
+      feeBps: c.feeBps,
+      lpBps: c.lpBps,
+      treasuryBps: c.treasuryBps,
+      gasSponsor: !!c.gasSponsor,
+      bonusAmount: B(c.bonusAmount),
+      windowsOpened: B(c.windowsOpened),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface PolicyInfo {
+  tradeCutoffSecs: number;
+  feeRampBps: number;
+  feeRampWindowSecs: number;
+}
+export async function getPolicy(
+  program: KernoProgram,
+): Promise<PolicyInfo | null> {
+  try {
+    const p: any = await program.account.policy.fetch(policyPda());
+    return {
+      tradeCutoffSecs: p.tradeCutoffSecs,
+      feeRampBps: p.feeRampBps,
+      feeRampWindowSecs: p.feeRampWindowSecs,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface MarketInfo {
+  market: PublicKey;
+  windowId: bigint;
+  windowStart: number;
+  windowEnd: number;
+  status: string; // "open" | "settled"
+  outcome: string; // "pending" | "up" | "down" | "push"
+  upShares: bigint;
+  downShares: bigint;
+  upCost: bigint;
+  downCost: bigint;
+  openPrice: bigint;
+  closePrice: bigint;
+  openExp: number;
+  closeExp: number;
+  isOpen: boolean;
+}
+export async function getMarket(
+  program: KernoProgram,
+  market: PublicKey,
+): Promise<MarketInfo | null> {
+  try {
+    const m: any = await program.account.market.fetch(market);
+    const status =
+      typeof m.status === "object"
+        ? Object.keys(m.status)[0].toLowerCase()
+        : "";
+    const outcome =
+      typeof m.outcome === "object"
+        ? Object.keys(m.outcome)[0].toLowerCase()
+        : "";
+    return {
+      market,
+      windowId: B(m.windowId),
+      windowStart: Number(B(m.windowStart)),
+      windowEnd: Number(B(m.windowEnd)),
+      status,
+      outcome,
+      upShares: B(m.upShares),
+      downShares: B(m.downShares),
+      upCost: B(m.upCost),
+      downCost: B(m.downCost),
+      openPrice: B(m.openPrice),
+      closePrice: B(m.closePrice),
+      openExp: Number(B(m.openExp)),
+      closeExp: Number(B(m.closeExp)),
+      isOpen: status === "open",
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface PoolInfo {
+  market: PublicKey;
+  reserve: bigint;
+  lpShares: bigint;
+  lpFeesAccrued: bigint;
+  pendingTreasuryFees: bigint;
+  paidOut: bigint;
+  marginal: { up: number; down: number };
+}
+export async function getPoolInfo(
+  program: KernoProgram,
+  market: PublicKey,
+): Promise<PoolInfo | null> {
+  try {
+    const m = await getMarket(program, market);
+    const p: any = await program.account.pool.fetch(poolPda(market));
+    if (!m) return null;
+    const reserve = B(p.reserve);
+    return {
+      market,
+      reserve,
+      lpShares: B(p.lpShares),
+      lpFeesAccrued: B(p.lpFeesAccrued),
+      pendingTreasuryFees: B(p.pendingTreasuryFees),
+      paidOut: B(p.paidOut),
+      marginal: marginalPrices(reserve, m.upShares, m.downShares),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface PositionInfo {
+  market: PublicKey;
+  user: PublicKey;
+  upShares: bigint;
+  downShares: bigint;
+  upCost: bigint;
+  downCost: bigint;
+  bonusCost: bigint;
+  claimed: boolean;
+}
+export async function getPosition(
+  program: KernoProgram,
+  market: PublicKey,
+  user: PublicKey,
+): Promise<PositionInfo | null> {
+  try {
+    const pos: any = await program.account.position.fetch(
+      positionPda(market, user),
+    );
+    return {
+      market,
+      user,
+      upShares: B(pos.upShares),
+      downShares: B(pos.downShares),
+      upCost: B(pos.upCost),
+      downCost: B(pos.downCost),
+      bonusCost: B(pos.bonusCost),
+      claimed: !!pos.claimed,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function getUsdcAtaAddress(user: PublicKey): PublicKey {
+  return getAssociatedTokenAddressSync(USDC_MINT, user);
+}
+
+export async function getUsdcAtaBalance(
+  connection: Connection,
+  user: PublicKey,
+): Promise<number> {
+  const ata = getUsdcAtaAddress(user);
+  const bal = await connection.getTokenAccountBalance(ata);
+  return Number(bal.value.amount) / 1e6;
+}
+
+/** Create the user's USDC ATA if missing (fee payer may be someone else). */
+export async function ensureUsdcAta(
+  connection: Connection,
+  user: Keypair,
+  sponsor: Keypair,
+): Promise<PublicKey> {
+  const ata = getUsdcAtaAddress(user.publicKey);
+  if (await connection.getAccountInfo(ata)) return ata;
+  const ix = createAssociatedTokenAccountIdempotentInstruction(
+    sponsor.publicKey,
+    ata,
+    user.publicKey,
+    USDC_MINT,
+  );
+  const tx = new Transaction().add(ix);
+  tx.feePayer = sponsor.publicKey;
+  await sendAndConfirmTransaction(connection, tx, [sponsor]);
+  return ata;
+}
+
+/** What a user can claim after settle — mirrors the program's payout rules. */
+export interface ClaimInfo {
+  amount: bigint;
+  kind: "up" | "down" | "push";
+  note: string;
+}
+export function computeClaimable(
+  market: MarketInfo,
+  position: PositionInfo,
+): ClaimInfo | null {
+  if (!market || market.status !== "settled") return null;
+  if (market.outcome === "push") {
+    return {
+      amount: position.upCost + position.downCost,
+      kind: "push",
+      note: "full refund",
+    };
+  }
+  if (market.outcome === "up") {
+    return position.upShares > 0n
+      ? { amount: position.upShares, kind: "up", note: "$1.00 per share" }
+      : null;
+  }
+  if (market.outcome === "down") {
+    return position.downShares > 0n
+      ? { amount: position.downShares, kind: "down", note: "$1.00 per share" }
+      : null;
+  }
+  return null;
+}
+
+// ── tx builders ─────────────────────────────────────────────────────────
+export async function buildBuyTx(
+  program: KernoProgram,
+  user: Keypair,
+  market: PublicKey,
+  side: Side,
+  amountUsdc: bigint,
+): Promise<Transaction> {
+  return program.methods
+    .buy(side === "up" ? 0 : 1, amountUsdc)
+    .accountsStrict({
+      user: user.publicKey,
+      config: configPda(),
+      policy: policyPda(),
+      market,
+      pool: poolPda(market),
+      poolVault: poolVaultPda(market),
+      userUsdc: getUsdcAtaAddress(user.publicKey),
+      position: positionPda(market, user.publicKey),
+      usdcMint: USDC_MINT,
+      associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+      tokenProgram: TOKEN_PROGRAM_ID,
+      systemProgram: SystemProgram.programId,
+    })
+    .transaction();
+}
+
+export async function buildClaimTx(
+  program: KernoProgram,
+  market: PublicKey,
+  user: Keypair,
+): Promise<Transaction> {
+  return program.methods
+    .claim()
+    .accountsStrict({
+      user: user.publicKey,
+      config: configPda(),
+      market,
+      pool: poolPda(market),
+      poolVault: poolVaultPda(market),
+      bonusVault: bonusVaultPda(),
+      position: positionPda(market, user.publicKey),
+      userUsdc: getUsdcAtaAddress(user.publicKey),
+      usdcMint: USDC_MINT,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .transaction();
+}
+
+export async function buildRemoveLiquidityTx(
+  program: KernoProgram,
+  user: Keypair,
+  market: PublicKey,
+  withdraw: bigint,
+): Promise<Transaction> {
+  return program.methods
+    .removeLiquidity(withdraw)
+    .accountsStrict({
+      lp: user.publicKey,
+      config: configPda(),
+      market,
+      pool: poolPda(market),
+      poolVault: poolVaultPda(market),
+      lpUsdc: getUsdcAtaAddress(user.publicKey),
+      lpPosition: lpPositionPda(poolPda(market), user.publicKey),
+      usdcMint: USDC_MINT,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .transaction();
+}
+
+export async function buy(
+  program: KernoProgram,
+  connection: Connection,
+  user: Keypair,
+  market: PublicKey,
+  side: Side,
+  amountUsdc: bigint,
+  sponsor: Keypair | null,
+): Promise<string> {
+  const tx = await buildBuyTx(program, user, market, side, amountUsdc);
+  if (sponsor) tx.feePayer = sponsor.publicKey;
+  const signers = sponsor ? [user, sponsor] : [user];
+  return sendAndConfirmTransaction(connection, tx, signers);
+}
+
+export async function claim(
+  program: KernoProgram,
+  connection: Connection,
+  user: Keypair,
+  market: PublicKey,
+  sponsor: Keypair | null,
+): Promise<string> {
+  const tx = await buildClaimTx(program, market, user);
+  if (sponsor) tx.feePayer = sponsor.publicKey;
+  const signers = sponsor ? [user, sponsor] : [user];
+  return sendAndConfirmTransaction(connection, tx, signers);
+}
+
+export async function addLiquidity(
+  program: KernoProgram,
+  connection: Connection,
+  user: Keypair,
+  market: PublicKey,
+  amountUsdc: bigint,
+  sponsor: Keypair | null,
+): Promise<string> {
+  const tx = await program.methods
+    .addLiquidity(amountUsdc)
+    .accountsStrict({
+      lp: user.publicKey,
+      config: configPda(),
+      market,
+      pool: poolPda(market),
+      poolVault: poolVaultPda(market),
+      lpUsdc: getUsdcAtaAddress(user.publicKey),
+      lpPosition: lpPositionPda(poolPda(market), user.publicKey),
+      usdcMint: USDC_MINT,
+      associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+      tokenProgram: TOKEN_PROGRAM_ID,
+      systemProgram: SystemProgram.programId,
+    })
+    .transaction();
+  if (sponsor) tx.feePayer = sponsor.publicKey;
+  const signers = sponsor ? [user, sponsor] : [user];
+  return sendAndConfirmTransaction(connection, tx, signers);
+}
+
+export async function removeLiquidity(
+  program: KernoProgram,
+  connection: Connection,
+  user: Keypair,
+  market: PublicKey,
+  withdraw: bigint,
+  sponsor: Keypair | null,
+): Promise<string> {
+  const tx = await buildRemoveLiquidityTx(program, user, market, withdraw);
+  if (sponsor) tx.feePayer = sponsor.publicKey;
+  const signers = sponsor ? [user, sponsor] : [user];
+  return sendAndConfirmTransaction(connection, tx, signers);
+}
