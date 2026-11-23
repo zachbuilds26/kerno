@@ -1,46 +1,76 @@
-// Window header — status badge, phase, UTC countdown to window_end.
-import { countdownToWindowEnd, MarketInfo, windowStartOf } from "@/lib/kerno";
+// Market head — the one live Bitcoin round: status, strike, and the clock.
+import {
+  countdownToWindowEnd,
+  formatBtc,
+  MarketInfo,
+  windowStartOf,
+} from "@/lib/kerno";
 
 export default function WindowHeader({ info }: { info: MarketInfo }) {
   const secondsLeft = countdownToWindowEnd(info.windowEnd);
-  const isOpen = info.status === "open";
-  const phase = isOpen
-    ? "OPEN — trading now"
-    : info.outcome === "push"
-      ? "PUSH — all stakes refunded"
-      : info.outcome === "up"
-        ? "SETTLED — UP wins"
-        : info.outcome === "down"
-          ? "SETTLED — DOWN wins"
-          : "SETTLED";
+  const settled = info.status !== "open";
 
-  const msLeft = secondsLeft * 1000;
-  const hours = Math.floor(msLeft / 3600000);
-  const mins = Math.floor((msLeft % 3600000) / 60000);
-  const secs = Math.floor((msLeft % 60000) / 1000);
-  const countdown =
-    hours > 0
-      ? `${hours}h ${mins}m ${secs}s`
-      : `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+  const mins = Math.floor(secondsLeft / 60);
+  const secs = secondsLeft % 60;
+  const countdown = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 
-  const start = new Date(windowStartOf(info.windowId));
-  const end = new Date(info.windowEnd * 1000);
-  const fmt = (d: Date) =>
-    `${d.toISOString().slice(5, 10)} ${d.toISOString().slice(11, 16)}Z`;
+  const fmt = (epoch: number) =>
+    new Date(epoch * 1000)
+      .toLocaleTimeString("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "UTC",
+      });
+
+  const outcomeBadge =
+    info.outcome === "up"
+      ? { cls: "settled-up", text: "Up wins" }
+      : info.outcome === "down"
+        ? { cls: "settled-down", text: "Down wins" }
+        : info.outcome === "push"
+          ? { cls: "", text: "Push · refunded" }
+          : { cls: "", text: "Settling" };
 
   return (
-    <header className="panel reveal" style={{ padding: 16, display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap" }}>
-      <span className={`badge ${isOpen ? "open" : ""}`}>{isOpen ? "LIVE" : phase}</span>
-      <span className="up" style={{ display: "flex", gap: 8, alignItems: "baseline" }}>
-        <span className="label">Window {String(info.windowId)}</span>
-        <span className="num" style={{ fontSize: 18 }}>{countdown}</span>
-      </span>
-      <span className="num muted" style={{ fontSize: 12 }}>
-        {fmt(start)} → {fmt(end)} UTC
-      </span>
-      <span className="muted" style={{ fontSize: 12 }}>
-        15-min window · settles on the Pyth BTC/USD close
-      </span>
-    </header>
+    <div className="market-head">
+      <div className="market-head-l">
+        <div className="eyebrow">
+          {settled ? (
+            <span className="badge">Round closed</span>
+          ) : (
+            <span className="pill-live">Live round</span>
+          )}
+          <span className="rule" />
+          Window {info.windowId.toString()}
+        </div>
+
+        <h1>
+          Bitcoin <em>up or down?</em>
+        </h1>
+
+        <div className="head-meta">
+          {settled ? (
+            <span className={`badge ${outcomeBadge.cls}`}>{outcomeBadge.text}</span>
+          ) : (
+            <span className="badge open">Open for calls</span>
+          )}
+          <span className="badge">
+            {fmt(windowStartOf(info.windowId))} → {fmt(info.windowEnd)} UTC
+          </span>
+          <span className="badge">
+            Strike · {formatBtc(info.openPrice, info.openExp)}
+          </span>
+        </div>
+      </div>
+
+      <div className="market-net">
+        <b>Solana · devnet</b>
+        <span>Pyth BTC/USD · pull oracle</span>
+        <div className="market-count">{countdown}</div>
+        <span className="mini">
+          {settled ? "window settled" : "until the close"}
+        </span>
+      </div>
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Keypair } from "@solana/web3.js";
+import { Check, TriangleAlert } from "lucide-react";
 import { parseKeypair } from "@/lib/wallet";
 
 export default function KeypairInput({
@@ -21,29 +21,30 @@ export default function KeypairInput({
   }, [value]);
 
   return (
-    <div>
-      <label htmlFor={id} className="label block mb-1">
+    <div className="field">
+      <label htmlFor={id} className="label">
         {label}
       </label>
       <textarea
         id={id}
-        className="textarea w-full min-h-[44px]"
+        className="textarea"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         spellCheck={false}
         rows={2}
       />
-      <div className="mt-1 text-[11px]">
-        <span className={valid ? "text-green-400" : "text-[var(--text-3)]"}>
-          {valid
-            ? "✓ valid keypair"
-            : value
-              ? "✗ must be a 64-byte keypair (JSON array of 64 numbers or base64)"
-              : "devnet wallets only — never paste your real mainnet key"}
-        </span>
-        {!valid && (
-          <span className="text-[var(--down)]"> (hidden, paste is fine — it stays in your browser only)</span>
+      <div className="field-status">
+        {valid ? (
+          <span className="up">
+            <Check size={11} /> keypair loaded · stays in this tab
+          </span>
+        ) : value ? (
+          <span className="down">
+            <TriangleAlert size={11} /> not a valid 64-byte keypair
+          </span>
+        ) : (
+          <span>Paste a devnet keypair · never leaves your browser</span>
         )}
       </div>
     </div>

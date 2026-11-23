@@ -1,32 +1,53 @@
-import type { Metadata } from "next";
-import { Fragment_Mono, Inter, Onest } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Instrument_Serif, Inter, JetBrains_Mono, Onest } from "next/font/google";
 import "./globals.css";
+import SiteHeader from "@/components/SiteHeader";
+import SiteFooter from "@/components/SiteFooter";
+import BottomNav from "@/components/BottomNav";
 
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
-  weight: ["400", "500", "700", "900"],
+  weight: ["400", "500", "600"],
 });
+
 const onest = Onest({
   subsets: ["latin"],
   variable: "--font-onest",
+  weight: ["400", "500", "600", "700", "800"],
+});
+
+const jetbrains = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains",
   weight: ["400", "500", "700"],
 });
-const fragmentMono = Fragment_Mono({
+
+const instrument = Instrument_Serif({
   subsets: ["latin"],
-  variable: "--font-mono",
+  variable: "--font-instrument",
   weight: ["400"],
+  style: ["italic"],
 });
 
 export const metadata: Metadata = {
-  title: "Kerno — the market never closes",
+  title: "Kerno — Bitcoin, every quarter hour",
   description:
-    "Kerno: a 15-minute Bitcoin up/down prediction market on Solana. Verified on-chain, self-custodial, gas-free.",
+    "Kerno is a 15-minute Bitcoin up/down market on Solana. Pick a side, the Pyth close settles it, and Kerno pays the gas — you pay $0 SOL.",
   openGraph: {
     type: "website",
     locale: "en_US",
     siteName: "Kerno",
+    title: "Kerno — Bitcoin, every quarter hour",
+    description:
+      "15-minute Bitcoin up/down markets on Solana. Gasless, self-custodial, settled on-chain.",
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#070709",
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({
@@ -37,9 +58,14 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${onest.variable} ${fragmentMono.variable}`}
+      className={`${inter.variable} ${onest.variable} ${jetbrains.variable} ${instrument.variable}`}
     >
-      <body className="bg-[#09090b] text-[#b0b0b0]">{children}</body>
+      <body>
+        <SiteHeader />
+        <main>{children}</main>
+        <SiteFooter />
+        <BottomNav />
+      </body>
     </html>
   );
 }

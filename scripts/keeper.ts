@@ -90,7 +90,10 @@ function policyPda(): PublicKey {
   return seed("policy", configPda().toBuffer());
 }
 function treasuryPda(): PublicKey {
-  return seed("treasury");
+  // The treasury token account is a PDA of BOTH "treasury" and config —
+  // same seeds as initialize_config / the frontend client. Omitting config
+  // points settle_window at a nonexistent account (AccountNotInitialized).
+  return seed("treasury", configPda().toBuffer());
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -174,10 +177,21 @@ async function main() {
   const program = new anchor.Program(idl as anchor.Idl, provider);
   const accounts = program.account as any;
 
-  const cfg = await accounts.config.fetch(configPda()).catch(() => null);
-  if (!cfg) throw new Error("config not found — run the e2e first (initialize_config)");
-  const pol = await accounts.policy.fetch(policyPda()).catch(() => null);
-  if (!pol) throw new Error("policy not found — run the e2e first (set_policy)");
+  // Public devnet RPC intermittently 429s; never treat a transport failure
+  // as "account missing" on startup.
+  const fetchRetry = async (fn: () => Promise<unknown>) => {
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      const value = await fn().catch(() => null);
+      if (value) return value;
+      if (attempt < 5) await sleep(1000 * attempt);
+    }
+    return null;
+  };
+
+  const cfg = await fetchRetry(() => accounts.config.fetch(configPda()));
+  if (!cfg) throw new Error("config not found - run the e2e first (initialize_config)");
+  const pol = await fetchRetry(() => accounts.policy.fetch(policyPda()));
+  if (!pol) throw new Error("policy not found - run the e2e first (set_policy)");
   log(
     "ready",
     `cranked by ${cranked.publicKey.toBase58().slice(0, 8)}… rpc ok, config+policy present`,

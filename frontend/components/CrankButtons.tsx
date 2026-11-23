@@ -20,35 +20,40 @@ export default function CrankButtons({
   onSettle: () => void;
   busy: boolean;
 }) {
+  const nextWindow = (windowId + 1n).toString();
+
   return (
-    <div className="panel reveal" style={{ padding: 12 }}>
-      <h2 style={{ margin: "0 0 8px 0" }}>Cranks (permissionless)</h2>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <button className="btn" onClick={onOpen} disabled={busy || !user}>
-          [Open window {windowId.toString()}]
+    <div className="dev-body">
+      <p className="mini">
+        Opening and settling are permissionless. Both cranks post a Pyth price
+        update in the same transaction, so an admin key is never required — it
+        just needs a funded devnet keypair for the update.
+      </p>
+
+      <KeypairInput
+        id="cranker"
+        label="Cranker keypair (devnet)"
+        value={crankerStr}
+        onChange={onCrankerChange}
+        placeholder="[12, 34, …] or base64 secret"
+      />
+
+      <div className="dev-actions">
+        <button className="btn btn-sm" onClick={onOpen} disabled={busy || !cranker}>
+          Open {nextWindow}
         </button>
-        <button className="btn" onClick={onSettle} disabled={busy || !cranker}>
-          [Settle window]
+        <button className="btn btn-sm" onClick={onSettle} disabled={busy || !cranker}>
+          Settle {windowId.toString()}
         </button>
       </div>
-      <span className="muted num" style={{ fontSize: 11, display: "block", marginTop: 6 }}>
-        Open is anyone-can-poke. Settle needs the cranker (admin) keypair below — it posts the
-        Pyth CLOSE update and calls `settle_window` atomically.
-      </span>
-      <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 10 }}>
-        <KeypairInput
-          id="cranker"
-          label="Cranker (admin) keypair"
-          value={crankerStr}
-          onChange={onCrankerChange}
-          placeholder="[123, 45, ...] — 64 bytes"
-        />
-        {cranker && (
-          <span className="up num" style={{ fontSize: 11 }}>
-            ✓ cranker loaded ({cranker.publicKey.toBase58().slice(0, 8)}…)
-          </span>
+      <p className="mini">
+        User keypair loaded:{" "}
+        {user ? (
+          <span className="up">{user.publicKey.toBase58().slice(0, 6)}…</span>
+        ) : (
+          "no"
         )}
-      </div>
+      </p>
     </div>
   );
 }

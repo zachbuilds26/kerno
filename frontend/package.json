@@ -16,6 +16,7 @@
     "@solana/spl-token": "^0.4.15",
     "@solana/web3.js": "^1.99.0",
     "lightweight-charts": "^5.0.1",
+    "lucide-react": "^1.78.0",
     "next": "15.5.29",
     "react": "^19.1.4",
     "react-dom": "^19.1.4"

@@ -1,6 +1,25 @@
 # Post-reboot resume checklist (SAC fix applied 2026-11-19 20:57)
 
-## Current state (2026-11-22)
+## Current state (2026-11-23)
+
+- **Frontend rebuilt** in the yosuku.xyz visual language: landing at `/`,
+  header **Launch App** → `/trade` (chart · order card · round dock), plus
+  `/leaderboard`, `/portfolio`, `/positions` with lucide icons and a mobile
+  bottom nav. Hand-written CSS design system in `frontend/app/globals.css`
+  (no Tailwind). The legacy `/landing` route now redirects to `/`;
+  `/liquidity` and `/history` were restyled to match.
+- `lucide-react` 1.78.0, `btc.png` / `usdc.png` in `frontend/public/`.
+  `npm run build` is green; all routes were smoke-tested at 1440px and 390px
+  with no horizontal overflow.
+- **24h soak ended early**: the keeper stopped opening windows (RPC 429s),
+  so `scripts/soak.ts` logged three `market missing` anomalies and exited.
+- **Keeper bug fixed**: `scripts/keeper.ts` derived the treasury PDA with only
+  the `"treasury"` seed. On-chain it is `[b"treasury", config]` (same as the
+  frontend), so every `settle_window` failed with `AccountNotInitialized`.
+  Added retry-on-429 for the startup config/policy reads. Restart with
+  `npx tsx --env-file=.env scripts/keeper.ts`.
+
+## Previous state (2026-11-22)
 
 - **Devnet runs the S2 binary** (571,680 bytes). The S3 upgrade
   (`03bf0e0`) was deployed, broke the live `Config`

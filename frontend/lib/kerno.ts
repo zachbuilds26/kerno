@@ -341,6 +341,133 @@ export async function getPosition(
   }
 }
 
+// ── bonus credit + LP ──────────────────────────────────────────────────
+export interface BonusInfo {
+  granted: bigint;
+  remaining: bigint;
+  claimedAt: number;
+}
+export async function getBonusCredit(
+  program: KernoProgram,
+  user: PublicKey,
+): Promise<BonusInfo | null> {
+  try {
+    const b: any = await program.account.bonusCredit.fetch(bonusCreditPda(user));
+    return {
+      granted: B(b.granted),
+      remaining: B(b.remaining),
+      claimedAt: Number(B(b.claimedAt)),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface LpInfo {
+  shares: bigint;
+}
+export async function getLpPosition(
+  program: KernoProgram,
+  pool: PublicKey,
+  user: PublicKey,
+): Promise<LpInfo | null> {
+  try {
+    const lp: any = await program.account.lpPosition.fetch(
+      lpPositionPda(pool, user),
+    );
+    return { shares: B(lp.shares) };
+  } catch {
+    return null;
+  }
+}
+
+// ── position enumeration (getProgramAccounts via anchor .all) ──────────
+// Account layout: 8-byte discriminator · market (32) · user (32) · …
+// so memcmp offsets are 8 (market) and 40 (user).
+export function positionMarketFilter(market: PublicKey) {
+  return { memcmp: { offset: 8, bytes: market.toBase58() } };
+}
+export function positionUserFilter(user: PublicKey) {
+  return { memcmp: { offset: 40, bytes: user.toBase58() } };
+}
+
+function mapPosition(raw: any): PositionInfo {
+  return {
+    market: raw.market,
+    user: raw.user,
+    upShares: B(raw.upShares),
+    downShares: B(raw.downShares),
+    upCost: B(raw.upCost),
+    downCost: B(raw.downCost),
+    bonusCost: B(raw.bonusCost),
+    claimed: !!raw.claimed,
+  };
+}
+
+/**
+ * Every Position account, optionally filtered. Uses `getProgramAccounts`;
+ * devnet RPCs sometimes refuse it, so callers get `[]` instead of an error.
+ */
+export async function listPositions(
+  program: KernoProgram,
+  filters: ReturnType<typeof positionMarketFilter>[] = [],
+): Promise<PositionInfo[]> {
+  try {
+    const all = await (program.account as any).position.all(filters);
+    return ((all ?? []) as any[]).map((row) => mapPosition(row.account));
+  } catch {
+    return [];
+  }
+}
+
+export async function listPositionsForMarket(
+  program: KernoProgram,
+  market: PublicKey,
+): Promise<PositionInfo[]> {
+  return listPositions(program, [positionMarketFilter(market)]);
+}
+
+export async function listUserPositions(
+  program: KernoProgram,
+  user: PublicKey,
+): Promise<PositionInfo[]> {
+  return listPositions(program, [positionUserFilter(user)]);
+}
+
+/** Fetch several markets at once; the key is `market.toBase58()`. */
+export async function getMarkets(
+  program: KernoProgram,
+  markets: PublicKey[],
+): Promise<Map<string, MarketInfo>> {
+  const unique = Array.from(new Set(markets.map((m) => m.toBase58())));
+  const out = new Map<string, MarketInfo>();
+  await Promise.all(
+    unique.map(async (key) => {
+      const info = await getMarket(program, new PublicKey(key));
+      if (info) out.set(key, info);
+    }),
+  );
+  return out;
+}
+
+// ── formatting helpers ─────────────────────────────────────────────────
+/** Pyth price × 10^expo → a USD number (0 when unset). */
+export function btcPrice(price: bigint, expo: number): number {
+  if (price === 0n) return 0;
+  return Number(price) * Math.pow(10, expo);
+}
+
+export function formatBtc(price: bigint, expo: number): string {
+  const n = btcPrice(price, expo);
+  if (!n) return "—";
+  return `$${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+}
+
+export function shortAddress(addr: string, head = 4, tail = 4): string {
+  if (addr.length <= head + tail + 1) return addr;
+  return `${addr.slice(0, head)}…${addr.slice(-tail)}`;
+}
+
 export function getUsdcAtaAddress(user: PublicKey): PublicKey {
   return getAssociatedTokenAddressSync(USDC_MINT, user);
 }
@@ -499,6 +626,28 @@ export async function claim(
   sponsor: Keypair | null,
 ): Promise<string> {
   const tx = await buildClaimTx(program, market, user);
+  if (sponsor) tx.feePayer = sponsor.publicKey;
+  const signers = sponsor ? [user, sponsor] : [user];
+  return sendAndConfirmTransaction(connection, tx, signers);
+}
+
+/** One-time $100 bet-only credit. The sponsor signs as fee payer (and pays
+ *  the tiny account rent), so the new wallet still needs exactly $0 SOL. */
+export async function claimBonus(
+  program: KernoProgram,
+  connection: Connection,
+  user: Keypair,
+  sponsor: Keypair | null,
+): Promise<string> {
+  const tx = await program.methods
+    .claimBonus()
+    .accountsStrict({
+      user: user.publicKey,
+      config: configPda(),
+      bonusCredit: bonusCreditPda(user.publicKey),
+      systemProgram: SystemProgram.programId,
+    })
+    .transaction();
   if (sponsor) tx.feePayer = sponsor.publicKey;
   const signers = sponsor ? [user, sponsor] : [user];
   return sendAndConfirmTransaction(connection, tx, signers);
