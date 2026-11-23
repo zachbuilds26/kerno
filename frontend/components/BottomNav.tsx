@@ -2,24 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Layers, TrendingUp, Trophy, Wallet } from "lucide-react";
+import { ChartNoAxesColumn, ChartPie, TrendingUp, Trophy } from "lucide-react";
 
 const ITEMS = [
-  { href: "/", label: "Home", icon: Home },
   { href: "/trade", label: "Markets", icon: TrendingUp },
   { href: "/leaderboard", label: "Leaders", icon: Trophy },
-  { href: "/portfolio", label: "Portfolio", icon: Wallet },
-  { href: "/positions", label: "Positions", icon: Layers },
+  { href: "/portfolio", label: "Portfolio", icon: ChartPie },
+  { href: "/positions", label: "Positions", icon: ChartNoAxesColumn },
 ] as const;
 
-/** Fixed bottom navigation, shown on narrow viewports only. */
+/** App-only bottom navigation (4 destinations, solid icons). Hidden on /,
+ *  where the only action is Launch app. */
 export default function BottomNav() {
   const pathname = usePathname();
+  if (pathname === "/") return null;
 
   const isActive = (href: string) =>
-    href === "/"
-      ? pathname === "/"
-      : pathname === href || pathname.startsWith(href + "/");
+    pathname === href || pathname.startsWith(href + "/");
 
   return (
     <nav className="bottom-nav" aria-label="Mobile">
@@ -34,7 +33,12 @@ export default function BottomNav() {
               className={`bottom-link${active ? " active" : ""}`}
               aria-current={active ? "page" : undefined}
             >
-              <Icon size={18} strokeWidth={active ? 2.2 : 1.6} />
+              <Icon
+                size={20}
+                strokeWidth={2.6}
+                fill="currentColor"
+                fillOpacity={active ? 0.3 : 0.16}
+              />
               <span>{item.label}</span>
             </Link>
           );

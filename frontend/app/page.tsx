@@ -1,569 +1,315 @@
 import Link from "next/link";
 import {
-  ArrowDown,
+  Activity,
+  ArrowRight,
   ArrowUpRight,
+  Check,
+  ChevronDown,
   CircleDollarSign,
   Clock,
   Gift,
+  Lock,
   ShieldCheck,
-  Wallet,
+  Sparkles,
+  TrendingUp,
   Zap,
 } from "lucide-react";
-import HeroDial from "@/components/landing/HeroDial";
-import Faq from "@/components/landing/Faq";
-import { BrandMark } from "@/components/Brand";
-
-const STATS = [
-  ["$0", "Gas per trade — sponsored"],
-  ["15m", "Round length, every window"],
-  ["1%", "Fill fee · 0.5% LP / 0.5% treasury"],
-  ["$100", "Signup credit, bet-only"],
-];
+import LiveRoundCard from "@/components/landing/LiveRoundCard";
 
 const STEPS = [
   {
     n: "01",
-    kicker: "Choose",
-    title: "Pick the quarter hour.",
-    body: "A new Bitcoin market opens every 15 minutes. It records a strike at the open and asks one question: is BTC higher or lower when the clock hits zero?",
-    meta: "Continuous windows · UTC aligned",
-    art: "market",
+    icon: Clock,
+    title: "The clock opens a window.",
+    body: "Every fifteen minutes a new Bitcoin market appears on Solana. It writes down a starting price and starts the countdown. Nothing to join, nothing to wait for.",
   },
   {
     n: "02",
-    kicker: "Commit",
-    title: "Take a side.",
-    body: "One press and your call is locked in at the live curve price. No order book, no counterparty hunt, no wallet gas — Kerno pays the fee, you only sign.",
-    meta: "One tap · $0 SOL",
-    art: "commit",
+    icon: TrendingUp,
+    title: "You take a side.",
+    body: "Up or down. The on-chain curve prices both sides live, so there is always a fill. Hit one button — the sponsor pays the network fee and you sign.",
   },
   {
     n: "03",
-    kicker: "Settle",
-    title: "Let the close decide.",
-    body: "At the window end a permissionless crank posts the Pyth BTC/USD close on-chain. Winners take $1 per winning share, instantly, from the pool.",
-    meta: "Pyth close · permissionless",
-    art: "settle",
+    icon: ShieldCheck,
+    title: "The price settles it.",
+    body: "At zero, a Pyth BTC/USD close is posted on-chain. Winners collect a dollar a share. Anyone can crank the close; nobody can choose the outcome.",
   },
 ] as const;
 
-const FEATURES = [
+const FAQ = [
   {
-    act: "01",
-    title: ["Two sides.", "One press."],
-    body: "Pick higher or lower. The curve prices both sides continuously, so there is always a fill — no book to cross, no maker to wait for.",
-    keys: ["One-tap UP/DOWN", "Always liquid", "Live pricing"],
-    art: "sides",
+    q: "Do I need SOL to trade?",
+    a: "No. Kerno's sponsor wallet is the fee payer on every buy, sell and claim. You only sign. A wallet with exactly zero SOL can trade normally.",
   },
   {
-    act: "02",
-    title: ["Leave when", "you like."],
-    body: "Change your mind before the close and sell at the live curve value. Your shares are yours; the exit is one press away.",
-    keys: ["Cash out anytime", "No lock-up", "Same 1% fill"],
-    art: "exit",
+    q: "What does the $100 signup credit actually do?",
+    a: "It is bet-only credit for the Bitcoin market. You can stake it and win real USDC, but the credit itself can never be withdrawn. On a push, the credit slice goes back to the bonus vault — not your wallet.",
   },
   {
-    act: "03",
-    title: ["Be the", "house."],
-    body: "Deposit USDC into the pool that backs every round and earn half of the fill fee. The house here is not a company — it is a pool anyone can join.",
-    keys: ["Join the pool", "Earn 50 bps", "Open to all"],
-    art: "house",
+    q: "Who decides if BTC went up or down?",
+    a: "The Pyth BTC/USD price published at the end of the window. The contract compares it to the recorded opening price. There is no admin decision in the outcome.",
   },
   {
-    act: "04",
-    title: ["Gas is", "on us."],
-    body: "Kerno sponsors the network fee on every trade, sale and claim. Your wallet never needs SOL — a $0 balance is enough to trade.",
-    keys: ["$0 SOL", "Sponsor fee payer", "Treasury funded"],
-    art: "gas",
+    q: "Where does the 1% fee go?",
+    a: "Half stays in the pool for liquidity providers, half goes to the treasury. The treasury's job is to keep paying gas so traders pay nothing.",
   },
   {
-    act: "05",
-    title: ["$100 on", "the house."],
-    body: "A new wallet can claim $100 of bet-only credit on the Bitcoin market. Stake it, win real USDC, and never risk your own deposit to start.",
-    keys: ["Bet-only credit", "Never withdrawable", "Refunded on push"],
-    art: "bonus",
-  },
-  {
-    act: "06",
-    title: ["Settled", "by code."],
-    body: "The Pyth close is verified on-chain and the outcome is deterministic. Anyone can crank the settle; nobody can pick the winner.",
-    keys: ["Pyth pull oracle", "Permissionless", "Self-custodial"],
-    art: "settle",
+    q: "Can I leave before the window closes?",
+    a: "Yes. Sell your shares at any time at the live curve price, with the same 1% fill fee. There is no lock-up.",
   },
 ] as const;
-
-const SPEC = [
-  ["Runs on", "Solana · devnet preview"],
-  ["Payouts", "Automatic, on the closing price"],
-  ["Prices", "Pyth BTC/USD, pulled on-chain"],
-  ["Round length", "15 minutes, aligned to UTC"],
-  ["Money", "USDC on Solana"],
-  ["Gas", "$0 — sponsored by Kerno"],
-  ["Fees", "1% per fill · 0.5% LP / 0.5% treasury"],
-  ["Custody", "Self-custodial · only you can claim"],
-] as const;
-
-function StepArt({ kind }: { kind: string }) {
-  if (kind === "market") {
-    return (
-      <div className="art-frame">
-        <span className="corner tl" />
-        <span className="corner tr" />
-        <span className="corner bl" />
-        <span className="corner br" />
-        <svg viewBox="0 0 200 150" aria-hidden="true">
-          <rect x="16" y="12" width="168" height="126" rx="4" fill="none" stroke="rgba(244,241,234,0.08)" />
-          <rect x="26" y="22" width="46" height="12" rx="2" fill="rgba(244,241,234,0.05)" />
-          <text x="32" y="31" fontSize="6" fill="rgba(244,241,234,0.5)" fontFamily="monospace">₿ BTC</text>
-          <text x="172" y="31" fontSize="6" fill="rgba(244,241,234,0.3)" fontFamily="monospace" textAnchor="end">15 MIN</text>
-          <line x1="26" y1="46" x2="174" y2="46" stroke="rgba(244,241,234,0.06)" />
-          <text x="26" y="66" fontSize="9" fill="rgba(244,241,234,0.72)" fontFamily="system-ui">BTC above the open?</text>
-          <rect x="26" y="78" width="148" height="18" rx="3" fill="none" stroke="rgba(244,241,234,0.08)" />
-          <rect x="26" y="78" width="82" height="18" rx="3" fill="rgba(33,210,237,0.16)" />
-          <text x="67" y="90" fontSize="7" fill="#21d2ed" fontFamily="monospace" textAnchor="middle">56% UP</text>
-          <rect x="26" y="104" width="70" height="22" rx="3" fill="rgba(33,210,237,0.1)" stroke="rgba(33,210,237,0.3)" />
-          <rect x="104" y="104" width="70" height="22" rx="3" fill="rgba(255,91,71,0.06)" stroke="rgba(255,91,71,0.24)" />
-          <text x="61" y="118" fontSize="7" fill="#21d2ed" fontFamily="monospace" textAnchor="middle">UP</text>
-          <text x="139" y="118" fontSize="7" fill="#ff5b47" fontFamily="monospace" textAnchor="middle">DOWN</text>
-        </svg>
-      </div>
-    );
-  }
-  if (kind === "commit") {
-    return (
-      <div className="art-frame">
-        <span className="corner tl" />
-        <span className="corner tr" />
-        <span className="corner bl" />
-        <span className="corner br" />
-        <svg viewBox="0 0 200 150" aria-hidden="true">
-          <circle cx="100" cy="72" r="44" fill="none" stroke="rgba(244,241,234,0.08)" />
-          <circle cx="100" cy="72" r="44" fill="none" stroke="#21d2ed" strokeWidth="2" pathLength="100" strokeDasharray="56 44" strokeLinecap="round" transform="rotate(-90 100 72)" />
-          <text x="100" y="68" textAnchor="middle" fontSize="19" fontWeight="700" fill="rgba(244,241,234,0.92)" fontFamily="monospace">56%</text>
-          <text x="100" y="82" textAnchor="middle" fontSize="6" fill="rgba(244,241,234,0.4)" fontFamily="monospace" letterSpacing="0.14em">UP</text>
-          <line x1="30" y1="128" x2="170" y2="128" stroke="rgba(244,241,234,0.06)" />
-          <text x="100" y="141" textAnchor="middle" fontSize="6" fill="rgba(244,241,234,0.32)" fontFamily="monospace" letterSpacing="0.12em">POSITION COMMITTED</text>
-        </svg>
-      </div>
-    );
-  }
-  return (
-    <div className="art-frame">
-      <span className="corner tl" />
-      <span className="corner tr" />
-      <span className="corner bl" />
-      <span className="corner br" />
-      <svg viewBox="0 0 200 150" aria-hidden="true">
-        <rect x="28" y="16" width="144" height="118" rx="4" fill="none" stroke="rgba(244,241,234,0.08)" />
-        <line x1="28" y1="42" x2="172" y2="42" stroke="rgba(244,241,234,0.06)" />
-        <text x="100" y="33" textAnchor="middle" fontSize="6" fill="rgba(244,241,234,0.4)" fontFamily="monospace" letterSpacing="0.14em">SETTLEMENT</text>
-        <circle cx="100" cy="78" r="20" fill="none" stroke="#21d2ed" strokeWidth="1.5" />
-        <path d="M91 78l6 6 13-13" fill="none" stroke="#21d2ed" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        <text x="100" y="112" textAnchor="middle" fontSize="6" fill="rgba(244,241,234,0.4)" fontFamily="monospace">PYTH CLOSE CONFIRMED</text>
-        <text x="100" y="124" textAnchor="middle" fontSize="6" fill="#21d2ed" fontFamily="monospace">$1.00 / WINNING SHARE</text>
-      </svg>
-    </div>
-  );
-}
-
-function FeatureArt({ kind }: { kind: string }) {
-  const label: Record<string, string> = {
-    sides: "TWO-SIDED CURVE",
-    exit: "LIVE EXIT",
-    house: "LP POOL",
-    gas: "FEE RECEIPT",
-    bonus: "SIGNUP CREDIT",
-    settle: "DETERMINISTIC",
-  };
-  return (
-    <svg viewBox="0 0 150 120" aria-hidden="true">
-      <text x="75" y="12" textAnchor="middle" fontSize="6" fill="rgba(244,241,234,0.3)" fontFamily="monospace" letterSpacing="0.12em">
-        {label[kind] ?? "KERNO"}
-      </text>
-      <line x1="14" y1="22" x2="136" y2="22" stroke="rgba(244,241,234,0.07)" />
-
-      {kind === "sides" && (
-        <>
-          <rect x="20" y="34" width="52" height="66" rx="3" fill="rgba(33,210,237,0.1)" stroke="rgba(33,210,237,0.3)" />
-          <text x="46" y="62" textAnchor="middle" fontSize="16" fill="#21d2ed" fontFamily="system-ui">↑</text>
-          <text x="46" y="80" textAnchor="middle" fontSize="7" fill="#21d2ed" fontFamily="monospace">UP</text>
-          <text x="46" y="91" textAnchor="middle" fontSize="6" fill="rgba(244,241,234,0.35)" fontFamily="monospace">56%</text>
-          <rect x="78" y="34" width="52" height="66" rx="3" fill="rgba(255,91,71,0.06)" stroke="rgba(255,91,71,0.24)" />
-          <text x="104" y="62" textAnchor="middle" fontSize="16" fill="#ff5b47" fontFamily="system-ui">↓</text>
-          <text x="104" y="80" textAnchor="middle" fontSize="7" fill="#ff5b47" fontFamily="monospace">DOWN</text>
-          <text x="104" y="91" textAnchor="middle" fontSize="6" fill="rgba(244,241,234,0.35)" fontFamily="monospace">44%</text>
-        </>
-      )}
-
-      {kind === "exit" && (
-        <>
-          <rect x="20" y="34" width="110" height="28" rx="3" fill="rgba(244,241,234,0.03)" stroke="rgba(244,241,234,0.08)" />
-          <text x="28" y="52" fontSize="7" fill="rgba(244,241,234,0.7)" fontFamily="monospace">40 shares · UP</text>
-          <line x1="20" y1="74" x2="130" y2="74" stroke="rgba(244,241,234,0.06)" />
-          <text x="20" y="92" fontSize="6" fill="rgba(244,241,234,0.3)" fontFamily="monospace">CURVE VALUE</text>
-          <text x="130" y="92" textAnchor="end" fontSize="8" fill="#21d2ed" fontFamily="monospace">$31.60</text>
-          <text x="20" y="108" fontSize="6" fill="rgba(33,210,237,0.75)" fontFamily="monospace">SELL ANYTIME →</text>
-        </>
-      )}
-
-      {kind === "house" && (
-        <>
-          <rect x="20" y="34" width="110" height="14" rx="2" fill="rgba(244,241,234,0.05)" />
-          <rect x="20" y="54" width="86" height="14" rx="2" fill="rgba(33,210,237,0.14)" />
-          <rect x="20" y="74" width="62" height="14" rx="2" fill="rgba(244,241,234,0.03)" />
-          <text x="26" y="44" fontSize="6" fill="rgba(244,241,234,0.4)" fontFamily="monospace">POOL RESERVE</text>
-          <text x="26" y="64" fontSize="6" fill="#21d2ed" fontFamily="monospace">YOUR LP SHARES</text>
-          <text x="20" y="104" fontSize="6" fill="rgba(244,241,234,0.3)" fontFamily="monospace">50 BPS OF EVERY FILL</text>
-        </>
-      )}
-
-      {kind === "gas" && (
-        <>
-          <rect x="26" y="30" width="98" height="76" rx="3" fill="none" stroke="rgba(244,241,234,0.1)" />
-          <text x="34" y="46" fontSize="6" fill="rgba(244,241,234,0.4)" fontFamily="monospace">NETWORK FEE</text>
-          <text x="112" y="46" textAnchor="end" fontSize="7" fill="rgba(244,241,234,0.85)" fontFamily="monospace">$0.00</text>
-          <line x1="34" y1="56" x2="112" y2="56" stroke="rgba(244,241,234,0.06)" />
-          <text x="34" y="70" fontSize="6" fill="rgba(244,241,234,0.4)" fontFamily="monospace">PAID BY</text>
-          <text x="112" y="70" textAnchor="end" fontSize="7" fill="#21d2ed" fontFamily="monospace">KERNO</text>
-          <text x="34" y="92" fontSize="6" fill="rgba(244,241,234,0.25)" fontFamily="monospace">YOUR SOL BALANCE: ANY</text>
-        </>
-      )}
-
-      {kind === "bonus" && (
-        <>
-          <rect x="26" y="32" width="98" height="70" rx="4" fill="rgba(33,210,237,0.06)" stroke="rgba(33,210,237,0.26)" />
-          <text x="75" y="60" textAnchor="middle" fontSize="18" fontWeight="700" fill="#21d2ed" fontFamily="system-ui">$100</text>
-          <text x="75" y="74" textAnchor="middle" fontSize="6" fill="rgba(244,241,234,0.55)" fontFamily="monospace" letterSpacing="0.1em">BET-ONLY CREDIT</text>
-          <text x="75" y="90" textAnchor="middle" fontSize="5.5" fill="rgba(244,241,234,0.3)" fontFamily="monospace">NOT WITHDRAWABLE</text>
-        </>
-      )}
-
-      {kind === "settle" && (
-        <>
-          <circle cx="42" cy="60" r="11" fill="none" stroke="rgba(244,241,234,0.18)" />
-          <text x="42" y="63" textAnchor="middle" fontSize="7" fill="rgba(244,241,234,0.5)" fontFamily="monospace">1</text>
-          <line x1="55" y1="60" x2="67" y2="60" stroke="rgba(33,210,237,0.4)" strokeDasharray="3 2" />
-          <circle cx="78" cy="60" r="11" fill="none" stroke="rgba(33,210,237,0.4)" />
-          <text x="78" y="63" textAnchor="middle" fontSize="7" fill="#21d2ed" fontFamily="monospace">2</text>
-          <line x1="91" y1="60" x2="103" y2="60" stroke="rgba(33,210,237,0.4)" strokeDasharray="3 2" />
-          <circle cx="114" cy="60" r="11" fill="none" stroke="#21d2ed" />
-          <text x="114" y="63" textAnchor="middle" fontSize="7" fill="#21d2ed" fontFamily="monospace">3</text>
-          <text x="42" y="88" textAnchor="middle" fontSize="5" fill="rgba(244,241,234,0.3)" fontFamily="monospace">ORACLE</text>
-          <text x="78" y="88" textAnchor="middle" fontSize="5" fill="rgba(244,241,234,0.3)" fontFamily="monospace">CONTRACT</text>
-          <text x="114" y="88" textAnchor="middle" fontSize="5" fill="rgba(244,241,234,0.3)" fontFamily="monospace">PAYOUT</text>
-        </>
-      )}
-    </svg>
-  );
-}
 
 export default function LandingPage() {
   return (
-    <>
+    <div className="lp">
       {/* ── Hero ─────────────────────────────────────────────────────── */}
-      <section className="hero">
-        <div className="hero-grid-lines" aria-hidden="true" />
-        <div className="hero-glow" aria-hidden="true" />
-        <div className="shell hero-inner">
-          <div className="stamp">
-            <BrandMark size={26} />
-            <div>
-              Round One
+      <section className="lp-hero">
+        <div className="lp-hero-glow" aria-hidden="true" />
+        <div className="shell lp-hero-inner">
+          <div className="lp-hero-copy">
+            <span className="lp-kicker">
+              <span className="lp-kicker-dot" /> Live on devnet · a new round every 15 minutes
+            </span>
+
+            <h1 className="lp-h1">
+              Bitcoin never stops.
               <br />
-              <b>Every :00 · :15 · :30 · :45</b>
-            </div>
-          </div>
-
-          <div className="hero-left">
-            <div className="eyebrow">
-              <span className="rule" />
-              15-minute Bitcoin markets · Solana
-            </div>
-
-            <h1 className="hero-title">
-              <span className="l1">Call the</span>
-              <span className="l1">quarter hour.</span>
-              <span className="l2">Before the clock does.</span>
+              <span>Neither does the market.</span>
             </h1>
 
-            <p className="hero-sub">
-              Bitcoin up or down, every fifteen minutes. One press to take a
-              side, a Pyth close to settle it, and Kerno pays the gas — you need
-              exactly $0 SOL.
+            <p className="lp-lede">
+              Up or down, every quarter hour. Pick a side on Solana, let the
+              Pyth close settle it, and pay nothing for gas — Kerno covers it.
             </p>
 
-            <div className="cta-row">
-              <Link href="/trade" className="cta-main">
-                Launch app <ArrowUpRight size={15} strokeWidth={2.5} />
+            <div className="lp-hero-actions">
+              <Link href="/trade" className="lp-btn-primary">
+                Launch app <ArrowUpRight size={16} strokeWidth={2.6} />
               </Link>
-              <a href="#how" className="cta-ghost">
-                How it works <ArrowDown size={14} />
+              <a href="#how" className="lp-btn-ghost">
+                See how it works <ArrowRight size={15} strokeWidth={2.3} />
               </a>
             </div>
 
-            <div className="hero-trust">
-              <span>
-                <b>$0</b> gas
-              </span>
-              <span>
-                <b>15m</b> rounds
-              </span>
-              <span>
-                <b>1%</b> per fill
-              </span>
-              <span>
-                <b>$100</b> signup credit
-              </span>
+            <div className="lp-hero-note">
+              <span><Check size={13} /> $0 gas</span>
+              <span><Check size={13} /> $100 signup credit</span>
+              <span><Check size={13} /> Self-custodial</span>
             </div>
           </div>
 
-          <div className="hero-right">
-            <HeroDial />
+          <div className="lp-hero-art">
+            <div className="lp-orbit" aria-hidden="true" />
+            <LiveRoundCard />
           </div>
         </div>
       </section>
 
-      {/* ── Stat band ────────────────────────────────────────────────── */}
-      <div className="shell" style={{ paddingTop: 28, paddingBottom: 28 }}>
-        <div className="stat-band">
-          {STATS.map(([n, k]) => (
-            <div className="stat" key={k}>
-              <div className="stat-n">{n}</div>
-              <div className="stat-k">{k}</div>
+      {/* ── Static fact rail (not a marquee) ─────────────────────────── */}
+      <div className="shell">
+        <div className="lp-facts">
+          {[
+            ["15 min", "Round length"],
+            ["Pyth", "BTC/USD close"],
+            ["1%", "Fee per fill"],
+            ["$0", "Gas, always"],
+          ].map(([v, k]) => (
+            <div className="lp-fact" key={k}>
+              <b>{v}</b>
+              <span>{k}</span>
             </div>
           ))}
         </div>
       </div>
 
       {/* ── How it works ─────────────────────────────────────────────── */}
-      <section className="section" id="how">
+      <section className="lp-section" id="how">
         <div className="shell">
-          <div className="section-head">
-            <div>
-              <div className="eyebrow">
-                <span className="rule" />
-                02 · How it works
-              </div>
-              <h2 className="section-title">
-                Three steps. <em>Before the clock runs out.</em>
-              </h2>
-            </div>
-            <p className="section-sub">
-              A window opens, you pick a side, the oracle closes it. The whole
-              loop takes fifteen minutes — and then it starts again.
-            </p>
-          </div>
-
-          <div className="steps">
-            {STEPS.map((s) => (
-              <article className="step reveal" key={s.n}>
-                <div className="step-top">
-                  <span className="step-kicker">{s.kicker}</span>
-                  <span className="step-num">{s.n}</span>
-                </div>
-                <StepArt kind={s.art} />
-                <h3>{s.title}</h3>
-                <p>{s.body}</p>
-                <div className="step-meta">{s.meta}</div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Features ─────────────────────────────────────────────────── */}
-      <section className="section">
-        <div className="shell">
-          <div className="section-head">
-            <div>
-              <div className="eyebrow">
-                <span className="rule" />
-                03 · The floor
-              </div>
-              <h2 className="section-title">
-                Built for the <em>next fifteen minutes.</em>
-              </h2>
-            </div>
-            <p className="section-sub">
-              No order books, no seed phrases, no gas anxiety. Just a clock, two
-              sides, and a pool that always quotes.
-            </p>
-          </div>
-
-          <div className="feature-grid">
-            {FEATURES.map((f) => (
-              <article className="feature reveal" key={f.act}>
-                <div>
-                  <div className="feature-act">ACT {f.act}</div>
-                  <h3>
-                    {f.title[0]} <em>{f.title[1]}</em>
-                  </h3>
-                  <p>{f.body}</p>
-                  <div className="feature-keys">
-                    {f.keys.map((k) => (
-                      <span key={k}>{k}</span>
-                    ))}
-                  </div>
-                </div>
-                <div className="feature-art">
-                  <FeatureArt kind={f.art} />
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ── Manifesto ────────────────────────────────────────────────── */}
-      <section className="section">
-        <div className="shell" style={{ maxWidth: 900 }}>
-          <div style={{ textAlign: "center" }}>
-            <div className="eyebrow" style={{ justifyContent: "center" }}>
-              <span className="rule" />
-              Manifesto
-              <span className="rule" />
-            </div>
-            <blockquote
-              style={{
-                margin: "26px 0 0",
-                fontFamily: "var(--font-serif)",
-                fontStyle: "italic",
-                fontSize: "clamp(26px, 3.8vw, 42px)",
-                lineHeight: 1.25,
-                letterSpacing: "-0.015em",
-                color: "var(--ink)",
-              }}
-            >
-              “Bitcoin doesn’t need a narrator. It needs a clock, a price, and a
-              side. We built the quiet room where those three meet.”
-            </blockquote>
-            <div
-              style={{
-                marginTop: 26,
-                display: "flex",
-                justifyContent: "center",
-                alignItems: "center",
-                gap: 10,
-                color: "var(--faint)",
-              }}
-            >
-              <BrandMark size={22} />
-              <span className="label">Kerno · Tokyo / on-chain</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Architecture ─────────────────────────────────────────────── */}
-      <section className="section">
-        <div className="shell split">
-          <div className="split-copy">
-            <div className="eyebrow">
-              <span className="rule" />
-              04 · Architecture
-            </div>
-            <h2>
-              Fast fills. <em>Only you can cash out.</em>
-            </h2>
+          <div className="lp-head">
+            <span className="lp-eyebrow">01 / How it works</span>
+            <h2>One round, start to finish.</h2>
             <p>
-              Every window is a Solana account with its own FPMM pool, vault and
-              positions. Prices come from a Pyth pull update posted in the same
-              transaction, and settlement is a permissionless crank — no admin
-              key decides who wins.
+              The whole loop fits inside a quarter hour — then a fresh window
+              opens and the clock resets.
             </p>
-            <div className="footrule">
-              <span>
-                <b>Solana</b> · L1
-              </span>
-              <span>
-                <b>Pyth</b> · pull oracle
-              </span>
-              <span>
-                <b>FPMM</b> · on-chain curve
-              </span>
+          </div>
+          <div className="lp-steps">
+            {STEPS.map((s) => {
+              const Icon = s.icon;
+              return (
+                <article className="lp-step" key={s.n}>
+                  <div className="lp-step-top">
+                    <span className="lp-step-n">{s.n}</span>
+                    <Icon size={22} strokeWidth={2.2} />
+                  </div>
+                  <h3>{s.title}</h3>
+                  <p>{s.body}</p>
+                </article>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Bento ────────────────────────────────────────────────────── */}
+      <section className="lp-section lp-section-tint">
+        <div className="shell">
+          <div className="lp-head lp-head-row">
+            <div>
+              <span className="lp-eyebrow">02 / Why Kerno</span>
+              <h2>Built around the clock.</h2>
             </div>
+            <p>
+              No order book to watch, no wallet to fund, no committee to trust.
+              Just a price and a timer.
+            </p>
           </div>
 
-          <div className="spec">
-            <div className="spec-head">The basics</div>
-            {SPEC.map(([k, v], i) => (
-              <div className="spec-row" key={k}>
-                <span className="n">{String(i + 1).padStart(2, "0")}</span>
-                <span className="k">{k}</span>
-                <span className="v">{v}</span>
+          <div className="lp-bento">
+            <article className="lp-tile lp-tile-wide">
+              <div className="lp-tile-icon"><Activity size={18} strokeWidth={2.3} /></div>
+              <h3>Always a price.</h3>
+              <p>
+                A fixed-product curve quotes UP and DOWN continuously. The
+                more one side is bought, the more expensive it gets.
+              </p>
+              <div className="lp-quote">
+                <div><span>UP</span><b className="up">$0.50</b></div>
+                <div><span>DOWN</span><b className="down">$0.50</b></div>
+                <div><span>Balanced pool</span><b>$1.00</b></div>
               </div>
-            ))}
+            </article>
+
+            <article className="lp-tile">
+              <div className="lp-tile-icon"><Zap size={18} strokeWidth={2.3} /></div>
+              <h3>Gas is ours.</h3>
+              <p>The sponsor signs as fee payer. Your wallet needs no SOL — ever.</p>
+              <span className="lp-tile-tag">$0 SOL</span>
+            </article>
+
+            <article className="lp-tile">
+              <div className="lp-tile-icon"><Gift size={18} strokeWidth={2.3} /></div>
+              <h3>$100 to begin.</h3>
+              <p>New wallets get bet-only credit on the Bitcoin market. Win real USDC with it.</p>
+              <span className="lp-tile-tag">Bet-only</span>
+            </article>
+
+            <article className="lp-tile lp-tile-wide">
+              <div className="lp-tile-icon"><Lock size={18} strokeWidth={2.3} /></div>
+              <h3>Settled by code, not opinion.</h3>
+              <p>
+                The close is a verified Pyth price update posted in the same
+                transaction as settlement. The outcome is arithmetic.
+              </p>
+              <div className="lp-flow">
+                <span>Pyth close</span><ArrowRight size={13} /><span>On-chain check</span><ArrowRight size={13} /><span>Payout</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Numbers ──────────────────────────────────────────────────── */}
+      <section className="lp-section">
+        <div className="shell">
+          <div className="lp-numbers">
+            <div><b>15m</b><span>Every window</span></div>
+            <div><b>2</b><span>Sides, no more</span></div>
+            <div><b>0.5%</b><span>To LPs per fill</span></div>
+            <div><b>0.5%</b><span>To the gas treasury</span></div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Terminal teaser ──────────────────────────────────────────── */}
+      <section className="lp-section lp-section-tint">
+        <div className="shell lp-split">
+          <div className="lp-split-copy">
+            <span className="lp-eyebrow">03 / The terminal</span>
+            <h2>A small desk for a very short market.</h2>
+            <p>
+              One live round, two sides, and everything you need to decide in
+              one screen. The chart is the actual curve — not a candle from
+              somewhere else.
+            </p>
+            <div className="lp-checks">
+              <span><Check size={14} /> Live UP / DOWN curve</span>
+              <span><Check size={14} /> Round results and calls</span>
+              <span><Check size={14} /> One-tap claims</span>
+            </div>
+            <Link href="/trade" className="lp-btn-primary">
+              Open the terminal <ArrowUpRight size={16} strokeWidth={2.6} />
+            </Link>
+          </div>
+
+          <div className="lp-mock" aria-hidden="true">
+            <div className="lp-mock-bar">
+              <span>BTC / USD</span>
+              <span className="lp-mock-live">● LIVE</span>
+            </div>
+            <div className="lp-mock-price">$63,105 <small>strike</small></div>
+            <div className="lp-mock-chart">
+              <svg viewBox="0 0 400 130" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="lpArea" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="rgba(33,210,237,0.28)" />
+                    <stop offset="100%" stopColor="rgba(33,210,237,0)" />
+                  </linearGradient>
+                </defs>
+                <path d="M0 84 C30 78 48 90 74 76 S118 58 146 66 S190 88 218 70 S262 44 292 56 S340 80 400 48 L400 130 L0 130 Z" fill="url(#lpArea)" />
+                <path d="M0 84 C30 78 48 90 74 76 S118 58 146 66 S190 88 218 70 S262 44 292 56 S340 80 400 48" fill="none" stroke="#21d2ed" strokeWidth="2" />
+              </svg>
+            </div>
+            <div className="lp-mock-sides">
+              <div><span>↑ UP</span><b>$0.50</b></div>
+              <div><span>↓ DOWN</span><b>$0.50</b></div>
+            </div>
           </div>
         </div>
       </section>
 
       {/* ── FAQ ──────────────────────────────────────────────────────── */}
-      <section className="section">
-        <div className="shell faq-grid">
-          <aside className="faq-aside">
-            <div className="eyebrow">
-              <span className="rule" />
-              05 · Questions
-            </div>
-            <h2>
-              Things people ask, <em>before they trade.</em>
-            </h2>
-            <p>
-              Everything you need to know about Kerno, in plain language. Still
-              curious? The terminal has the live numbers.
-            </p>
-            <div style={{ marginTop: 24 }}>
-              <Link href="/trade" className="link-arrow">
-                Open the terminal <ArrowUpRight size={12} />
-              </Link>
-            </div>
-          </aside>
-          <Faq />
-        </div>
-      </section>
-
-      {/* ── CTA band ─────────────────────────────────────────────────── */}
-      <section className="cta-band">
-        <div className="shell cta-band-inner">
-          <h2>
-            The clock is always running. <em>Take a side.</em>
-          </h2>
-          <div className="actions">
-            <span className="label">The floor is open</span>
-            <Link href="/trade" className="cta-main">
-              Launch app <ArrowUpRight size={15} strokeWidth={2.5} />
-            </Link>
-            <div
-              style={{
-                display: "flex",
-                gap: 16,
-                color: "var(--faint)",
-                fontFamily: "var(--font-mono)",
-                fontSize: 9,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
-              }}
-            >
-              <span>
-                <Zap size={11} style={{ verticalAlign: -1 }} /> $0 gas
-              </span>
-              <span>
-                <Clock size={11} style={{ verticalAlign: -1 }} /> 15 min
-              </span>
-              <span>
-                <Wallet size={11} style={{ verticalAlign: -1 }} /> USDC
-              </span>
-            </div>
+      <section className="lp-section">
+        <div className="shell lp-faq">
+          <div className="lp-faq-aside">
+            <span className="lp-eyebrow">04 / Questions</span>
+            <h2>The useful details.</h2>
+            <p>Everything you need before the first round. The terminal has the live numbers.</p>
+          </div>
+          <div className="lp-faq-list">
+            {FAQ.map((item, i) => (
+              <details key={item.q} className="lp-faq-item" open={i === 0}>
+                <summary>
+                  <span>{String(i + 1).padStart(2, "0")}</span>
+                  <b>{item.q}</b>
+                  <ChevronDown size={17} />
+                </summary>
+                <p>{item.a}</p>
+              </details>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* tiny trust row for the icons used above */}
-      <div className="shell" style={{ display: "none" }} aria-hidden="true">
-        <Gift />
-        <ShieldCheck />
-        <CircleDollarSign />
+      {/* ── Closing CTA ──────────────────────────────────────────────── */}
+      <section className="lp-cta">
+        <div className="shell lp-cta-inner">
+          <div>
+            <span className="lp-eyebrow">The next window is already coming</span>
+            <h2>Fifteen minutes is all it takes.</h2>
+          </div>
+          <Link href="/trade" className="lp-btn-primary">
+            Launch app <ArrowUpRight size={16} strokeWidth={2.6} />
+          </Link>
+        </div>
+      </section>
+
+      <div className="shell lp-foot-note">
+        <span><CircleDollarSign size={13} /> USDC on Solana</span>
+        <span><Sparkles size={13} /> Pyth pull oracle</span>
+        <span><ShieldCheck size={13} /> Self-custodial</span>
       </div>
-    </>
+    </div>
   );
 }

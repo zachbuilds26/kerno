@@ -1,36 +1,19 @@
 import Link from "next/link";
 
-/** Kerno wordmark: a geometric K in a hairline frame with an accent dot. */
+/** The Kerno K, supplied as a transparent PNG. Used in the header and as
+ *  the app icon / address-bar favicon (app/icon.png). */
 export function BrandMark({ size = 30 }: { size?: number }) {
   return (
-    <svg
-      className="brand-mark"
-      width={(size * 26) / 30}
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/kerno-logo.png"
+      alt=""
+      width={size}
       height={size}
-      viewBox="0 0 26 30"
-      fill="none"
+      className="brand-logo"
+      style={{ width: size, height: size }}
       aria-hidden="true"
-    >
-      <path
-        d="M5.5 3.5v23"
-        stroke="currentColor"
-        strokeWidth="3.6"
-        strokeLinecap="round"
-      />
-      <path
-        d="M9.5 15.2 22 3.8"
-        stroke="currentColor"
-        strokeWidth="3.6"
-        strokeLinecap="round"
-      />
-      <path
-        d="M9.5 15.2 22 26.2"
-        stroke="currentColor"
-        strokeWidth="3.6"
-        strokeLinecap="round"
-      />
-      <circle cx="22" cy="20.6" r="2.1" fill="var(--up)" />
-    </svg>
+    />
   );
 }
 

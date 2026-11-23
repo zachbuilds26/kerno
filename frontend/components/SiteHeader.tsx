@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
-  Layers,
+  ChartNoAxesColumn,
+  ChartPie,
   Menu,
   TrendingUp,
   Trophy,
@@ -13,20 +14,19 @@ import {
   X,
 } from "lucide-react";
 import Brand from "@/components/Brand";
-import Marquee from "@/components/Marquee";
 
 const LINKS = [
   { href: "/trade", label: "Markets", icon: TrendingUp },
   { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
-  { href: "/portfolio", label: "Portfolio", icon: Wallet },
-  { href: "/positions", label: "Positions", icon: Layers },
+  { href: "/portfolio", label: "Portfolio", icon: ChartPie },
+  { href: "/positions", label: "Positions", icon: ChartNoAxesColumn },
 ] as const;
 
 export default function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const isLanding = pathname === "/";
 
-  // Close the drawer whenever the route changes.
   useEffect(() => {
     setOpen(false);
   }, [pathname]);
@@ -45,37 +45,53 @@ export default function SiteHeader() {
 
   return (
     <>
-      <Marquee />
       <header className="site-header">
         <div className="shell header-inner">
           <Brand />
 
+          {/* App navigation only — the landing page is a clean entry point. */}
           <nav className="nav" aria-label="Primary">
-            <div className="nav-links">
-              {LINKS.map((l) => (
-                <Link
-                  key={l.href}
-                  href={l.href}
-                  className={`nav-link${isActive(l.href) ? " active" : ""}`}
-                >
-                  {l.label}
-                </Link>
-              ))}
-            </div>
+            {!isLanding && (
+              <div className="nav-links">
+                {LINKS.map((l) => (
+                  <Link
+                    key={l.href}
+                    href={l.href}
+                    className={`nav-link${isActive(l.href) ? " active" : ""}`}
+                  >
+                    {l.label}
+                  </Link>
+                ))}
+              </div>
+            )}
+
             <div className="header-right">
-              <Link href="/trade" className="btn-launch">
-                Launch app <ArrowUpRight size={13} strokeWidth={2.5} />
-              </Link>
-              <button
-                type="button"
-                className="burger"
-                aria-label="Open menu"
-                aria-expanded={open}
-                aria-controls="mobile-nav"
-                onClick={() => setOpen(true)}
-              >
-                <Menu size={20} />
-              </button>
+              {isLanding ? (
+                <Link href="/trade" className="btn-launch">
+                  Launch app <ArrowUpRight size={13} strokeWidth={2.5} />
+                </Link>
+              ) : (
+                <Link
+                  href="/portfolio"
+                  className="btn-launch"
+                  title="Add your devnet keypair"
+                >
+                  <Wallet size={13} strokeWidth={2.4} /> Connect wallet
+                </Link>
+              )}
+
+              {!isLanding && (
+                <button
+                  type="button"
+                  className="burger"
+                  aria-label="Open menu"
+                  aria-expanded={open}
+                  aria-controls="mobile-nav"
+                  onClick={() => setOpen(true)}
+                >
+                  <Menu size={20} />
+                </button>
+              )}
             </div>
           </nav>
         </div>
@@ -104,13 +120,6 @@ export default function SiteHeader() {
           </button>
         </div>
 
-        <Link
-          href="/"
-          className={`drawer-link${pathname === "/" ? " active" : ""}`}
-          onClick={() => setOpen(false)}
-        >
-          Home <span className="arr">↗</span>
-        </Link>
         {LINKS.map((l) => {
           const Icon = l.icon;
           return (
@@ -120,7 +129,7 @@ export default function SiteHeader() {
               className={`drawer-link${isActive(l.href) ? " active" : ""}`}
               onClick={() => setOpen(false)}
             >
-              <Icon size={15} strokeWidth={1.8} />
+              <Icon size={17} strokeWidth={2.4} fill="currentColor" fillOpacity={0.18} />
               {l.label}
               <span className="arr">↗</span>
             </Link>
@@ -128,8 +137,18 @@ export default function SiteHeader() {
         })}
 
         <div className="drawer-foot">
-          <Link href="/trade" className="btn-primary" style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 8, height: 44 }}>
-            Launch app <ArrowUpRight size={14} />
+          <Link
+            href="/portfolio"
+            className="btn-primary"
+            style={{
+              display: "flex",
+              justifyContent: "center",
+              alignItems: "center",
+              gap: 8,
+              height: 44,
+            }}
+          >
+            <Wallet size={14} /> Connect wallet
           </Link>
           <p className="mini">
             Devnet preview · gas sponsored · USDC only. Not financial advice.

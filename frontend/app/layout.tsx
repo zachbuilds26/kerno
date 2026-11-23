@@ -1,5 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Instrument_Serif, Inter, JetBrains_Mono, Onest } from "next/font/google";
+import {
+  Instrument_Serif,
+  Inter,
+  JetBrains_Mono,
+  Onest,
+  Outfit,
+} from "next/font/google";
 import "./globals.css";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
@@ -15,6 +21,14 @@ const onest = Onest({
   subsets: ["latin"],
   variable: "--font-onest",
   weight: ["400", "500", "600", "700", "800"],
+});
+
+// Outfit is the display face from the Veyl project — used for all large
+// headings and numbers across Kerno.
+const outfit = Outfit({
+  subsets: ["latin"],
+  variable: "--font-outfit",
+  weight: ["400", "500", "600", "700", "800", "900"],
 });
 
 const jetbrains = JetBrains_Mono({
@@ -58,7 +72,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${onest.variable} ${jetbrains.variable} ${instrument.variable}`}
+      className={`${inter.variable} ${onest.variable} ${outfit.variable} ${jetbrains.variable} ${instrument.variable}`}
     >
       <body>
         <SiteHeader />
