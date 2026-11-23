@@ -65,8 +65,13 @@ export function formatUsdc(amount: bigint): string {
   return `${negative ? "-" : ""}$${whole.toString()}${frac === "00" ? "" : `.${frac}`}`;
 }
 
+/** Shares are minted in 6-decimal base units, just like USDC. */
 export function formatShares(shares: bigint): string {
-  return shares.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const negative = shares < 0n;
+  const abs = negative ? -shares : shares;
+  const whole = abs / 1_000_000n;
+  const frac = (abs % 1_000_000n).toString().padStart(6, "0").slice(0, 2);
+  return `${negative ? "-" : ""}${whole.toString()}${frac === "00" ? "" : `.${frac}`}`;
 }
 
 export function formatPrice(price: number): string {
