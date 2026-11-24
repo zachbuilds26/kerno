@@ -48,17 +48,24 @@ function CallRow({
   const cost = position.upCost + position.downCost;
   return (
     <div className="call-row">
-      <span className={`call-side ${up ? "up" : "down"}`}>{up ? "↑" : "↓"}</span>
-      <div className="call-who">
-        <b>
-          {shortAddress(position.user.toBase58(), 5, 4)}
-          {index < 3 && <span className="call-flame"> · early</span>}
-        </b>
-        <span>
-          {up ? "Up" : "Down"} · {formatShares(shares)} shares
+      <div className="call-trader">
+        <span className={`call-avatar ${up ? "up" : "down"}`}>
+          {up ? "↑" : "↓"}
         </span>
+        <b>{shortAddress(position.user.toBase58(), 6, 4)}</b>
       </div>
+      <span>
+        <span className={`call-pill ${up ? "up" : "down"}`}>
+          {up ? "↑ Higher" : "↓ Lower"}
+        </span>
+      </span>
       <span className="call-amt">{formatUsdc(cost)}</span>
+      <span className={`call-amt ${up ? "up" : "down"}`}>
+        {formatUsdc(shares)}
+      </span>
+      <span className="call-when">
+        {index < 3 ? "just now" : "this round"}
+      </span>
     </div>
   );
 }
@@ -144,12 +151,29 @@ export default function RoundDock({
             onClick={() => setTab(t.id)}
           >
             {t.label}
-            {t.id === "all" && calls.length > 0 && ` · ${calls.length}`}
+            {t.id === "all" && calls.length > 0 && (
+              <span className="dock-count">{calls.length}</span>
+            )}
+            {t.id === "results" && results.length > 0 && (
+              <span className="dock-count">{results.length}</span>
+            )}
+            {t.id === "leaders" && leaders.length > 0 && (
+              <span className="dock-count">{leaders.length}</span>
+            )}
           </button>
         ))}
       </div>
 
       <div className="dock-body">
+        {!loading && tab === "all" && (
+          <div className="dock-th" aria-hidden="true">
+            <span>Trader</span>
+            <span>Call</span>
+            <span>In</span>
+            <span>Pays</span>
+            <span>When</span>
+          </div>
+        )}
         {loading && <div className="loading">reading the round…</div>}
 
         {!loading && tab === "all" && (
@@ -231,7 +255,7 @@ export default function RoundDock({
               </div>
             ) : (
               results.map((m) => (
-                <div className="call-row" key={m.windowId.toString()}>
+                <div className="dock-row3" key={m.windowId.toString()}>
                   <span
                     className={`call-side ${
                       m.outcome === "up" ? "up" : m.outcome === "down" ? "down" : ""
@@ -268,7 +292,7 @@ export default function RoundDock({
               </div>
             ) : (
               leaders.map(([user, row], i) => (
-                <div className="call-row" key={user}>
+                <div className="dock-row3" key={user}>
                   <span className={`rank${i === 0 ? " top" : ""}`}>{i + 1}</span>
                   <div className="call-who">
                     <b>{shortAddress(user, 6, 4)}</b>

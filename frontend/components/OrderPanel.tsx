@@ -1,4 +1,4 @@
-import { Minus, Plus } from "lucide-react";
+import { ArrowLeftRight, Minus, Plus } from "lucide-react";
 import type { Keypair } from "@solana/web3.js";
 import { MarketInfo, PoolInfo } from "@/lib/kerno";
 import { formatShares } from "@/lib/fpmm";
@@ -43,6 +43,15 @@ export default function OrderPanel({
 
   return (
     <div className="order-card">
+      <div className="order-modes">
+        <button type="button" className="on">
+          <ArrowLeftRight size={13} /> Higher or lower
+        </button>
+        <button type="button" disabled>
+          Range
+        </button>
+      </div>
+
       <div className="order-amount-label">
         <span className="card-title">Size your call</span>
         <span className="mini">

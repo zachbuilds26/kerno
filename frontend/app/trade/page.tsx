@@ -284,7 +284,7 @@ export default function TradePage() {
       </div>
 
       <div className="trade-grid" style={{ marginTop: 16 }}>
-        {/* ── Chart ─────────────────────────────────────────────────── */}
+        {/* ── Left: chart + the round's calls ───────────────────────── */}
         <div className="trade-col">
           <div className="chart-card">
             <div className="chart-top">
@@ -332,10 +332,16 @@ export default function TradePage() {
             />
           </div>
 
-          <SponsorBanner />
+          <RoundDock
+            market={market}
+            position={position}
+            claimable={claimable}
+            onClaim={handleClaim}
+            busy={busy}
+          />
         </div>
 
-        {/* ── Order ─────────────────────────────────────────────────── */}
+        {/* ── Right: amount, sides, pool, dev tools ─────────────────── */}
         <div className="trade-col">
           <OrderPanel
             pool={pool}
@@ -348,18 +354,8 @@ export default function TradePage() {
             busy={busy}
             balance={balance}
           />
+          <SponsorBanner />
           <PoolStats pool={pool} />
-        </div>
-
-        {/* ── Round dock ────────────────────────────────────────────── */}
-        <div className="trade-col room">
-          <RoundDock
-            market={market}
-            position={position}
-            claimable={claimable}
-            onClaim={handleClaim}
-            busy={busy}
-          />
 
           <details className="dev">
             <summary>

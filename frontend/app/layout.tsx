@@ -3,8 +3,8 @@ import {
   Instrument_Serif,
   Inter,
   JetBrains_Mono,
+  Josefin_Sans,
   Onest,
-  Outfit,
 } from "next/font/google";
 import "./globals.css";
 import SiteHeader from "@/components/SiteHeader";
@@ -23,12 +23,11 @@ const onest = Onest({
   weight: ["400", "500", "600", "700", "800"],
 });
 
-// Outfit is the display face from the Veyl project — used for all large
-// headings and numbers across Kerno.
-const outfit = Outfit({
+// Josefin Sans is the display face for headings and large numbers.
+const josefin = Josefin_Sans({
   subsets: ["latin"],
-  variable: "--font-outfit",
-  weight: ["400", "500", "600", "700", "800", "900"],
+  variable: "--font-josefin",
+  weight: ["400", "500", "600", "700"],
 });
 
 const jetbrains = JetBrains_Mono({
@@ -72,7 +71,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${onest.variable} ${outfit.variable} ${jetbrains.variable} ${instrument.variable}`}
+      className={`${inter.variable} ${onest.variable} ${josefin.variable} ${jetbrains.variable} ${instrument.variable}`}
     >
       <body>
         <SiteHeader />
