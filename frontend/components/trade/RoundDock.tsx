@@ -36,15 +36,8 @@ const time = (epoch: number) =>
     timeZone: "UTC",
   });
 
-function CallRow({
-  position,
-  index,
-}: {
-  position: PositionInfo;
-  index: number;
-}) {
+function CallRow({ position }: { position: PositionInfo }) {
   const up = position.upShares >= position.downShares;
-  const shares = up ? position.upShares : position.downShares;
   const cost = position.upCost + position.downCost;
   return (
     <div className="call-row">
@@ -60,12 +53,6 @@ function CallRow({
         </span>
       </span>
       <span className="call-amt">{formatUsdc(cost)}</span>
-      <span className={`call-amt ${up ? "up" : "down"}`}>
-        {formatUsdc(shares)}
-      </span>
-      <span className="call-when">
-        {index < 3 ? "just now" : "this round"}
-      </span>
     </div>
   );
 }
@@ -151,15 +138,6 @@ export default function RoundDock({
             onClick={() => setTab(t.id)}
           >
             {t.label}
-            {t.id === "all" && calls.length > 0 && (
-              <span className="dock-count">{calls.length}</span>
-            )}
-            {t.id === "results" && results.length > 0 && (
-              <span className="dock-count">{results.length}</span>
-            )}
-            {t.id === "leaders" && leaders.length > 0 && (
-              <span className="dock-count">{leaders.length}</span>
-            )}
           </button>
         ))}
       </div>
@@ -170,25 +148,18 @@ export default function RoundDock({
             <span>Trader</span>
             <span>Call</span>
             <span>In</span>
-            <span>Pays</span>
-            <span>When</span>
           </div>
         )}
         {loading && <div className="loading">reading the round…</div>}
 
         {!loading && tab === "all" && (
           <>
-            {calls.length === 0 ? (
-              <div className="empty">
-                <b>No calls in this round yet.</b>
-                Be the first to take a side — the curve is quoting.
-              </div>
-            ) : (
+            {calls.length === 0 ? null : (
               calls
                 .slice()
                 .sort((a, b) => (b.upCost + b.downCost > a.upCost + a.downCost ? 1 : -1))
                 .map((p, i) => (
-                  <CallRow key={p.user.toBase58() + i} position={p} index={i} />
+                  <CallRow key={p.user.toBase58() + i} position={p} />
                 ))
             )}
           </>

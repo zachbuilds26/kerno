@@ -45,6 +45,16 @@ export default function PositionsPage() {
     [sponsorStr],
   );
 
+  useEffect(() => {
+    if (user) localStorage.setItem("kerno_user_keypair", userStr);
+    else localStorage.removeItem("kerno_user_keypair");
+  }, [user, userStr]);
+
+  useEffect(() => {
+    if (sponsor) localStorage.setItem("kerno_sponsor_keypair", sponsorStr);
+    else localStorage.removeItem("kerno_sponsor_keypair");
+  }, [sponsor, sponsorStr]);
+
   const load = useCallback(async () => {
     if (!user) {
       setRows([]);

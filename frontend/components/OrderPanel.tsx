@@ -148,8 +148,8 @@ export default function OrderPanel({
 
       {!user && (
         <p className="mini" style={{ marginTop: 10 }}>
-          Add a devnet keypair under Advanced to place a call. Prices come from
-          the on-chain FPMM curve.
+          Connect a devnet wallet on the Portfolio page to place a call.
+          Prices come from the on-chain FPMM curve.
         </p>
       )}
     </div>

@@ -34,10 +34,10 @@ export default function BottomNav() {
               aria-current={active ? "page" : undefined}
             >
               <Icon
-                size={20}
-                strokeWidth={2.6}
+                size={24}
+                strokeWidth={3}
                 fill="currentColor"
-                fillOpacity={active ? 0.3 : 0.16}
+                fillOpacity={active ? 1 : 0.85}
               />
               <span>{item.label}</span>
             </Link>

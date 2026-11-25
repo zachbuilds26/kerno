@@ -73,10 +73,10 @@ export default function SiteHeader() {
               ) : (
                 <Link
                   href="/portfolio"
-                  className="btn-launch"
+                  className="btn-launch btn-connect"
                   title="Add your devnet keypair"
                 >
-                  <Wallet size={13} strokeWidth={2.4} /> Connect wallet
+                  <Wallet size={13} strokeWidth={2.4} /> Connect
                 </Link>
               )}
 
@@ -148,7 +148,7 @@ export default function SiteHeader() {
               height: 44,
             }}
           >
-            <Wallet size={14} /> Connect wallet
+            <Wallet size={14} /> Connect
           </Link>
           <p className="mini">
             Devnet preview · gas sponsored · USDC only. Not financial advice.

@@ -25,7 +25,7 @@ export default function PriceChart({
     if (!ref.current) return;
 
     const chart = createChart(ref.current, {
-      width: ref.current.clientWidth || 720,
+      width: Math.min(ref.current.clientWidth || 320, 320),
       height: ref.current.clientHeight || 300,
       layout: {
         background: { type: ColorType.Solid, color: "transparent" },
