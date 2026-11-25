@@ -1849,9 +1849,10 @@ select {
 .chart-price-v.live { color: #f5b942; }
 
 .chart-price-divider {
-  width: 1px;
-  height: 34px;
-  background: var(--line);
+  width: 2px;
+  height: 38px;
+  background: var(--line-strong);
+  border-radius: 2px;
 }
 
 .chart-chance b {
@@ -1871,11 +1872,17 @@ select {
 }
 
 .clock-n {
-  font-family: var(--font-mono);
-  font-size: 22px;
-  font-weight: 500;
-  color: var(--ink);
-  letter-spacing: -0.02em;
+  font-family: var(--font-sans);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--down);
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-clock svg {
+  color: var(--down);
+  flex: none;
 }
 
 .chart-body {
@@ -3781,8 +3788,7 @@ details.dev[open] > summary {
     gap: 12px;
     padding: 14px 14px 6px;
   }
-  .chart-prices { flex-wrap: wrap; gap: 10px 18px; }
-  .chart-price-divider { display: none; }
+  .chart-prices { flex-wrap: wrap; gap: 10px 16px; }
   .chart-price-v { font-size: 24px; }
   .chart-clock {
     text-align: left;

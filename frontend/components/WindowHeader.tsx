@@ -1,26 +1,16 @@
-// Market head — the one live Bitcoin round: status, strike, and the clock.
-import {
-  countdownToWindowEnd,
-  formatBtc,
-  MarketInfo,
-  windowStartOf,
-} from "@/lib/kerno";
+// Market head — status, window and strike. The clock lives once, in the
+// chart header, so the page never repeats the same countdown.
+import { formatBtc, windowStartOf, type MarketInfo } from "@/lib/kerno";
 
 export default function WindowHeader({ info }: { info: MarketInfo }) {
-  const secondsLeft = countdownToWindowEnd(info.windowEnd);
   const settled = info.status !== "open";
 
-  const mins = Math.floor(secondsLeft / 60);
-  const secs = secondsLeft % 60;
-  const countdown = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
-
   const fmt = (epoch: number) =>
-    new Date(epoch * 1000)
-      .toLocaleTimeString("en-GB", {
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-      });
+    new Date(epoch * 1000).toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "UTC",
+    });
 
   const outcomeBadge =
     info.outcome === "up"
@@ -61,15 +51,6 @@ export default function WindowHeader({ info }: { info: MarketInfo }) {
             Strike · {formatBtc(info.openPrice, info.openExp)}
           </span>
         </div>
-      </div>
-
-      <div className="market-net">
-        <b>Solana · devnet</b>
-        <span>Pyth BTC/USD · pull oracle</span>
-        <div className="market-count">{countdown}</div>
-        <span className="mini">
-          {settled ? "window settled" : "until the close"}
-        </span>
       </div>
     </div>
   );

@@ -3,7 +3,7 @@
 // The terminal — a deliberately small surface: live chart and round clock,
 // the amount to bet, and the round's calls. Everything else lives elsewhere.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Clock, TriangleAlert } from "lucide-react";
+import { Check, Hourglass, TriangleAlert } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import {
   buy as buyTx,
@@ -151,13 +151,6 @@ export default function TradePage() {
 
   const left = market ? countdownToWindowEnd(market.windowEnd) : 0;
   const clock = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
-  const closeAt = market
-    ? new Date(market.windowEnd * 1000).toLocaleTimeString("en-GB", {
-        hour: "2-digit",
-        minute: "2-digit",
-        timeZone: "UTC",
-      })
-    : "—";
   const priceLabel = market
     ? market.status === "settled" && market.closePrice > 0n
       ? formatBtc(market.closePrice, market.closeExp)
@@ -194,11 +187,6 @@ export default function TradePage() {
               <span className="badge">Next round opens shortly</span>
             </div>
           </div>
-          <div className="market-net">
-            <b>Solana · devnet</b>
-            <span>Pyth BTC/USD · pull oracle</span>
-            <div className="market-count">--:--</div>
-          </div>
         </div>
       )}
 
@@ -220,10 +208,9 @@ export default function TradePage() {
             </div>
             <div className="chart-clock">
               <div className="clock-ring">
-                <Clock size={14} className="muted" />
                 <span className="clock-n">{market ? clock : "--:--"}</span>
+                <Hourglass size={18} strokeWidth={2.4} />
               </div>
-              <div className="mini">{market ? `${closeAt} UTC` : "awaiting open"}</div>
             </div>
           </div>
 
