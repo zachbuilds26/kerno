@@ -138,7 +138,15 @@ export function createClient(wallet?: WalletLike): {
   connection: Connection;
   program: KernoProgram;
 } {
-  const connection = new Connection(RPC_URL, "confirmed");
+  // In the browser all RPC goes through the same-origin /api/rpc proxy
+  // (OrbitFlare blocks CORS). During prerender there is no browser, so use
+  // the absolute upstream URL from the environment.
+  const endpoint = RPC_URL.startsWith("/")
+    ? typeof window !== "undefined"
+      ? `${window.location.origin}${RPC_URL}`
+      : process.env.RPC_URL ?? "https://api.devnet.solana.com"
+    : RPC_URL;
+  const connection = new Connection(endpoint, "confirmed");
   const provider = new anchor.AnchorProvider(
     connection,
     (wallet ?? fetchOnlyWallet()) as any,
