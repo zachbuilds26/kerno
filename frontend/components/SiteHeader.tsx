@@ -50,22 +50,21 @@ export default function SiteHeader() {
           <Brand />
 
           {/* App navigation only — the landing page is a clean entry point. */}
-          <nav className="nav" aria-label="Primary">
-            {!isLanding && (
-              <div className="nav-links">
-                {LINKS.map((l) => (
-                  <Link
-                    key={l.href}
-                    href={l.href}
-                    className={`nav-link${isActive(l.href) ? " active" : ""}`}
-                  >
-                    {l.label}
-                  </Link>
-                ))}
-              </div>
-            )}
+          {!isLanding && (
+            <nav className="nav-links" aria-label="Primary">
+              {LINKS.map((l) => (
+                <Link
+                  key={l.href}
+                  href={l.href}
+                  className={`nav-link${isActive(l.href) ? " active" : ""}`}
+                >
+                  {l.label}
+                </Link>
+              ))}
+            </nav>
+          )}
 
-            <div className="header-right">
+          <div className="header-right">
               {isLanding ? (
                 <Link href="/trade" className="btn-launch">
                   Launch app <ArrowUpRight size={13} strokeWidth={2.5} />
@@ -93,7 +92,6 @@ export default function SiteHeader() {
                 </button>
               )}
             </div>
-          </nav>
         </div>
       </header>
 

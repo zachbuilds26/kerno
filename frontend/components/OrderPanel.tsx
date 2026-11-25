@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Minus, Plus } from "lucide-react";
+import { Minus, Plus } from "lucide-react";
 import type { Keypair } from "@solana/web3.js";
 import { MarketInfo, PoolInfo } from "@/lib/kerno";
 import { formatShares } from "@/lib/fpmm";
@@ -43,15 +43,6 @@ export default function OrderPanel({
 
   return (
     <div className="order-card">
-      <div className="order-modes">
-        <button type="button" className="on">
-          <ArrowLeftRight size={13} /> Higher or lower
-        </button>
-        <button type="button" disabled>
-          Range
-        </button>
-      </div>
-
       <div className="order-amount-label">
         <span className="card-title">Size your call</span>
         <span className="mini">
@@ -110,10 +101,9 @@ export default function OrderPanel({
           onClick={() => onBuy("up")}
           disabled={busy || !user || !isOpen}
         >
-          <span className="side-l">↑ Up</span>
-          <span className="side-p">${upPrice.toFixed(2)}</span>
-          <span className="side-sub">
-            {quote ? `≈ ${formatShares(quote.up)} shares` : "above the open"}
+          <span className="side-l">↑ Higher</span>
+          <span className="side-p">
+            ${upPrice > 0 ? (1 / upPrice).toFixed(2) : "2.00"}
           </span>
         </button>
 
@@ -123,10 +113,9 @@ export default function OrderPanel({
           onClick={() => onBuy("down")}
           disabled={busy || !user || !isOpen}
         >
-          <span className="side-l">↓ Down</span>
-          <span className="side-p">${downPrice.toFixed(2)}</span>
-          <span className="side-sub">
-            {quote ? `≈ ${formatShares(quote.down)} shares` : "below the open"}
+          <span className="side-l">↓ Lower</span>
+          <span className="side-p">
+            ${downPrice > 0 ? (1 / downPrice).toFixed(2) : "2.00"}
           </span>
         </button>
       </div>
