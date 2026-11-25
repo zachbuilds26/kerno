@@ -14,6 +14,8 @@ import {
   X,
 } from "lucide-react";
 import Brand from "@/components/Brand";
+import { useWallet } from "@/components/WalletProvider";
+import { shortAddress } from "@/lib/kerno";
 
 const LINKS = [
   { href: "/trade", label: "Markets", icon: TrendingUp },
@@ -26,6 +28,22 @@ export default function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const isLanding = pathname === "/";
+  const { wallet, connect, disconnect } = useWallet();
+
+  const connectButton = wallet ? (
+    <button
+      type="button"
+      className="btn-launch btn-connect"
+      onClick={disconnect}
+      title="Disconnect wallet"
+    >
+      <Wallet size={13} strokeWidth={2.4} /> {shortAddress(wallet.publicKey.toBase58(), 4, 4)}
+    </button>
+  ) : (
+    <button type="button" className="btn-launch btn-connect" onClick={connect}>
+      <Wallet size={13} strokeWidth={2.4} /> Connect
+    </button>
+  );
 
   useEffect(() => {
     setOpen(false);
@@ -70,13 +88,7 @@ export default function SiteHeader() {
                   Launch app <ArrowUpRight size={13} strokeWidth={2.5} />
                 </Link>
               ) : (
-                <Link
-                  href="/portfolio"
-                  className="btn-launch btn-connect"
-                  title="Add your devnet keypair"
-                >
-                  <Wallet size={13} strokeWidth={2.4} /> Connect
-                </Link>
+                connectButton
               )}
 
               {!isLanding && (
@@ -135,8 +147,7 @@ export default function SiteHeader() {
         })}
 
         <div className="drawer-foot">
-          <Link
-            href="/portfolio"
+          <div
             className="btn-primary"
             style={{
               display: "flex",
@@ -144,10 +155,16 @@ export default function SiteHeader() {
               alignItems: "center",
               gap: 8,
               height: 44,
+              cursor: "pointer",
+            }}
+            onClick={() => {
+              if (wallet) disconnect();
+              else connect();
+              setOpen(false);
             }}
           >
-            <Wallet size={14} /> Connect
-          </Link>
+            <Wallet size={14} /> {wallet ? "Disconnect" : "Connect"}
+          </div>
           <p className="mini">
             Devnet preview · gas sponsored · USDC only. Not financial advice.
           </p>

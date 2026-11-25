@@ -1,0 +1,76 @@
+// Minimal injected-wallet support (Phantom, Solflare, Backpack). No wallet
+// adapter dependencies — we only need connect, publicKey and tx signing.
+import { PublicKey } from "@solana/web3.js";
+
+type WalletProvider = {
+  publicKey?: { toBase58(): string } | Uint8Array | string;
+  isPhantom?: boolean;
+  isSolflare?: boolean;
+  isBackpack?: boolean;
+  connect: (opts?: { onlyIfTrusted?: boolean }) => Promise<{
+    publicKey: { toBase58(): string } | Uint8Array | string;
+  }>;
+  disconnect?: () => Promise<void>;
+  signTransaction: <T>(tx: T) => Promise<T>;
+  signAllTransactions?: <T>(txs: T[]) => Promise<T[]>;
+};
+
+declare global {
+  interface Window {
+    solana?: WalletProvider;
+    solflare?: WalletProvider;
+    backpack?: WalletProvider;
+  }
+}
+
+export type ConnectedWallet = {
+  publicKey: PublicKey;
+  signTransaction: <T>(tx: T) => Promise<T>;
+  signAllTransactions: <T>(txs: T[]) => Promise<T[]>;
+  provider: WalletProvider;
+  disconnect: () => Promise<void>;
+};
+
+function asPublicKey(key: WalletProvider["publicKey"]): PublicKey {
+  if (!key) throw new Error("Wallet did not return a public key");
+  if (key instanceof Uint8Array) return new PublicKey(key);
+  if (typeof key === "string") return new PublicKey(key);
+  return new PublicKey(key.toBase58());
+}
+
+export function getProvider(): WalletProvider | null {
+  if (typeof window === "undefined") return null;
+  return window.solana ?? window.solflare ?? window.backpack ?? null;
+}
+
+export function hasWallet(): boolean {
+  return !!getProvider();
+}
+
+export async function connectWallet(
+  onlyIfTrusted = false,
+): Promise<ConnectedWallet | null> {
+  const provider = getProvider();
+  if (!provider) return null;
+  try {
+    const res = await provider.connect(onlyIfTrusted ? { onlyIfTrusted: true } : undefined);
+    const publicKey = asPublicKey(res?.publicKey ?? provider.publicKey);
+    return {
+      publicKey,
+      signTransaction: provider.signTransaction.bind(provider),
+      signAllTransactions:
+        provider.signAllTransactions?.bind(provider) ??
+        (async <T,>(txs: T[]) => {
+          const out: T[] = [];
+          for (const tx of txs) out.push(await provider.signTransaction(tx));
+          return out;
+        }),
+      provider,
+      disconnect: async () => {
+        await provider.disconnect?.();
+      },
+    };
+  } catch {
+    return null;
+  }
+}

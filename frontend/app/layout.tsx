@@ -10,6 +10,7 @@ import "./globals.css";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import BottomNav from "@/components/BottomNav";
+import { WalletProvider } from "@/components/WalletProvider";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -74,10 +75,12 @@ export default function RootLayout({
       className={`${inter.variable} ${onest.variable} ${josefin.variable} ${jetbrains.variable} ${instrument.variable}`}
     >
       <body>
-        <SiteHeader />
-        <main>{children}</main>
-        <SiteFooter />
-        <BottomNav />
+        <WalletProvider>
+          <SiteHeader />
+          <main>{children}</main>
+          <SiteFooter />
+          <BottomNav />
+        </WalletProvider>
       </body>
     </html>
   );

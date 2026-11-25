@@ -582,7 +582,7 @@ export function computeClaimable(
 // ── tx builders ─────────────────────────────────────────────────────────
 export async function buildBuyTx(
   program: KernoProgram,
-  user: Keypair,
+  user: WalletLike,
   market: PublicKey,
   side: Side,
   amountUsdc: bigint,
@@ -609,7 +609,7 @@ export async function buildBuyTx(
 export async function buildClaimTx(
   program: KernoProgram,
   market: PublicKey,
-  user: Keypair,
+  user: WalletLike,
 ): Promise<Transaction> {
   return program.methods
     .claim()
@@ -630,7 +630,7 @@ export async function buildClaimTx(
 
 export async function buildRemoveLiquidityTx(
   program: KernoProgram,
-  user: Keypair,
+  user: WalletLike,
   market: PublicKey,
   withdraw: bigint,
 ): Promise<Transaction> {
@@ -653,7 +653,7 @@ export async function buildRemoveLiquidityTx(
 export async function buy(
   program: KernoProgram,
   connection: Connection,
-  user: Keypair,
+  user: WalletLike,
   market: PublicKey,
   side: Side,
   amountUsdc: bigint,
@@ -662,20 +662,20 @@ export async function buy(
   const tx = await buildBuyTx(program, user, market, side, amountUsdc);
   if (sponsor) tx.feePayer = sponsor.publicKey;
   const signers = sponsor ? [user, sponsor] : [user];
-  return sendAndConfirmTransaction(connection, tx, signers);
+  return sendAndConfirmTransaction(connection, tx, signers as any);
 }
 
 export async function claim(
   program: KernoProgram,
   connection: Connection,
-  user: Keypair,
+  user: WalletLike,
   market: PublicKey,
   sponsor: Keypair | null,
 ): Promise<string> {
   const tx = await buildClaimTx(program, market, user);
   if (sponsor) tx.feePayer = sponsor.publicKey;
   const signers = sponsor ? [user, sponsor] : [user];
-  return sendAndConfirmTransaction(connection, tx, signers);
+  return sendAndConfirmTransaction(connection, tx, signers as any);
 }
 
 /** One-time $100 bet-only credit. The sponsor signs as fee payer (and pays
@@ -683,7 +683,7 @@ export async function claim(
 export async function claimBonus(
   program: KernoProgram,
   connection: Connection,
-  user: Keypair,
+  user: WalletLike,
   sponsor: Keypair | null,
 ): Promise<string> {
   const tx = await program.methods
@@ -697,13 +697,13 @@ export async function claimBonus(
     .transaction();
   if (sponsor) tx.feePayer = sponsor.publicKey;
   const signers = sponsor ? [user, sponsor] : [user];
-  return sendAndConfirmTransaction(connection, tx, signers);
+  return sendAndConfirmTransaction(connection, tx, signers as any);
 }
 
 export async function addLiquidity(
   program: KernoProgram,
   connection: Connection,
-  user: Keypair,
+  user: WalletLike,
   market: PublicKey,
   amountUsdc: bigint,
   sponsor: Keypair | null,
@@ -726,13 +726,13 @@ export async function addLiquidity(
     .transaction();
   if (sponsor) tx.feePayer = sponsor.publicKey;
   const signers = sponsor ? [user, sponsor] : [user];
-  return sendAndConfirmTransaction(connection, tx, signers);
+  return sendAndConfirmTransaction(connection, tx, signers as any);
 }
 
 export async function removeLiquidity(
   program: KernoProgram,
   connection: Connection,
-  user: Keypair,
+  user: WalletLike,
   market: PublicKey,
   withdraw: bigint,
   sponsor: Keypair | null,
@@ -740,5 +740,5 @@ export async function removeLiquidity(
   const tx = await buildRemoveLiquidityTx(program, user, market, withdraw);
   if (sponsor) tx.feePayer = sponsor.publicKey;
   const signers = sponsor ? [user, sponsor] : [user];
-  return sendAndConfirmTransaction(connection, tx, signers);
+  return sendAndConfirmTransaction(connection, tx, signers as any);
 }

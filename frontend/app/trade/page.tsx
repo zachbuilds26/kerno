@@ -4,7 +4,7 @@
 // the amount to bet, and the round's calls. Everything else lives elsewhere.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Clock, TriangleAlert } from "lucide-react";
-import { parseKeypair } from "@/lib/wallet";
+import { useWallet } from "@/components/WalletProvider";
 import {
   buy as buyTx,
   claim as claimTx,
@@ -31,28 +31,33 @@ import RoundDock from "@/components/trade/RoundDock";
 
 export default function TradePage() {
   const { connection, program } = useMemo(() => createClient(), []);
-  const [userStr, setUserStr] = useState("");
-  const [sponsorStr, setSponsorStr] = useState("");
-  const [amount, setAmount] = useState("10");
+  const { wallet } = useWallet();
+  const [amount, setAmount] = useState("2");
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [market, setMarket] = useState<MarketInfo | null>(null);
   const [pool, setPool] = useState<PoolInfo | null>(null);
   const [position, setPosition] = useState<PositionInfo | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
+  const [btc, setBtc] = useState<number | null>(null);
   const [, setTick] = useState(0);
 
-  // Wallets are connected on the Portfolio page; the terminal just reads them.
   useEffect(() => {
-    setUserStr(localStorage.getItem("kerno_user_keypair") ?? "");
-    setSponsorStr(localStorage.getItem("kerno_sponsor_keypair") ?? "");
+    const loadPrice = async () => {
+      try {
+        const r = await fetch("/api/btc-price", { cache: "no-store" });
+        const data = await r.json();
+        if (typeof data.price === "number") setBtc(data.price);
+      } catch {
+        /* keep last known price */
+      }
+    };
+    loadPrice();
+    const iv = setInterval(loadPrice, 10000);
+    return () => clearInterval(iv);
   }, []);
 
-  const user = useMemo(() => (userStr ? parseKeypair(userStr) : null), [userStr]);
-  const sponsor = useMemo(
-    () => (sponsorStr ? parseKeypair(sponsorStr) : null),
-    [sponsorStr],
-  );
+  const user = wallet;
 
   const load = useCallback(async () => {
     const m = marketPda(windowIdNow());
@@ -90,7 +95,7 @@ export default function TradePage() {
   );
 
   const quoteEstimate = useMemo(() => {
-    if (!pool || !market) return null;
+    if (!pool || !market || pool.reserve === 0n) return null;
     const amt = BigInt(Math.round(Number(amount) * 1e6));
     if (!Number.isFinite(Number(amount)) || amt <= 0n) return null;
     return {
@@ -101,7 +106,7 @@ export default function TradePage() {
 
   const handleBuy = async (side: Side) => {
     if (!user || !market) {
-      setNotice({ kind: "err", text: "Connect a devnet wallet on the Portfolio page first" });
+      setNotice({ kind: "err", text: "Connect your wallet to place a call" });
       return;
     }
     const value = Number(amount);
@@ -118,7 +123,7 @@ export default function TradePage() {
         market.market,
         side,
         BigInt(Math.round(value * 1e6)),
-        sponsor,
+        null,
       );
       setNotice({ kind: "ok", text: `Bought $${value.toFixed(2)} of ${side.toUpperCase()} · ${sig.slice(0, 8)}…` });
       await load();
@@ -134,7 +139,7 @@ export default function TradePage() {
     if (!user || !market) return;
     setBusy(true);
     try {
-      const sig = await claimTx(program, connection, user, market.market, sponsor);
+      const sig = await claimTx(program, connection, user, market.market, null);
       setNotice({ kind: "ok", text: `Claimed · ${sig.slice(0, 8)}…` });
       await load();
     } catch (e) {
@@ -158,6 +163,10 @@ export default function TradePage() {
       ? formatBtc(market.closePrice, market.closeExp)
       : formatBtc(market.openPrice, market.openExp)
     : "—";
+  const fmtUsd = (n: number) =>
+    `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const hasCurve = !!pool && pool.reserve > 0n;
+  const upPct = hasCurve ? Math.round(pool!.marginal.up * 100) : null;
 
   return (
     <div className="app">
@@ -196,16 +205,18 @@ export default function TradePage() {
       <div className="trade-grid">
         <div className="chart-card">
           <div className="chart-top">
-            <div className="chart-price">
+            <div className="chart-prices">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/btc.png" alt="" width={34} height={34} className="coin-lg" />
-              <div>
-                <div className="k">
-                  BTC/USD · {market?.status === "settled" ? "close" : "strike at open"}
-                </div>
-                <div className="n">{priceLabel}</div>
+              <img src="/btc.png" alt="" width={30} height={30} className="coin" />
+              <div className="chart-price-block">
+                <span className="chart-price-k">Price target</span>
+                <b className="chart-price-v">{priceLabel}</b>
               </div>
-              <span className="badge">Bitcoin</span>
+              <span className="chart-price-divider" />
+              <div className="chart-price-block">
+                <span className="chart-price-k">Current price</span>
+                <b className="chart-price-v live">{btc ? fmtUsd(btc) : "—"}</b>
+              </div>
             </div>
             <div className="chart-clock">
               <div className="clock-ring">
@@ -217,20 +228,27 @@ export default function TradePage() {
           </div>
 
           <div className="chart-legend">
-            <span><span className="dot-inline up" /> UP <b>${(pool?.marginal.up ?? 0.5).toFixed(2)}</b></span>
-            <span><span className="dot-inline down" /> DOWN <b>${(pool?.marginal.down ?? 0.5).toFixed(2)}</b></span>
-            <span>Strike <b>{market ? formatBtc(market.openPrice, market.openExp) : "—"}</b></span>
+            <span className="chart-chance">
+              <b>{upPct == null ? "—" : `${upPct}%`}</b> UP chance
+            </span>
+            <span>
+              <span className="dot-inline up" /> UP{" "}
+              <b>{hasCurve ? `$${pool!.marginal.up.toFixed(2)}` : "—"}</b>
+            </span>
+            <span>
+              <span className="dot-inline down" /> DOWN{" "}
+              <b>{hasCurve ? `$${pool!.marginal.down.toFixed(2)}` : "—"}</b>
+            </span>
           </div>
 
           <PriceChart
-            upPrice={pool?.marginal.up ?? 0.5}
-            downPrice={pool?.marginal.down ?? 0.5}
+            upPrice={hasCurve ? pool!.marginal.up : null}
+            downPrice={hasCurve ? pool!.marginal.down : null}
           />
         </div>
 
         <div className="trade-side">
           <OrderPanel
-            pool={pool}
             market={market}
             user={user}
             amount={amount}
@@ -238,7 +256,6 @@ export default function TradePage() {
             quote={quoteEstimate}
             onBuy={handleBuy}
             busy={busy}
-            balance={balance}
           />
         </div>
 

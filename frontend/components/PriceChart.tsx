@@ -14,8 +14,8 @@ export default function PriceChart({
   upPrice,
   downPrice,
 }: {
-  upPrice: number;
-  downPrice: number;
+  upPrice: number | null;
+  downPrice: number | null;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const live = useRef({ up: upPrice, down: downPrice });
@@ -76,9 +76,11 @@ export default function PriceChart({
     let downPoints: { time: UTCTimestamp; value: number }[] = [];
 
     const sample = () => {
+      const v = live.current;
+      if (v.up == null || v.down == null) return; // no real curve yet
       const t = Math.floor(Date.now() / 1000) as UTCTimestamp;
-      upPoints.push({ time: t, value: live.current.up });
-      downPoints.push({ time: t, value: live.current.down });
+      upPoints.push({ time: t, value: v.up });
+      downPoints.push({ time: t, value: v.down });
       if (upPoints.length > 120) upPoints = upPoints.slice(-120);
       if (downPoints.length > 120) downPoints = downPoints.slice(-120);
       upSeries.setData(upPoints);
