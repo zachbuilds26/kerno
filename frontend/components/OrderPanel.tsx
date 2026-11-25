@@ -2,9 +2,9 @@ import { ArrowUp, ArrowDown, Minus, Plus } from "lucide-react";
 import type { WalletLike } from "@/lib/kerno";
 import { formatUsdc, type Side } from "@/lib/fpmm";
 
-const QUICK = ["2", "5", "10", "25"];
+const QUICK = ["5", "10", "25", "MAX"];
 
-/** The trading panel: amount, quick sizes and the two calls. */
+/** The trading panel: editable amount, quick sizes and the two calls. */
 export default function OrderPanel({
   user,
   amount,
@@ -13,6 +13,7 @@ export default function OrderPanel({
   onBuy,
   busy,
   market,
+  balance,
 }: {
   user: WalletLike | null;
   amount: string;
@@ -21,11 +22,16 @@ export default function OrderPanel({
   onBuy: (side: Side) => void;
   busy: boolean;
   market: { isOpen: boolean } | null;
+  balance?: number | null;
 }) {
   const amt = Number(amount);
   const bump = (delta: number) => {
     const next = Math.max(0, (Number.isFinite(amt) ? amt : 0) + delta);
     setAmount(String(next));
+  };
+  const pick = (q: string) => {
+    if (q === "MAX") setAmount(String(Math.floor(balance ?? 0)));
+    else setAmount(q);
   };
   const disabled = busy || !user || !market?.isOpen;
 
@@ -41,7 +47,13 @@ export default function OrderPanel({
           <Minus size={18} strokeWidth={2.4} />
         </button>
         <div className="bet-value">
-          <b>{amount || "0"}</b>
+          <input
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+            aria-label="Amount in USDC"
+            placeholder="0"
+          />
           <span>USDC</span>
         </div>
         <button
@@ -54,13 +66,17 @@ export default function OrderPanel({
         </button>
       </div>
 
+      <div className="bet-available">
+        AVAILABLE : {balance == null ? "—" : balance.toFixed(2)} USDC
+      </div>
+
       <div className="quick">
         {QUICK.map((q) => (
           <button
             key={q}
             type="button"
             className={`qchip${amount === q ? " on" : ""}`}
-            onClick={() => setAmount(q)}
+            onClick={() => pick(q)}
           >
             {q}
           </button>

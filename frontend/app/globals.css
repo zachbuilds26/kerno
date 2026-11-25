@@ -1872,16 +1872,20 @@ select {
 }
 
 .clock-n {
-  font-family: var(--font-sans);
-  font-size: 26px;
-  font-weight: 700;
-  color: var(--down);
-  letter-spacing: -0.03em;
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--ink);
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 
+.chart-clock {
+  margin-left: auto;
+}
+
 .chart-clock svg {
-  color: var(--down);
+  color: var(--muted);
   flex: none;
 }
 
@@ -1953,13 +1957,38 @@ select {
   min-width: 0;
 }
 
-.bet-value b {
+.bet-input {
+  width: 92px;
+  max-width: 100%;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  outline: none;
+  text-align: center;
   font-family: var(--font-sans);
   font-size: 30px;
   font-weight: 600;
   letter-spacing: -0.04em;
   color: var(--ink);
   line-height: 1;
+  padding: 0 2px 2px;
+}
+
+.bet-input:hover,
+.bet-input:focus {
+  border-bottom-color: var(--line-strong);
+}
+
+.bet-input::placeholder { color: var(--faint); }
+
+.bet-available {
+  margin-top: 4px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
 }
 
 .bet-value span {
@@ -2662,6 +2691,28 @@ details.dev[open] > summary {
   font-family: var(--font-mono);
   font-size: 11px;
   color: var(--faint);
+}
+
+.skeleton {
+  display: inline-block;
+  border-radius: 5px;
+  background: linear-gradient(
+    100deg,
+    rgba(244, 241, 234, 0.05) 20%,
+    rgba(244, 241, 234, 0.14) 45%,
+    rgba(244, 241, 234, 0.05) 70%
+  );
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.3s linear infinite;
+}
+
+.sk-price { width: 118px; height: 26px; }
+.sk-clock { width: 62px; height: 22px; }
+.sk-micro { width: 38px; height: 11px; vertical-align: -1px; }
+
+@keyframes skeleton-shimmer {
+  from { background-position: 180% 0; }
+  to { background-position: -80% 0; }
 }
 
 .chart-holder {
@@ -3784,16 +3835,22 @@ details.dev[open] > summary {
     font-size: 28px;
   }
   .chart-top {
-    flex-direction: column;
-    gap: 12px;
-    padding: 14px 14px 6px;
+    flex-direction: row;
+    gap: 8px;
+    padding: 12px 10px 4px;
   }
-  .chart-prices { flex-wrap: wrap; gap: 10px 16px; }
-  .chart-price-v { font-size: 24px; }
-  .chart-clock {
-    text-align: left;
+  .chart-prices {
+    flex-wrap: nowrap;
+    gap: 6px;
     width: 100%;
   }
+  .chart-price-v { font-size: 18px; }
+  .chart-price-k { font-size: 8px; }
+  .chart-price-divider { height: 28px; }
+  .sk-price { width: 92px; height: 22px; }
+  .chart-clock { text-align: right; width: auto; }
+  .clock-n { font-size: 17px; }
+  .chart-top .coin { width: 18px; height: 18px; }
   .chart-legend {
     flex-wrap: wrap;
     gap: 8px 14px;

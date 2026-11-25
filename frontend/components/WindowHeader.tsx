@@ -2,7 +2,13 @@
 // chart header, so the page never repeats the same countdown.
 import { formatBtc, windowStartOf, type MarketInfo } from "@/lib/kerno";
 
-export default function WindowHeader({ info }: { info: MarketInfo }) {
+export default function WindowHeader({
+  info,
+  phase,
+}: {
+  info: MarketInfo;
+  phase?: string;
+}) {
   const settled = info.status !== "open";
 
   const fmt = (epoch: number) =>
@@ -28,7 +34,9 @@ export default function WindowHeader({ info }: { info: MarketInfo }) {
           {settled ? (
             <span className="badge">Round closed</span>
           ) : (
-            <span className="pill-live">Live round</span>
+            <span className={phase === "Settling" ? "badge" : "pill-live"}>
+              {phase ?? "Live round"}
+            </span>
           )}
           <span className="rule" />
           Window {info.windowId.toString()}

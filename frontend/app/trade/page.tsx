@@ -3,7 +3,7 @@
 // The terminal — a deliberately small surface: live chart and round clock,
 // the amount to bet, and the round's calls. Everything else lives elsewhere.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Hourglass, TriangleAlert } from "lucide-react";
+import { Check, Clock, TriangleAlert } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import {
   buy as buyTx,
@@ -150,6 +150,7 @@ export default function TradePage() {
   };
 
   const left = market ? countdownToWindowEnd(market.windowEnd) : 0;
+  const settling = !!market && market.isOpen && left === 0;
   const clock = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
   const priceLabel = market
     ? market.status === "settled" && market.closePrice > 0n
@@ -174,12 +175,12 @@ export default function TradePage() {
       )}
 
       {market ? (
-        <WindowHeader info={market} />
+        <WindowHeader info={market} phase={settling ? "Settling" : "Live round"} />
       ) : (
         <div className="market-head">
           <div className="market-head-l">
             <div className="eyebrow">
-              <span className="pill-live">Waiting</span>
+              <span className="pill-live">Opening</span>
               <span className="rule" /> Bitcoin · 15-minute market
             </div>
             <h1>Bitcoin up or down?</h1>
@@ -195,36 +196,61 @@ export default function TradePage() {
           <div className="chart-top">
             <div className="chart-prices">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/btc.png" alt="" width={30} height={30} className="coin" />
+              <img src="/btc.png" alt="" width={26} height={26} className="coin" />
               <div className="chart-price-block">
                 <span className="chart-price-k">Price target</span>
-                <b className="chart-price-v">{priceLabel}</b>
+                {market ? (
+                  <b className="chart-price-v">{priceLabel}</b>
+                ) : (
+                  <span className="skeleton sk-price" />
+                )}
               </div>
               <span className="chart-price-divider" />
               <div className="chart-price-block">
                 <span className="chart-price-k">Current price</span>
-                <b className="chart-price-v live">{btc ? fmtUsd(btc) : "—"}</b>
+                {btc ? (
+                  <b className="chart-price-v live">{fmtUsd(btc)}</b>
+                ) : (
+                  <span className="skeleton sk-price" />
+                )}
               </div>
-            </div>
-            <div className="chart-clock">
-              <div className="clock-ring">
-                <span className="clock-n">{market ? clock : "--:--"}</span>
-                <Hourglass size={18} strokeWidth={2.4} />
+              <div className="chart-clock">
+                <div className="clock-ring">
+                  {market ? (
+                    <span className="clock-n">{clock}</span>
+                  ) : (
+                    <span className="skeleton sk-clock" />
+                  )}
+                  <Clock size={15} className="muted" />
+                </div>
               </div>
             </div>
           </div>
 
           <div className="chart-legend">
             <span className="chart-chance">
-              <b>{upPct == null ? "—" : `${upPct}%`}</b> UP chance
+              {upPct == null ? (
+                <span className="skeleton sk-micro" />
+              ) : (
+                <b>{upPct}%</b>
+              )}{" "}
+              UP chance
             </span>
             <span>
               <span className="dot-inline up" /> UP{" "}
-              <b>{hasCurve ? `$${pool!.marginal.up.toFixed(2)}` : "—"}</b>
+              {hasCurve ? (
+                <b>${pool!.marginal.up.toFixed(2)}</b>
+              ) : (
+                <span className="skeleton sk-micro" />
+              )}
             </span>
             <span>
               <span className="dot-inline down" /> DOWN{" "}
-              <b>{hasCurve ? `$${pool!.marginal.down.toFixed(2)}` : "—"}</b>
+              {hasCurve ? (
+                <b>${pool!.marginal.down.toFixed(2)}</b>
+              ) : (
+                <span className="skeleton sk-micro" />
+              )}
             </span>
           </div>
 
@@ -243,6 +269,7 @@ export default function TradePage() {
             quote={quoteEstimate}
             onBuy={handleBuy}
             busy={busy}
+            balance={balance}
           />
         </div>
 
