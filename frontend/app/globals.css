@@ -1716,8 +1716,24 @@ select {
 }
 
 .chart-card { grid-area: chart; min-width: 0; }
-.trade-side { grid-area: side; min-width: 0; }
-.trade-grid > .dock { grid-area: dock; min-width: 0; }
+
+.trade-side {
+  grid-area: side;
+  min-width: 0;
+  border-left: 1px solid var(--line);
+  padding-left: 20px;
+}
+
+.trade-grid > .dock {
+  grid-area: dock;
+  min-width: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
 .chart-holder { min-width: 0; overflow: hidden; }
 
 .trade-col {
@@ -1787,9 +1803,9 @@ select {
 
 /* chart card */
 .chart-card {
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--surface);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
   overflow: hidden;
 }
 
@@ -1864,10 +1880,10 @@ select {
 
 /* order card */
 .order-card {
-  border: 1px solid var(--line);
-  border-radius: var(--r);
-  background: var(--surface);
-  padding: 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
 }
 
 .order-amount-label {
@@ -2111,8 +2127,8 @@ select {
 }
 
 .dock-body {
-  padding: 6px;
-  min-height: 84px;
+  padding: 0;
+  min-height: 0;
 }
 
 .dock-tab.on {
@@ -2139,14 +2155,14 @@ select {
   display: grid;
   align-items: center;
   gap: 10px;
-  padding: 10px 6px;
+  padding: 10px 2px;
   border-bottom: 1px solid var(--line-soft);
   font-size: 12px;
 }
 
 .dock-th {
   grid-template-columns: minmax(0, 1.5fr) minmax(90px, 0.9fr) 80px;
-  padding: 8px 6px;
+  padding: 9px 2px;
   font-family: var(--font-mono);
   font-size: 8.5px;
   letter-spacing: 0.16em;
@@ -3659,6 +3675,11 @@ details.dev[open] > summary {
       "chart"
       "side"
       "dock";
+  }
+  .trade-side {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    padding: 18px 0 0;
   }
   .stat-band {
     grid-template-columns: 1fr 1fr;
