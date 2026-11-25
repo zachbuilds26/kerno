@@ -47,7 +47,7 @@ export default function LiveRoundCard() {
       }
     };
     load();
-    const poll = setInterval(load, 6000);
+    const poll = setInterval(load, 15000);
     return () => {
       alive.current = false;
       clearInterval(poll);

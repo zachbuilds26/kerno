@@ -197,6 +197,12 @@ async function main() {
     `cranked by ${cranked.publicKey.toBase58().slice(0, 8)}… rpc ok, config+policy present`,
   );
 
+  // The Pyth receiver opens a WebSocket that can emit asynchronous 429 /
+  // connect-timeout errors outside the crank try/catch. Never let those take
+  // the whole keeper down — a missed retry is fine, a dead keeper is not.
+  process.on("unhandledRejection", (err) => log("unhandled rejection", errMsg(err)));
+  process.on("uncaughtException", (err) => log("uncaught exception", errMsg(err)));
+
   let shouldStop = false;
   const stop = () => {
     shouldStop = true;

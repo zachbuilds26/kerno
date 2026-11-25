@@ -239,7 +239,28 @@ export interface MarketInfo {
   closeExp: number;
   isOpen: boolean;
 }
-export async function getMarket(
+// Reads are cached briefly and fall back to the last good value when the
+// public devnet RPC rate-limits us. Without this the UI flashes "no market"
+// on every 429 even though the on-chain accounts are still there.
+const readCache = new Map<string, { at: number; value: unknown }>();
+async function cachedRead<T>(
+  key: string,
+  ttlMs: number,
+  read: () => Promise<T>,
+): Promise<T> {
+  const hit = readCache.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.value as T;
+  try {
+    const value = await read();
+    readCache.set(key, { at: Date.now(), value });
+    return value;
+  } catch {
+    if (hit) return hit.value as T;
+    throw new Error("devnet RPC unavailable");
+  }
+}
+
+async function fetchMarket(
   program: KernoProgram,
   market: PublicKey,
 ): Promise<MarketInfo | null> {
@@ -275,6 +296,15 @@ export async function getMarket(
   }
 }
 
+export async function getMarket(
+  program: KernoProgram,
+  market: PublicKey,
+): Promise<MarketInfo | null> {
+  return cachedRead(`market:${market.toBase58()}`, 8000, () =>
+    fetchMarket(program, market),
+  );
+}
+
 export interface PoolInfo {
   market: PublicKey;
   reserve: bigint;
@@ -284,7 +314,7 @@ export interface PoolInfo {
   paidOut: bigint;
   marginal: { up: number; down: number };
 }
-export async function getPoolInfo(
+async function fetchPoolInfo(
   program: KernoProgram,
   market: PublicKey,
 ): Promise<PoolInfo | null> {
@@ -305,6 +335,15 @@ export async function getPoolInfo(
   } catch {
     return null;
   }
+}
+
+export async function getPoolInfo(
+  program: KernoProgram,
+  market: PublicKey,
+): Promise<PoolInfo | null> {
+  return cachedRead(`pool:${market.toBase58()}`, 8000, () =>
+    fetchPoolInfo(program, market),
+  );
 }
 
 export interface PositionInfo {

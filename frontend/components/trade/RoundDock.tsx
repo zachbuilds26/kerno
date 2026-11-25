@@ -100,7 +100,7 @@ export default function RoundDock({
 
   useEffect(() => {
     load();
-    const iv = setInterval(load, 20_000);
+    const iv = setInterval(load, 30_000);
     return () => clearInterval(iv);
   }, [load]);
 
