@@ -160,7 +160,6 @@ export default function TradePage() {
   const fmtUsd = (n: number) =>
     `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const hasCurve = !!pool && pool.reserve > 0n;
-  const upPct = hasCurve ? Math.round(pool!.marginal.up * 100) : null;
 
   return (
     <div className="app">
@@ -214,44 +213,17 @@ export default function TradePage() {
                   <span className="skeleton sk-price" />
                 )}
               </div>
-              <div className="chart-clock">
-                <div className="clock-ring">
-                  {market ? (
-                    <span className="clock-n">{clock}</span>
-                  ) : (
-                    <span className="skeleton sk-clock" />
-                  )}
-                  <Clock size={15} className="muted" />
-                </div>
+            </div>
+            <div className="chart-clock">
+              <div className="clock-ring">
+                {market ? (
+                  <span className="clock-n">{clock}</span>
+                ) : (
+                  <span className="skeleton sk-clock" />
+                )}
+                <Clock size={15} className="muted" />
               </div>
             </div>
-          </div>
-
-          <div className="chart-legend">
-            <span className="chart-chance">
-              {upPct == null ? (
-                <span className="skeleton sk-micro" />
-              ) : (
-                <b>{upPct}%</b>
-              )}{" "}
-              UP chance
-            </span>
-            <span>
-              <span className="dot-inline up" /> UP{" "}
-              {hasCurve ? (
-                <b>${pool!.marginal.up.toFixed(2)}</b>
-              ) : (
-                <span className="skeleton sk-micro" />
-              )}
-            </span>
-            <span>
-              <span className="dot-inline down" /> DOWN{" "}
-              {hasCurve ? (
-                <b>${pool!.marginal.down.toFixed(2)}</b>
-              ) : (
-                <span className="skeleton sk-micro" />
-              )}
-            </span>
           </div>
 
           <PriceChart

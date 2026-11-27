@@ -48,6 +48,7 @@ export default function OrderPanel({
         </button>
         <div className="bet-value">
           <input
+            className="bet-input"
             inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}

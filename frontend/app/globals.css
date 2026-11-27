@@ -1810,17 +1810,20 @@ select {
 }
 
 .chart-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "prices clock";
+  align-items: center;
   gap: 16px;
   padding: 14px 16px 6px;
 }
 
 .chart-prices {
+  grid-area: prices;
   display: flex;
   align-items: center;
   gap: 18px;
+  min-width: 0;
 }
 
 .chart-price-block {
@@ -1862,6 +1865,8 @@ select {
 }
 
 .chart-clock {
+  grid-area: clock;
+  justify-self: end;
   text-align: right;
 }
 
@@ -1878,10 +1883,6 @@ select {
   color: var(--ink);
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-}
-
-.chart-clock {
-  margin-left: auto;
 }
 
 .chart-clock svg {
@@ -1958,12 +1959,15 @@ select {
 }
 
 .bet-input {
-  width: 92px;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 84px;
   max-width: 100%;
-  border: 0;
-  border-bottom: 1px solid transparent;
-  background: transparent;
-  outline: none;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
   text-align: center;
   font-family: var(--font-sans);
   font-size: 30px;
@@ -1971,12 +1975,14 @@ select {
   letter-spacing: -0.04em;
   color: var(--ink);
   line-height: 1;
-  padding: 0 2px 2px;
+  padding: 0;
 }
 
 .bet-input:hover,
 .bet-input:focus {
-  border-bottom-color: var(--line-strong);
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 .bet-input::placeholder { color: var(--faint); }
@@ -3835,7 +3841,8 @@ details.dev[open] > summary {
     font-size: 28px;
   }
   .chart-top {
-    flex-direction: row;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "prices clock";
     gap: 8px;
     padding: 12px 10px 4px;
   }
