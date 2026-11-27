@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Clock, TriangleAlert } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import {
+  btcPrice,
   buy as buyTx,
   claim as claimTx,
   computeClaimable,
@@ -159,7 +160,6 @@ export default function TradePage() {
     : "—";
   const fmtUsd = (n: number) =>
     `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const hasCurve = !!pool && pool.reserve > 0n;
 
   return (
     <div className="app">
@@ -227,8 +227,7 @@ export default function TradePage() {
           </div>
 
           <PriceChart
-            upPrice={hasCurve ? pool!.marginal.up : null}
-            downPrice={hasCurve ? pool!.marginal.down : null}
+            strike={market ? btcPrice(market.openPrice, market.openExp) : null}
           />
         </div>
 
