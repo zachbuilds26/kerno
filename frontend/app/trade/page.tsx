@@ -54,7 +54,7 @@ export default function TradePage() {
       }
     };
     loadPrice();
-    const iv = setInterval(loadPrice, 10000);
+    const iv = setInterval(loadPrice, 2500);
     return () => clearInterval(iv);
   }, []);
 
@@ -228,6 +228,7 @@ export default function TradePage() {
 
           <PriceChart
             strike={market ? btcPrice(market.openPrice, market.openExp) : null}
+            price={btc}
           />
         </div>
 

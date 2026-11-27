@@ -2721,6 +2721,50 @@ details.dev[open] > summary {
   to { background-position: -80% 0; }
 }
 
+/* Chart loading state — shimmering OHLC bars while history is fetched. */
+.chart-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 30px 16px 26px;
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 47px,
+    rgba(244, 241, 234, 0.035) 48px
+  );
+  pointer-events: none;
+}
+
+.sk-candles {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+}
+
+.sk-candle {
+  flex: 1;
+  max-width: 14px;
+  min-height: 8px;
+  border-radius: 2px;
+  background: linear-gradient(
+    100deg,
+    rgba(244, 241, 234, 0.05) 20%,
+    rgba(244, 241, 234, 0.18) 45%,
+    rgba(244, 241, 234, 0.05) 70%
+  );
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.4s linear infinite;
+}
+
+.chart-wrap {
+  position: relative;
+  min-width: 0;
+}
+
 .chart-holder {
   height: 300px;
   width: 100%;
@@ -3851,10 +3895,10 @@ details.dev[open] > summary {
     gap: 6px;
     width: 100%;
   }
-  .chart-price-v { font-size: 18px; }
-  .chart-price-k { font-size: 8px; }
-  .chart-price-divider { height: 28px; }
-  .sk-price { width: 92px; height: 22px; }
+  .chart-price-v { font-size: 23px; }
+  .chart-price-k { font-size: 9px; }
+  .chart-price-divider { height: 32px; }
+  .sk-price { width: 104px; height: 25px; }
   .chart-clock { text-align: right; width: auto; }
   .clock-n { font-size: 17px; }
   .chart-top .coin { width: 18px; height: 18px; }

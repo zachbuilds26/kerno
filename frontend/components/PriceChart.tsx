@@ -1,10 +1,9 @@
 "use client";
 
-// BTC/USD 1-minute candles. The server feeds the recent history; the client
-// then folds every live spot tick into the forming candle, so the last candle
-// grows and recolours in real time. The market still settles from Pyth — this
-// is the reference chart only.
-import { useEffect, useRef } from "react";
+// BTC/USD 1-minute candles. The server feeds recent history; the page passes
+// one shared live spot price, which we fold into the forming candle. Header and
+// chart therefore always read the exact same price — no second price poll.
+import { useEffect, useRef, useState } from "react";
 import {
   CandlestickSeries,
   ColorType,
@@ -23,13 +22,23 @@ const GREEN = "#2ecf87";
 const RED = "#ff5b47";
 const bucketOf = (seconds: number) => seconds - (seconds % 60);
 
-export default function PriceChart({ strike }: { strike?: number | null }) {
+export default function PriceChart({
+  strike,
+  price,
+}: {
+  strike?: number | null;
+  price?: number | null;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const strikeLineRef = useRef<IPriceLine | null>(null);
   const candlesRef = useRef<Candle[]>([]);
+  const applyRef = useRef<(p: number) => void>(() => {});
+  const priceRef = useRef(price ?? null);
   const strikeRef = useRef(strike ?? null);
+  const [loading, setLoading] = useState(true);
+  priceRef.current = price ?? null;
   strikeRef.current = strike ?? null;
 
   useEffect(() => {
@@ -83,32 +92,23 @@ export default function PriceChart({ strike }: { strike?: number | null }) {
     seriesRef.current = series;
 
     // Fold a fresh spot price into the current 1-minute candle.
-    const applyPrice = (price: number) => {
-      if (!Number.isFinite(price) || price <= 0) return;
+    const applyPrice = (p: number) => {
+      if (!Number.isFinite(p) || p <= 0) return;
       const bucket = bucketOf(Math.floor(Date.now() / 1000)) as UTCTimestamp;
       const list = candlesRef.current;
       const last = list[list.length - 1];
       if (last && last.time === bucket) {
-        last.high = Math.max(last.high, price);
-        last.low = Math.min(last.low, price);
-        last.close = price;
+        last.high = Math.max(last.high, p);
+        last.low = Math.min(last.low, p);
+        last.close = p;
       } else if (!last || bucket > last.time) {
-        list.push({ time: bucket, open: price, high: price, low: price, close: price });
+        list.push({ time: bucket, open: p, high: p, low: p, close: p });
         if (list.length > 90) list.splice(0, list.length - 90);
         chart.timeScale().scrollToRealTime();
       }
       series.setData([...list]);
     };
-
-    const pollPrice = async () => {
-      try {
-        const r = await fetch("/api/btc-price", { cache: "no-store" });
-        const data = await r.json();
-        if (typeof data.price === "number") applyPrice(data.price);
-      } catch {
-        /* keep the last drawn candle */
-      }
-    };
+    applyRef.current = applyPrice;
 
     let alive = true;
     (async () => {
@@ -125,14 +125,14 @@ export default function PriceChart({ strike }: { strike?: number | null }) {
           }));
           series.setData(candlesRef.current);
           chart.timeScale().fitContent();
+          // Overwrite the last close with the header's exact live price.
+          if (priceRef.current != null) applyPrice(priceRef.current);
         }
       } catch {
-        /* the live poll will seed the first candle */
+        /* the shared price will seed the first candle */
       }
-      if (alive) await pollPrice();
+      if (alive) setLoading(false);
     })();
-
-    const iv = setInterval(pollPrice, 2500);
 
     const ro = new ResizeObserver(() => {
       if (!ref.current) return;
@@ -142,14 +142,19 @@ export default function PriceChart({ strike }: { strike?: number | null }) {
 
     return () => {
       alive = false;
-      clearInterval(iv);
       ro.disconnect();
       chartRef.current = null;
       seriesRef.current = null;
       strikeLineRef.current = null;
+      applyRef.current = () => {};
       chart.remove();
     };
   }, []);
+
+  // The page polls price once and hands it to us — same value as the header.
+  useEffect(() => {
+    if (price != null) applyRef.current(price);
+  }, [price]);
 
   // Dashed reference line at the round's strike price.
   useEffect(() => {
@@ -159,10 +164,10 @@ export default function PriceChart({ strike }: { strike?: number | null }) {
       series.removePriceLine(strikeLineRef.current);
       strikeLineRef.current = null;
     }
-    const price = strikeRef.current;
-    if (price && Number.isFinite(price)) {
+    const p = strikeRef.current;
+    if (p && Number.isFinite(p)) {
       strikeLineRef.current = series.createPriceLine({
-        price,
+        price: p,
         color: "rgba(245,185,66,0.65)",
         lineWidth: 1,
         lineStyle: LineStyle.Dashed,
@@ -173,10 +178,24 @@ export default function PriceChart({ strike }: { strike?: number | null }) {
   }, [strike]);
 
   return (
-    <div
-      className="chart-holder"
-      ref={ref}
-      aria-label="Live BTC/USD candlestick chart"
-    />
+    <div className="chart-wrap">
+      <div className="chart-holder" ref={ref} aria-label="Live BTC/USD candlestick chart" />
+      {loading && (
+        <div className="chart-loading" aria-label="Loading BTC chart">
+          <div className="sk-candles">
+            {Array.from({ length: 18 }).map((_, i) => (
+              <span
+                key={i}
+                className="sk-candle"
+                style={{
+                  height: `${24 + ((i * 37) % 62)}%`,
+                  animationDelay: `${(i % 6) * 0.11}s`,
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
