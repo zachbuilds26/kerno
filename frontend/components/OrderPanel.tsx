@@ -123,6 +123,21 @@ export default function OrderPanel({
           </span>
         </button>
       </div>
+
+      <div className="order-foot">
+        <div className="row">
+          <span>Platform fee · 1%</span>
+          <b>${Number.isFinite(amt) ? (amt * 0.01).toFixed(2) : "0.00"}</b>
+        </div>
+        <div className="row">
+          <span>Network gas</span>
+          <b className="up">$0.00 · on Kerno</b>
+        </div>
+        <div className="row">
+          <span>Max payout</span>
+          <b>{quote ? formatUsdc(quote.up) : "—"}</b>
+        </div>
+      </div>
     </div>
   );
 }

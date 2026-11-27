@@ -17,7 +17,7 @@
 //   KEEPER_KEYPAIR  - keypair file to crank with (default wallets/admin.json)
 //   KEEPER_INTERVAL - seconds between passes (default 10)
 //
-// Pattern copied from scripts/e2e.ts: the instruction is built lazily with a
+// Pattern from scripts/e2e.ts: the instruction is built lazily with a
 // `priceUpdate` PublicKey that the receiver replaces during
 // `addPriceConsumerInstructions`.
 import dns from "node:dns";

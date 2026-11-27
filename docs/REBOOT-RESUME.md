@@ -2,7 +2,7 @@
 
 ## Current state (2026-11-23)
 
-- **Frontend rebuilt** in the yosuku.xyz visual language: landing at `/`,
+- **Frontend rebuilt** in the Kerno terminal visual language: landing at `/`,
   header **Launch App** → `/trade` (chart · order card · round dock), plus
   `/leaderboard`, `/portfolio`, `/positions` with lucide icons and a mobile
   bottom nav. Hand-written CSS design system in `frontend/app/globals.css`

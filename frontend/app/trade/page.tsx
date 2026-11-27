@@ -225,7 +225,7 @@ export default function TradePage() {
               </div>
             </div>
             <div className="chart-clock">
-              <span className="clock-k">CLOSES IN</span>
+              <span className="clock-k">Closes in</span>
               <div className="clock-ring">
                 {market ? (
                   <span className="clock-n">{clock}</span>

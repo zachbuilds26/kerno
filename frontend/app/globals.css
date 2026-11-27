@@ -2113,6 +2113,32 @@ select {
 .side-up .side-copy small { color: #2e9e6b; }
 .side-down .side-copy small { color: #e2564a; }
 
+.order-foot {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--faint);
+}
+
+.order-foot .row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.order-foot .row b {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.order-foot .row b.up { color: #2e9e6b; }
+
 /* dock */
 .dock {
   border: 1px solid var(--line);
