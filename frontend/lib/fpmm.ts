@@ -57,6 +57,16 @@ export function marginalPrices(
   return { up: Number(vDown) / Number(total), down: Number(vUp) / Number(total) };
 }
 
+/**
+ * Indicative payout when the live pool has no reserve yet (e.g. the zero-seed
+ * devnet market). Uses a balanced $20k reference curve so the UI can still
+ * show what a stake would return. Always label this as an estimate.
+ */
+export function indicativeQuote(amountIn: bigint, side: Side): bigint {
+  const reserve = 20_000_000_000n; // 20,000 USDC at 6 decimals
+  return quoteFpmm(reserve, reserve / 2n, reserve / 2n, amountIn, side);
+}
+
 export function formatUsdc(amount: bigint): string {
   const negative = amount < 0n;
   const abs = negative ? -amount : amount;

@@ -111,9 +111,17 @@ export default function PriceChart({
     applyRef.current = applyPrice;
 
     let alive = true;
+    const hideSkeleton = () => {
+      if (alive) setLoading(false);
+    };
+    // Never leave the shimmer up if the feed stalls.
+    const safety = setTimeout(hideSkeleton, 4000);
     (async () => {
       try {
-        const r = await fetch("/api/btc-candles", { cache: "no-store" });
+        const r = await fetch("/api/btc-candles", {
+          cache: "no-store",
+          signal: AbortSignal.timeout(10000),
+        });
         const data = await r.json();
         if (alive && Array.isArray(data.candles) && data.candles.length) {
           candlesRef.current = data.candles.map((c: any) => ({
@@ -131,7 +139,8 @@ export default function PriceChart({
       } catch {
         /* the shared price will seed the first candle */
       }
-      if (alive) setLoading(false);
+      clearTimeout(safety);
+      hideSkeleton();
     })();
 
     const ro = new ResizeObserver(() => {
@@ -142,6 +151,7 @@ export default function PriceChart({
 
     return () => {
       alive = false;
+      clearTimeout(safety);
       ro.disconnect();
       chartRef.current = null;
       seriesRef.current = null;

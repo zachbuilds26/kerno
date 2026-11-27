@@ -18,7 +18,7 @@ export default function OrderPanel({
   user: WalletLike | null;
   amount: string;
   setAmount: (v: string) => void;
-  quote: { up: bigint; down: bigint } | null;
+  quote: { up: bigint; down: bigint; indicative?: boolean } | null;
   onBuy: (side: Side) => void;
   busy: boolean;
   market: { isOpen: boolean } | null;
@@ -96,7 +96,11 @@ export default function OrderPanel({
           </span>
           <span className="side-copy">
             <b>Higher</b>
-            <small>{quote ? `wins ${formatUsdc(quote.up)}` : "wins —"}</small>
+            <small>
+              {quote
+                ? `wins ${formatUsdc(quote.up)}${quote.indicative ? " est." : ""}`
+                : "wins —"}
+            </small>
           </span>
         </button>
 
@@ -111,7 +115,11 @@ export default function OrderPanel({
           </span>
           <span className="side-copy">
             <b>Lower</b>
-            <small>{quote ? `wins ${formatUsdc(quote.down)}` : "wins —"}</small>
+            <small>
+              {quote
+                ? `wins ${formatUsdc(quote.down)}${quote.indicative ? " est." : ""}`
+                : "wins —"}
+            </small>
           </span>
         </button>
       </div>

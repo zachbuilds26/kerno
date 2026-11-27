@@ -24,7 +24,7 @@ import {
   type PoolInfo,
   type PositionInfo,
 } from "@/lib/kerno";
-import { quoteFpmm, type Side } from "@/lib/fpmm";
+import { indicativeQuote, quoteFpmm, type Side } from "@/lib/fpmm";
 import WindowHeader from "@/components/WindowHeader";
 import PriceChart from "@/components/PriceChart";
 import OrderPanel from "@/components/OrderPanel";
@@ -96,12 +96,22 @@ export default function TradePage() {
   );
 
   const quoteEstimate = useMemo(() => {
-    if (!pool || !market || pool.reserve === 0n) return null;
-    const amt = BigInt(Math.round(Number(amount) * 1e6));
-    if (!Number.isFinite(Number(amount)) || amt <= 0n) return null;
+    const n = Number(amount);
+    const amt = BigInt(Math.round(n * 1e6));
+    if (!Number.isFinite(n) || amt <= 0n) return null;
+    // No seeded liquidity on devnet yet — show an indicative payout from a
+    // balanced reference curve rather than a dead "wins —".
+    if (!pool || !market || pool.reserve === 0n) {
+      return {
+        up: indicativeQuote(amt, "up"),
+        down: indicativeQuote(amt, "down"),
+        indicative: true,
+      };
+    }
     return {
       up: quoteFpmm(pool.reserve, market.upShares, market.downShares, amt, "up"),
       down: quoteFpmm(pool.reserve, market.upShares, market.downShares, amt, "down"),
+      indicative: false,
     };
   }, [pool, market, amount]);
 
