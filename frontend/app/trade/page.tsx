@@ -207,7 +207,7 @@ export default function TradePage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/btc.png" alt="" width={26} height={26} className="coin" />
               <div className="chart-price-block">
-                <span className="chart-price-k">Price target</span>
+                <span className="chart-price-k">Strike price</span>
                 {market ? (
                   <b className="chart-price-v">{priceLabel}</b>
                 ) : (
@@ -225,6 +225,7 @@ export default function TradePage() {
               </div>
             </div>
             <div className="chart-clock">
+              <span className="clock-k">CLOSES IN</span>
               <div className="clock-ring">
                 {market ? (
                   <span className="clock-n">{clock}</span>

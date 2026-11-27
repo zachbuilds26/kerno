@@ -709,7 +709,7 @@ export async function addLiquidity(
   sponsor: Keypair | null,
 ): Promise<string> {
   const tx = await program.methods
-    .addLiquidity(amountUsdc)
+    .addLiquidity(new anchor.BN(amountUsdc.toString()))
     .accountsStrict({
       lp: user.publicKey,
       config: configPda(),

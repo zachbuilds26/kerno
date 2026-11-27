@@ -1833,10 +1833,11 @@ select {
 }
 
 .chart-price-k {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  color: var(--faint);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ink-2);
 }
 
 .chart-price-v {
@@ -1868,6 +1869,16 @@ select {
   grid-area: clock;
   justify-self: end;
   text-align: right;
+}
+
+.clock-k {
+  display: block;
+  margin-bottom: 2px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ink-2);
 }
 
 .clock-ring {
@@ -3896,7 +3907,8 @@ details.dev[open] > summary {
     width: 100%;
   }
   .chart-price-v { font-size: 23px; }
-  .chart-price-k { font-size: 9px; }
+  .chart-price-k { font-size: 10px; }
+  .clock-k { font-size: 10px; }
   .chart-price-divider { height: 32px; }
   .sk-price { width: 104px; height: 25px; }
   .chart-clock { text-align: right; width: auto; }

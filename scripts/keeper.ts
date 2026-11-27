@@ -20,15 +20,27 @@
 // Pattern copied from scripts/e2e.ts: the instruction is built lazily with a
 // `priceUpdate` PublicKey that the receiver replaces during
 // `addPriceConsumerInstructions`.
+import dns from "node:dns";
 import * as anchor from "@coral-xyz/anchor";
+
+// Node resolves AAAA first on Windows; the RPC/Hermes IPv6 path stalls here.
+dns.setDefaultResultOrder("ipv4first");
+
 import {
   Connection,
   Keypair,
   PublicKey,
   SystemProgram,
+  Transaction,
   TransactionInstruction,
+  sendAndConfirmTransaction,
 } from "@solana/web3.js";
-import { TOKEN_PROGRAM_ID } from "@solana/spl-token";
+import {
+  ASSOCIATED_TOKEN_PROGRAM_ID,
+  TOKEN_PROGRAM_ID,
+  createMintToInstruction,
+  getAssociatedTokenAddressSync,
+} from "@solana/spl-token";
 import { PythSolanaReceiver } from "@pythnetwork/pyth-solana-receiver";
 import { PriceServiceConnection } from "@pythnetwork/price-service-client";
 import { readFileSync, existsSync } from "node:fs";
@@ -47,6 +59,9 @@ const FEED_ID =
 const HERMES = new PriceServiceConnection("https://hermes.pyth.network");
 const WINDOW_SECS = 900;
 const LOOKBACK = 3;
+// Each 15-minute round has its own pool, so every new window gets seeded.
+// Devnet USDC is minted by the keeper (it holds mint authority).
+const SEED_USDC = 4_000_000_000_000n; // 4,000,000 USDC, 6 decimals
 
 const keeper = (process.env.KEEPER_KEYPAIR ?? "~/.config/solana/id.json") as string;
 const intervalSecs = Number(process.env.KEEPER_INTERVAL ?? 10);
@@ -89,6 +104,13 @@ function configPda(): PublicKey {
 function policyPda(): PublicKey {
   return seed("policy", configPda().toBuffer());
 }
+function lpPositionPda(pool: PublicKey, user: PublicKey): PublicKey {
+  return PublicKey.findProgramAddressSync(
+    [Buffer.from("lp"), pool.toBuffer(), user.toBuffer()],
+    PROGRAM_ID,
+  )[0];
+}
+
 function treasuryPda(): PublicKey {
   // The treasury token account is a PDA of BOTH "treasury" and config —
   // same seeds as initialize_config / the frontend client. Omitting config
@@ -164,6 +186,61 @@ function statusOf(m: any): string {
   if (!m) return "";
   const s = typeof m.status === "object" ? Object.keys(m.status)[0] : m.status;
   return (s ?? "").toString().toLowerCase();
+}
+
+/** Seed an open window with 4M devnet USDC so the FPMM has a real reserve. */
+async function seedOpenPool(
+  program: any,
+  connection: Connection,
+  kp: Keypair,
+  windowId: bigint,
+): Promise<void> {
+  const market = marketPda(windowId);
+  const poolKey = poolPda(market);
+  const pool: any = await program.account.pool.fetch(poolKey).catch(() => null);
+  const reserve = pool?.reserve ? BigInt(pool.reserve.toString()) : 0n;
+  const need = SEED_USDC - reserve;
+  if (need <= 0n) return;
+
+  const ata = getAssociatedTokenAddressSync(USDC_MINT, kp.publicKey);
+  const bal = await connection.getTokenAccountBalance(ata).catch(() => null);
+  const have = bal ? BigInt(bal.value.amount) : 0n;
+  if (have < need) {
+    const ix = createMintToInstruction(
+      USDC_MINT,
+      ata,
+      kp.publicKey,
+      need - have,
+    );
+    const sig = await sendAndConfirmTransaction(
+      connection,
+      new Transaction().add(ix),
+      [kp],
+    );
+    log("mint_usdc", `${Number(need - have) / 1e6} USDC sig=${sig.slice(0, 12)}…`);
+  }
+
+  const tx = await program.methods
+    .addLiquidity(new anchor.BN(need.toString()))
+    .accountsStrict({
+      lp: kp.publicKey,
+      config: configPda(),
+      market,
+      pool: poolKey,
+      poolVault: poolVaultPda(market),
+      lpUsdc: ata,
+      lpPosition: lpPositionPda(poolKey, kp.publicKey),
+      usdcMint: USDC_MINT,
+      associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+      tokenProgram: TOKEN_PROGRAM_ID,
+      systemProgram: SystemProgram.programId,
+    })
+    .transaction();
+  const sig = await sendAndConfirmTransaction(connection, tx, [kp]);
+  log(
+    "seed_liquidity",
+    `window=${windowId} amount=${Number(need) / 1e6} sig=${sig.slice(0, 12)}…`,
+  );
 }
 
 async function main() {
@@ -289,6 +366,13 @@ async function main() {
           await sleep(5_000);
         }
       }
+    }
+
+    // Seed this round's pool so quotes and payouts are real on devnet.
+    try {
+      await seedOpenPool(program, connection, cranked, W);
+    } catch (e) {
+      log("seed_liquidity FAILED", `window=${W}: ${errMsg(e)}`);
     }
 
     if (once) {
