@@ -588,7 +588,7 @@ export async function buildBuyTx(
   amountUsdc: bigint,
 ): Promise<Transaction> {
   return program.methods
-    .buy(side === "up" ? 0 : 1, amountUsdc)
+    .buy(side === "up" ? 0 : 1, new anchor.BN(amountUsdc.toString()))
     .accountsStrict({
       user: user.publicKey,
       config: configPda(),
