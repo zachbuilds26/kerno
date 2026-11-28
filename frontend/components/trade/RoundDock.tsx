@@ -4,8 +4,6 @@
 // every call placed, your own calls, the last few settled rounds, and the
 // biggest wallets in this round.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import {
   createClient,
   formatBtc,
@@ -18,15 +16,13 @@ import {
   type MarketInfo,
   type PositionInfo,
 } from "@/lib/kerno";
-import { formatShares, formatUsdc } from "@/lib/fpmm";
+import { formatUsdc } from "@/lib/fpmm";
 
-type Tab = "all" | "mine" | "results" | "leaders";
+type Tab = "all" | "results";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "all", label: "All calls" },
-  { id: "mine", label: "Your calls" },
   { id: "results", label: "Round results" },
-  { id: "leaders", label: "Leaders" },
 ];
 
 const time = (epoch: number) =>
@@ -110,22 +106,6 @@ export default function RoundDock({
     [recent],
   );
 
-  const leaders = useMemo(() => {
-    const byUser = new Map<string, { volume: bigint; calls: number; up: bigint; down: bigint }>();
-    for (const p of calls) {
-      const key = p.user.toBase58();
-      const row = byUser.get(key) ?? { volume: 0n, calls: 0, up: 0n, down: 0n };
-      row.volume += p.upCost + p.downCost;
-      row.calls += 1;
-      row.up += p.upShares;
-      row.down += p.downShares;
-      byUser.set(key, row);
-    }
-    return [...byUser.entries()]
-      .sort((a, b) => (b[1].volume > a[1].volume ? 1 : -1))
-      .slice(0, 6);
-  }, [calls]);
-
   return (
     <div className="dock">
       <div className="dock-tabs" role="tablist" aria-label="Round data">
@@ -161,58 +141,6 @@ export default function RoundDock({
                 .map((p, i) => (
                   <CallRow key={p.user.toBase58() + i} position={p} />
                 ))
-            )}
-          </>
-        )}
-
-        {!loading && tab === "mine" && (
-          <>
-            {!position ? (
-              <div className="empty">
-                <b>You haven't called this round.</b>
-                Pick a side on the order card to open a position.
-              </div>
-            ) : (
-              <>
-                <div className="kv">
-                  <div className="kv-row">
-                    <span className="k">Up shares</span>
-                    <span className="v strong">{formatShares(position.upShares)}</span>
-                  </div>
-                  <div className="kv-row">
-                    <span className="k">Down shares</span>
-                    <span className="v strong">{formatShares(position.downShares)}</span>
-                  </div>
-                  <div className="kv-row">
-                    <span className="k">Paid</span>
-                    <span className="v">
-                      {formatUsdc(position.upCost + position.downCost)}
-                    </span>
-                  </div>
-                  <div className="kv-row">
-                    <span className="k">From signup credit</span>
-                    <span className="v">{formatUsdc(position.bonusCost)}</span>
-                  </div>
-                  <div className="kv-row">
-                    <span className="k">Status</span>
-                    <span className="v strong">
-                      {position.claimed ? "Claimed" : claimable ? "Ready to claim" : "Open"}
-                    </span>
-                  </div>
-                </div>
-                {claimable && !position.claimed && (
-                  <div style={{ marginTop: 12 }}>
-                    <button
-                      className="btn btn-primary"
-                      style={{ width: "100%" }}
-                      onClick={onClaim}
-                      disabled={busy}
-                    >
-                      Claim {formatUsdc(claimable.amount)}
-                    </button>
-                  </div>
-                )}
-              </>
             )}
           </>
         )}
@@ -254,35 +182,6 @@ export default function RoundDock({
           </>
         )}
 
-        {!loading && tab === "leaders" && (
-          <>
-            {leaders.length === 0 ? (
-              <div className="empty">
-                <b>Nobody on the board yet.</b>
-                The first call of the round takes the top slot.
-              </div>
-            ) : (
-              leaders.map(([user, row], i) => (
-                <div className="dock-row3" key={user}>
-                  <span className={`rank${i === 0 ? " top" : ""}`}>{i + 1}</span>
-                  <div className="call-who">
-                    <b>{shortAddress(user, 6, 4)}</b>
-                    <span>
-                      {row.calls} call{row.calls === 1 ? "" : "s"} ·{" "}
-                      {formatShares(row.up)} up / {formatShares(row.down)} down
-                    </span>
-                  </div>
-                  <span className="call-amt">{formatUsdc(row.volume)}</span>
-                </div>
-              ))
-            )}
-            <div style={{ padding: "10px 6px 0" }}>
-              <Link href="/leaderboard" className="link-arrow">
-                Full leaderboard <ArrowUpRight size={11} />
-              </Link>
-            </div>
-          </>
-        )}
       </div>
     </div>
   );
