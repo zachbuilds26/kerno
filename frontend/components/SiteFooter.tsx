@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import Brand from "@/components/Brand";
 
 const COLS = [
@@ -62,11 +63,13 @@ export default function SiteFooter() {
                       target="_blank"
                       rel="noreferrer"
                     >
-                      {label} <span className="arr">↗</span>
+                      {label}{" "}
+                      <ArrowUpRight className="arr" size={12} strokeWidth={2.2} />
                     </a>
                   ) : (
                     <Link key={label} href={href}>
-                      {label} <span className="arr">↗</span>
+                      {label}{" "}
+                      <ArrowUpRight className="arr" size={12} strokeWidth={2.2} />
                     </Link>
                   );
                 })}

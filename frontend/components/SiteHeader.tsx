@@ -141,7 +141,7 @@ export default function SiteHeader() {
             >
               <Icon size={17} strokeWidth={2.4} fill="currentColor" fillOpacity={0.18} />
               {l.label}
-              <span className="arr">↗</span>
+              <ArrowUpRight className="arr" size={14} strokeWidth={2.2} />
             </Link>
           );
         })}

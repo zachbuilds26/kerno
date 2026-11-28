@@ -1,7 +1,9 @@
 import Link from "next/link";
 import {
   Activity,
+  ArrowDown,
   ArrowRight,
+  ArrowUp,
   ArrowUpRight,
   Check,
   ChevronDown,
@@ -262,8 +264,14 @@ export default function LandingPage() {
               </svg>
             </div>
             <div className="lp-mock-sides">
-              <div><span>↑ UP</span><b>$0.50</b></div>
-              <div><span>↓ DOWN</span><b>$0.50</b></div>
+              <div>
+                <span><ArrowUp size={11} strokeWidth={2.8} /> UP</span>
+                <b>$0.50</b>
+              </div>
+              <div>
+                <span><ArrowDown size={11} strokeWidth={2.8} /> DOWN</span>
+                <b>$0.50</b>
+              </div>
             </div>
           </div>
         </div>

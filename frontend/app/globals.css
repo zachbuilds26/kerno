@@ -1641,7 +1641,8 @@ select {
 
 .footer-links a .arr {
   color: var(--faint);
-  font-size: 11px;
+  display: inline-block;
+  vertical-align: -1px;
 }
 
 .footer-bottom {
@@ -2269,6 +2270,7 @@ select {
 .call-pill {
   display: inline-flex;
   align-items: center;
+  gap: 4px;
   padding: 4px 9px;
   border-radius: 999px;
   font-family: var(--font-mono);
@@ -3518,6 +3520,7 @@ details.dev[open] > summary {
   color: var(--muted);
 }
 
+.lp-mock-sides span { display: inline-flex; align-items: center; gap: 5px; }
 .lp-mock-sides b { font-family: var(--font-sans); font-size: 18px; }
 .lp-mock-sides div:first-child b { color: var(--up); }
 .lp-mock-sides div:last-child b { color: var(--down); }

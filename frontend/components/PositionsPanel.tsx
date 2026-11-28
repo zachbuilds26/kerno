@@ -1,3 +1,4 @@
+import { ArrowDown, ArrowUp } from "lucide-react";
 import { ClaimInfo, MarketInfo, PositionInfo } from "@/lib/kerno";
 import { formatShares, formatUsdc } from "@/lib/fpmm";
 
@@ -65,9 +66,13 @@ export default function PositionsPanel({
                   </td>
                   <td>
                     {up ? (
-                      <span className="badge settled-up">↑ Up</span>
+                      <span className="badge settled-up">
+                        <ArrowUp size={11} strokeWidth={2.8} /> Up
+                      </span>
                     ) : (
-                      <span className="badge settled-down">↓ Down</span>
+                      <span className="badge settled-down">
+                        <ArrowDown size={11} strokeWidth={2.8} /> Down
+                      </span>
                     )}
                   </td>
                   <td className="r">{formatShares(shares)}</td>

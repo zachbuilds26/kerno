@@ -4,6 +4,7 @@
 // every call placed, your own calls, the last few settled rounds, and the
 // biggest wallets in this round.
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, Equal } from "lucide-react";
 import {
   createClient,
   formatBtc,
@@ -39,13 +40,14 @@ function CallRow({ position }: { position: PositionInfo }) {
     <div className="call-row">
       <div className="call-trader">
         <span className={`call-avatar ${up ? "up" : "down"}`}>
-          {up ? "↑" : "↓"}
+          {up ? <ArrowUp size={12} strokeWidth={2.8} /> : <ArrowDown size={12} strokeWidth={2.8} />}
         </span>
         <b>{shortAddress(position.user.toBase58(), 6, 4)}</b>
       </div>
       <span>
         <span className={`call-pill ${up ? "up" : "down"}`}>
-          {up ? "↑ Higher" : "↓ Lower"}
+          {up ? <ArrowUp size={11} strokeWidth={2.8} /> : <ArrowDown size={11} strokeWidth={2.8} />}
+          {up ? " Higher" : " Lower"}
         </span>
       </span>
       <span className="call-amt">{formatUsdc(cost)}</span>
@@ -160,7 +162,13 @@ export default function RoundDock({
                       m.outcome === "up" ? "up" : m.outcome === "down" ? "down" : ""
                     }`}
                   >
-                    {m.outcome === "up" ? "↑" : m.outcome === "down" ? "↓" : "="}
+                    {m.outcome === "up" ? (
+                      <ArrowUp size={13} strokeWidth={2.8} />
+                    ) : m.outcome === "down" ? (
+                      <ArrowDown size={13} strokeWidth={2.8} />
+                    ) : (
+                      <Equal size={13} strokeWidth={2.8} />
+                    )}
                   </span>
                   <div className="call-who">
                     <b>{time(m.windowEnd)} UTC</b>
