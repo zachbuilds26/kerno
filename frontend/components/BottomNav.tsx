@@ -33,7 +33,7 @@ export default function BottomNav() {
               className={`bottom-link${active ? " active" : ""}`}
               aria-current={active ? "page" : undefined}
             >
-              <Icon size={22} strokeWidth={2.6} />
+              <Icon size={22} strokeWidth={3.2} />
               <span>{item.label}</span>
             </Link>
           );
