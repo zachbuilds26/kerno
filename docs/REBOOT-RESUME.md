@@ -20,9 +20,15 @@
   limited per IP. The client now compiles the tx with the sponsor as fee payer,
   creates a missing USDC ATA in the same tx, and the wallet signs last.
   Sponsor `D7iphAYd…` was funded with **0.5 SOL** from the admin devnet wallet.
-  Program upgraded on 2026-11-29 under the same program id
-  (`579,424`-byte SBF, deploy signature `66EAvKBk…`); post-upgrade
-  `scripts/frontend-smoke.ts` PASSED. Configure with `SPONSOR_SECRET_KEY` or
+  Program upgraded on 2026-11-29 under the same program id. The first upgrade
+  (`579,424` bytes) shipped the S3 `Config` layout and broke every instruction
+  with `AccountDidNotDeserialize` (3003) — no rounds could open. Rolled back to
+  the known-good S2 binary from `dl2/` (`571,680` bytes), reverted the S3-only
+  `exposure_cap_per_side` field/checks in source (`cf52f6c`), rebuilt in CI,
+  and deployed the corrected `579,184`-byte binary
+  (signature `2rLC8zVN…`). Keeper then settled window `1995519`, opened
+  `1995520` and reseeded its 4M USDC pool; `scripts/frontend-smoke.ts` PASSED.
+  Configure with `SPONSOR_SECRET_KEY` or
   `SPONSOR_KEYPAIR_PATH` (see `frontend/.env.example`).
   **Verified live on devnet:** the server co-signed,
   created a fresh wallet's USDC ATA with zero user SOL, and rejected a
