@@ -3,7 +3,7 @@
 // The terminal — a deliberately small surface: live chart and round clock,
 // the amount to bet, and the round's calls. Everything else lives elsewhere.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CandlestickChart, ChartLine, Check, Clock, TriangleAlert } from "lucide-react";
+import { CandlestickChart, ChartLine, Check, TriangleAlert } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import {
   btcPrice,
@@ -164,6 +164,8 @@ export default function TradePage() {
   const left = market ? countdownToWindowEnd(market.windowEnd) : 0;
   const settling = !!market && market.isOpen && left === 0;
   const clock = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
+  const strikePrice = market ? btcPrice(market.openPrice, market.openExp) : null;
+  const belowStrike = btc != null && strikePrice != null && btc < strikePrice;
   const priceLabel = market
     ? market.status === "settled" && market.closePrice > 0n
       ? formatBtc(market.closePrice, market.closeExp)
@@ -219,7 +221,14 @@ export default function TradePage() {
               <div className="chart-price-block">
                 <span className="chart-price-k">Current price</span>
                 {btc ? (
-                  <b className="chart-price-v live">{fmtUsd(btc)}</b>
+                  <span className="roll-wrap">
+                    <b
+                      key={btc}
+                      className={`chart-price-v live roll ${belowStrike ? "below" : "above"}`}
+                    >
+                      {fmtUsd(btc)}
+                    </b>
+                  </span>
                 ) : (
                   <span className="skeleton sk-price" />
                 )}
@@ -229,11 +238,14 @@ export default function TradePage() {
               <span className="clock-k">Closes in</span>
               <div className="clock-ring">
                 {market ? (
-                  <span className="clock-n">{clock}</span>
+                  <span className="roll-wrap">
+                    <span key={clock} className="clock-n roll">
+                      {clock}
+                    </span>
+                  </span>
                 ) : (
                   <span className="skeleton sk-clock" />
                 )}
-                <Clock size={15} className="muted" />
               </div>
             </div>
           </div>
@@ -262,7 +274,7 @@ export default function TradePage() {
           </div>
 
           <PriceChart
-            strike={market ? btcPrice(market.openPrice, market.openExp) : null}
+            strike={strikePrice}
             price={btc}
             mode={chartMode}
           />

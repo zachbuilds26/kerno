@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { WalletLike } from "@/lib/kerno";
 import { formatUsdc, type Side } from "@/lib/fpmm";
 
@@ -68,29 +68,19 @@ export default function OrderPanel({
         </div>
 
         <div className="oc-tabs">
-          <button type="button" className="on">Buy</button>
-          <button type="button" disabled>Sell</button>
-          <button type="button" className="oc-market">
-            Market <ChevronDown size={13} />
-          </button>
-        </div>
-
-        <div className="oc-sides">
           <button
             type="button"
-            className={`oc-side up${side === "up" ? " sel" : ""}`}
+            className={side === "up" ? "on" : ""}
             onClick={() => setSide("up")}
           >
-            <b>Higher</b>
-            <small>{upCents}¢</small>
+            Higher <small>{upCents}¢</small>
           </button>
           <button
             type="button"
-            className={`oc-side down${side === "down" ? " sel" : ""}`}
+            className={side === "down" ? "on" : ""}
             onClick={() => setSide("down")}
           >
-            <b>Lower</b>
-            <small>{downCents}¢</small>
+            Lower <small>{downCents}¢</small>
           </button>
         </div>
 
