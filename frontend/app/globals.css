@@ -2320,13 +2320,14 @@ select {
   padding: 14px;
   border: 0;
   border-radius: 9px;
-  background: linear-gradient(90deg, #f59a0b, #f26522);
+  background: var(--up);
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 700;
-  color: #151005;
+  color: #04161a;
   cursor: pointer;
 }
+.cta-predict:hover { background: #5be2f4; }
 .cta-predict:disabled { opacity: 0.55; cursor: default; }
 
 .predict-scrim {
