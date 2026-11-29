@@ -36,22 +36,59 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [available, setAvailable] = useState(false);
 
   useEffect(() => {
+    let alive = true;
     setAvailable(!!getProvider());
-    // Silent reconnect if the user already approved this site.
-    connectWallet(true).then((w) => {
-      if (w) setWallet(w);
-    });
+    // Silent reconnect if the user already approved this site. A user
+    // clicking Connect while this runs wins: both paths set the same state.
+    connectWallet(true)
+      .then((w) => {
+        if (alive && w) setWallet(w);
+      })
+      .catch(() => {});
+
+    const provider = getProvider();
+    const onAccountChanged = () => {
+      // The provider's public key changed — drop stale user-scoped data.
+      setWallet(null);
+    };
+    const onDisconnect = () => setWallet(null);
+    provider?.on?.("accountChanged", onAccountChanged);
+    provider?.on?.("disconnect", onDisconnect);
+
+    return () => {
+      alive = false;
+      provider?.off?.("accountChanged", onAccountChanged);
+      provider?.off?.("disconnect", onDisconnect);
+    };
   }, []);
 
   const connect = useCallback(async () => {
-    const w = await connectWallet(false);
-    if (w) setWallet(w);
-    else window.alert("Install Phantom, Solflare or Backpack to connect a wallet on devnet.");
+    if (!getProvider()) {
+      window.alert("Install Phantom, Solflare or Backpack to connect a wallet on devnet.");
+      return;
+    }
+    setConnecting(true);
+    try {
+      const w = await connectWallet(false);
+      if (w) setWallet(w);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      if (/reject|denied|cancel/i.test(message)) {
+        window.alert("Connection request cancelled.");
+      } else {
+        window.alert(`Could not connect wallet: ${message}`);
+      }
+    } finally {
+      setConnecting(false);
+    }
   }, []);
 
   const disconnect = useCallback(async () => {
-    await wallet?.disconnect();
-    setWallet(null);
+    try {
+      await wallet?.disconnect();
+    } finally {
+      setWallet(null);
+    }
   }, [wallet]);
 
   const value = useMemo(

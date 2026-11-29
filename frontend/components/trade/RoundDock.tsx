@@ -3,7 +3,7 @@
 // The round dock — everything that happened in this 15-minute window:
 // every call placed, your own calls, the last few settled rounds, and the
 // biggest wallets in this round.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Equal } from "lucide-react";
 import {
   createClient,
@@ -73,15 +73,26 @@ export default function RoundDock({
   const [calls, setCalls] = useState<PositionInfo[]>([]);
   const [recent, setRecent] = useState<MarketInfo[]>([]);
   const [loading, setLoading] = useState(true);
+  // The page re-reads the market every 15s and hands us a fresh object. Keying
+  // on the identity would re-fetch (and flash "reading the round…") constantly.
+  const marketRef = useRef(market);
+  marketRef.current = market;
+  const marketKey = market ? `${market.windowId.toString()}:${market.market.toBase58()}` : "";
+  const firstLoad = useRef(true);
 
   const load = useCallback(async () => {
-    if (!market) {
+    const current = marketRef.current;
+    if (!current) {
       setCalls([]);
       setRecent([]);
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (firstLoad.current) {
+      setLoading(true);
+      firstLoad.current = false;
+    }
+    const market = current;
     const id = market.windowId;
 
     const [allCalls, m1, m2, m3] = await Promise.all([
@@ -94,7 +105,7 @@ export default function RoundDock({
     setCalls(allCalls);
     setRecent([m1, m2, m3].filter((m): m is MarketInfo => !!m));
     setLoading(false);
-  }, [program, market]);
+  }, [program, marketKey]);
 
   useEffect(() => {
     load();

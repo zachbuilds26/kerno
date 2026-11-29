@@ -21,6 +21,7 @@ use crate::amm::Side;
 use crate::errors::KernoError;
 use crate::events::Sold;
 use crate::state::{
+    CONFIG_SEED,
     Config, Market, Pool, Position, Policy, MARKET_SEED, POOL_SEED, POOL_VAULT_SEED,
     POSITION_SEED,
 };
@@ -30,6 +31,7 @@ pub struct Sell<'info> {
     #[account(mut)]
     pub user: Signer<'info>,
 
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
 
     /// Late-window policy (S2).

@@ -16,6 +16,7 @@ use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
 use crate::errors::KernoError;
 use crate::events::Claimed;
 use crate::state::{
+    CONFIG_SEED,
     Config, Market, MarketStatus, Outcome, Pool, Position, BONUS_VAULT_SEED, MARKET_SEED,
     POOL_SEED, POOL_VAULT_SEED, POSITION_SEED,
 };
@@ -26,6 +27,7 @@ pub struct Claim<'info> {
     #[account(mut)]
     pub user: Signer<'info>,
 
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
 
     #[account(

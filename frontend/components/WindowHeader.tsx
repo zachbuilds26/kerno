@@ -10,6 +10,8 @@ export default function WindowHeader({
   phase?: string;
 }) {
   const settled = info.status !== "open";
+  const strike = info.openPrice > 0n ? formatBtc(info.openPrice, info.openExp) : null;
+  const question = strike ? `at or above ${strike}?` : "up or down?";
 
   const fmt = (epoch: number) =>
     new Date(epoch * 1000).toLocaleTimeString("en-GB", {
@@ -43,7 +45,7 @@ export default function WindowHeader({
         </div>
 
         <h1>
-          Bitcoin <em>at or above {formatBtc(info.openPrice, info.openExp)}?</em>
+          Bitcoin <em>{question}</em>
         </h1>
 
         <div className="head-meta">
@@ -56,7 +58,7 @@ export default function WindowHeader({
             {fmt(windowStartOf(info.windowId))} → {fmt(info.windowEnd)} UTC
           </span>
           <span className="badge">
-            Strike · {formatBtc(info.openPrice, info.openExp)}
+            Strike · {strike ?? "pending"}
           </span>
         </div>
       </div>

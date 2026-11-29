@@ -109,7 +109,7 @@ Sections (Verity structure adapted to Kerno):
 4. **Feature cards** — 15-min windows · verifiable settlement · gas-free bets · earn as an LP (with product UI shots)
 5. **How it works** — 3 steps: Pick a window → Choose UP/DOWN → Claim $1/share
 6. **Live market preview** (use-case tabs slot) — real window history / dashboard screenshots
-7. **Comparison table** — Kerno vs Polymarket vs Kalshi vs Jupiter Predict (speed, custody, fees, gas, horizon)
+7. **Comparison table** — Kerno vs generic prediction venues (speed, custody, fees, gas, horizon)
 8. **Fees section** — transparent 1% (0.5% LPs / 0.5% treasury), gas sponsored — *what you see is what you pay*
 9. **Ecosystem/integrations** — Solana, Pyth, PREDICTSpark, USDC, OrbitFlare
 10. **FAQ** — push rule, how payouts work, testnet vs mainnet, who pays gas, fairness of resolution

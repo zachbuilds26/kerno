@@ -32,6 +32,7 @@ pub struct BuyWithBonus<'info> {
     #[account(mut)]
     pub user: Signer<'info>,
 
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
 
     /// Late-window policy (S2): trading cutoff + time-ramped fee.

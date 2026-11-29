@@ -54,7 +54,8 @@ export function marginalPrices(
   const vDown = reserve - downShares;
   const total = vUp + vDown;
   if (total === 0n) return { up: 0.5, down: 0.5 };
-  return { up: Number(vDown) / Number(total), down: Number(vUp) / Number(total) };
+  const clamp = (n: number) => Math.min(1, Math.max(0, Number.isFinite(n) ? n : 0.5));
+  return { up: clamp(Number(vDown) / Number(total)), down: clamp(Number(vUp) / Number(total)) };
 }
 
 /**

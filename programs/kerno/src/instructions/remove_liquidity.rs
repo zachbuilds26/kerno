@@ -11,6 +11,7 @@ use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
 use crate::errors::KernoError;
 use crate::events::LiquidityRemoved;
 use crate::state::{
+    CONFIG_SEED,
     Config, LpPosition, Market, Outcome, Pool, LP_SEED, MARKET_SEED, POOL_SEED, POOL_VAULT_SEED,
 };
 
@@ -19,6 +20,7 @@ pub struct RemoveLiquidity<'info> {
     #[account(mut)]
     pub lp: Signer<'info>,
 
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
 
     #[account(

@@ -1,5 +1,44 @@
 # Post-reboot resume checklist (SAC fix applied 2026-11-19 20:57)
 
+## Audit pass (2026-11-29)
+
+- **On-chain (CRITICAL):** nine instructions accepted an arbitrary `Config`
+  account. Only `claim_bonus`, `initialize_config` and `set_policy` validated
+  the PDA. A fake config could redirect the treasury sweep (`settle_window`,
+  `collect_fees`) or the Push bonus refund (`claim`). Added
+  `#[account(seeds = [CONFIG_SEED], bump = config.bump)]` to `buy`,
+  `buy_with_bonus`, `sell`, `claim`, `add_liquidity`, `remove_liquidity`,
+  `collect_fees`, `open_window` and `settle_window`. **Requires a CI SBF build
+  + devnet upgrade** (`pwsh scripts/ci-build.ps1` → `scripts/deploy.ps1`) —
+  the running program has NOT been upgraded yet.
+- **Frontend (CRITICAL):** all browser writes passed an injected wallet object
+  to `sendAndConfirmTransaction`, which only accepts Keypairs — no real
+  Phantom buy could ever succeed. Replaced with a signing path that supports
+  both Keypairs (scripts) and injected wallets, with server-side co-signing.
+- **Gas sponsorship wired:** new `/api/sponsor` returns the sponsor pubkey and
+  co-signs a transaction whose fee payer is the sponsor and whose instructions
+  are restricted to our program / compute budget / USDC ATA creation. Rate
+  limited per IP. The client now compiles the tx with the sponsor as fee payer,
+  creates a missing USDC ATA in the same tx, and the wallet signs last.
+  Sponsor `D7iphAYd…` was funded with **0.5 SOL** from the admin devnet wallet.
+  Configure with `SPONSOR_SECRET_KEY` or `SPONSOR_KEYPAIR_PATH` (see
+  `frontend/.env.example`). **Verified live on devnet:** the server co-signed,
+  created a fresh wallet's USDC ATA with zero user SOL, and rejected a
+  non-program transfer with HTTP 403. Confirmation polls
+  `getSignatureStatuses` over HTTP because the proxy has no WebSocket and
+  devnet's `lastValidBlockHeight` lags its slot.
+- **Security:** `/api/rpc` now has a body cap, 12s timeout, no-store headers
+  and no upstream error leakage. `NEXT_PUBLIC_PYTH_KEY` fallback removed from
+  `lib/crank.ts` (a `NEXT_PUBLIC_*` var would ship the key to the browser).
+- **Wallet:** connection errors now surface instead of being swallowed as
+  "no wallet installed"; accountChanged/disconnect listeners are cleaned up.
+- **UX:** `/liquidity` and `/history` no longer ask users to paste a private
+  key — both use `useWallet()`; `UserKeypairField` is now unused by pages.
+  Round dock no longer flashes "reading the round…" on every 15s refresh.
+  Price direction is now state (not a ref mutated during render), a zero
+  oracle price no longer paints the live price green, and insufficient
+  balance is validated before sending.
+
 ## Current state (2026-11-23)
 
 - **Frontend rebuilt** in the Kerno terminal visual language: landing at `/`,

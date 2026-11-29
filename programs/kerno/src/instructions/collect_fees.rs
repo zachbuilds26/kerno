@@ -17,6 +17,7 @@ use crate::errors::KernoError;
 use crate::events::FeesCollected;
 use crate::instructions::settle_window::sweep_cap;
 use crate::state::{
+    CONFIG_SEED,
     Config, Market, MarketStatus, Outcome, Pool, TREASURY_SEED, MARKET_SEED, POOL_SEED,
     POOL_VAULT_SEED,
 };
@@ -26,6 +27,7 @@ pub struct CollectFees<'info> {
     #[account(mut)]
     pub authority: Signer<'info>,
 
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
 
     #[account(

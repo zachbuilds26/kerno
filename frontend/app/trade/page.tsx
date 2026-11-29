@@ -43,14 +43,10 @@ export default function TradePage() {
   const [position, setPosition] = useState<PositionInfo | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
   const [btc, setBtc] = useState<number | null>(null);
-  const prevPrice = useRef<number | null>(null);
-  const priceDir = useRef<"up" | "down">("up");
-  if (btc != null) {
-    if (prevPrice.current != null && btc !== prevPrice.current) {
-      priceDir.current = btc > prevPrice.current ? "up" : "down";
-    }
-    prevPrice.current = btc;
-  }
+  const lastPrice = useRef<number | null>(null);
+  // Direction is state, not a ref mutated during render: the odometer must
+  // receive the new direction in the same render as the new price.
+  const [priceDir, setPriceDir] = useState<"up" | "down">("up");
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -58,7 +54,14 @@ export default function TradePage() {
       try {
         const r = await fetch("/api/btc-price", { cache: "no-store" });
         const data = await r.json();
-        if (typeof data.price === "number") setBtc(data.price);
+        if (typeof data.price === "number" && Number.isFinite(data.price)) {
+          const prev = lastPrice.current;
+          if (prev != null && data.price !== prev) {
+            setPriceDir(data.price > prev ? "up" : "down");
+          }
+          lastPrice.current = data.price;
+          setBtc(data.price);
+        }
       } catch {
         /* keep last known price */
       }
@@ -135,6 +138,10 @@ export default function TradePage() {
       setNotice({ kind: "err", text: "Enter a positive USDC amount" });
       return;
     }
+    if (balance != null && value > balance) {
+      setNotice({ kind: "err", text: "Amount exceeds your USDC balance" });
+      return;
+    }
     setBusy(true);
     try {
       const sig = await buyTx(
@@ -173,12 +180,17 @@ export default function TradePage() {
   const left = market ? countdownToWindowEnd(market.windowEnd) : 0;
   const settling = !!market && market.isOpen && left === 0;
   const clock = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
-  const strikePrice = market ? btcPrice(market.openPrice, market.openExp) : null;
+  const openPrice = market ? btcPrice(market.openPrice, market.openExp) : 0;
+  // A zero/negative oracle price means the strike is not published yet. Never
+  // treat it as a real $0 strike — that would paint every price green.
+  const strikePrice = openPrice > 0 ? openPrice : null;
   const belowStrike = btc != null && strikePrice != null && btc < strikePrice;
   const priceLabel = market
     ? market.status === "settled" && market.closePrice > 0n
       ? formatBtc(market.closePrice, market.closeExp)
-      : formatBtc(market.openPrice, market.openExp)
+      : strikePrice != null
+        ? formatBtc(market.openPrice, market.openExp)
+        : "Strike pending"
     : "—";
   const fmtUsd = (n: number) =>
     `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -233,7 +245,7 @@ export default function TradePage() {
                   <b
                     className={`chart-price-v live ${belowStrike ? "below" : "above"}`}
                   >
-                    <Odometer value={fmtUsd(btc)} direction={priceDir.current} />
+                    <Odometer value={fmtUsd(btc)} direction={priceDir} />
                   </b>
                 ) : (
                   <span className="skeleton sk-price" />
@@ -295,7 +307,11 @@ export default function TradePage() {
             onConnect={connect}
             busy={busy}
             balance={balance}
-            title={`Bitcoin at or above ${priceLabel}?`}
+            title={
+              strikePrice != null
+                ? `Bitcoin at or above ${priceLabel}?`
+                : "Bitcoin up or down?"
+            }
             subtitle={
               market
                 ? `15-min round · ${new Date(market.windowEnd * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC`

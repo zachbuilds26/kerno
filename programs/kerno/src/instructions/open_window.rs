@@ -12,8 +12,8 @@ use pyth_solana_receiver_sdk::price_update::PriceUpdateV2;
 use crate::errors::KernoError;
 use crate::events::WindowOpened;
 use crate::state::{
-    Config, Market, MarketStatus, Outcome, Pool, MAX_PRICE_AGE_SECONDS, MARKET_SEED, POOL_SEED,
-    POOL_VAULT_SEED, WINDOW_SECS,
+    Config, Market, MarketStatus, Outcome, Pool, CONFIG_SEED, MAX_PRICE_AGE_SECONDS, MARKET_SEED,
+    POOL_SEED, POOL_VAULT_SEED, WINDOW_SECS,
 };
 
 #[derive(Accounts)]
@@ -23,7 +23,7 @@ pub struct OpenWindow<'info> {
     #[account(mut)]
     pub crank: Signer<'info>,
 
-    #[account(mut)]
+    #[account(mut, seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
 
     /// Pyth verified price update, posted earlier in this same transaction

@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, History, RefreshCw } from "lucide-react";
-import { parseKeypair } from "@/lib/wallet";
+import { useWallet } from "@/components/WalletProvider";
 import {
   computeClaimable,
   createClient,
@@ -19,7 +19,6 @@ import {
   type PositionInfo,
 } from "@/lib/kerno";
 import { formatShares, formatUsdc } from "@/lib/fpmm";
-import KeypairInput from "@/components/UserKeypairField";
 
 interface Row {
   market: MarketInfo;
@@ -38,12 +37,10 @@ const stamp = (epoch: number) =>
 
 export default function HistoryPage() {
   const { program } = useMemo(() => createClient(), []);
-  const [userStr, setUserStr] = useState("");
+  const { wallet: user, connect } = useWallet();
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
   const [refresh, setRefresh] = useState(0);
-
-  const user = useMemo(() => (userStr ? parseKeypair(userStr) : null), [userStr]);
 
   useEffect(() => {
     let cancelled = false;
@@ -99,7 +96,7 @@ export default function HistoryPage() {
           <h1 className="page-title">The last six rounds.</h1>
           <p className="page-sub" style={{ marginTop: 12 }}>
             The open and close price for each window, and which side the Pyth
-            close decided. Paste a keypair to see your own call in each round.
+            close decided. Connect a wallet to see your own call in each round.
           </p>
         </div>
         <button
@@ -141,15 +138,16 @@ export default function HistoryPage() {
       </div>
 
       <div className="wallet-bar">
-        <div className="field">
-          <KeypairInput
-            id="hist-user"
-            label="Trader keypair (optional — shows your call per window)"
-            value={userStr}
-            onChange={setUserStr}
-            placeholder="[123, 45, …] — 64 bytes"
-          />
+        <div className="wallet-bar-status">
+          {user
+            ? `Connected · ${shortAddress(user.publicKey.toBase58(), 5, 4)}`
+            : "Connect a wallet to see your calls"}
         </div>
+        {!user && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={connect}>
+            Connect
+          </button>
+        )}
       </div>
 
       <div className="table-wrap">

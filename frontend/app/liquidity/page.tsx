@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check, Coins, TriangleAlert } from "lucide-react";
-import { parseKeypair } from "@/lib/wallet";
+import { useWallet } from "@/components/WalletProvider";
 import {
   addLiquidity,
   createClient,
@@ -19,23 +19,17 @@ import {
   type PoolInfo,
 } from "@/lib/kerno";
 import { formatUsdc } from "@/lib/fpmm";
-import KeypairInput from "@/components/UserKeypairField";
 import PoolStats from "@/components/PoolStats";
 
 export default function LiquidityPage() {
   const { connection, program } = useMemo(() => createClient(), []);
-  const [userKeypairStr, setUserKeypairStr] = useState("");
+  const { wallet: user, connect } = useWallet();
   const [amount, setAmount] = useState("100");
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [pool, setPool] = useState<PoolInfo | null>(null);
   const [market, setMarket] = useState<MarketInfo | null>(null);
   const [lpShares, setLpShares] = useState<string>("0");
-
-  const user = useMemo(
-    () => (userKeypairStr ? parseKeypair(userKeypairStr) : null),
-    [userKeypairStr],
-  );
 
   const load = useCallback(async () => {
     const id = windowIdNow();
@@ -52,14 +46,14 @@ export default function LiquidityPage() {
 
   useEffect(() => {
     load();
-    const iv = setInterval(load, 5000);
+    const iv = setInterval(load, 15000);
     return () => clearInterval(iv);
   }, [load]);
 
   const handleAdd = async () => {
     const usr = user;
     if (!usr || !market) {
-      setNotice({ kind: "err", text: "add a devnet keypair — market is still loading" });
+      setNotice({ kind: "err", text: "Connect your wallet — market is still loading" });
       return;
     }
     const value = Number(amount);
@@ -89,7 +83,7 @@ export default function LiquidityPage() {
   const handleRemoveHalf = async () => {
     const usr = user;
     if (!usr || !market) {
-      setNotice({ kind: "err", text: "add a devnet keypair first" });
+      setNotice({ kind: "err", text: "Connect your wallet first" });
       return;
     }
     const shares = BigInt(lpShares);
@@ -136,15 +130,16 @@ export default function LiquidityPage() {
       </div>
 
       <div className="wallet-bar">
-        <div className="field">
-          <KeypairInput
-            id="lp-user"
-            label="LP keypair (devnet)"
-            value={userKeypairStr}
-            onChange={setUserKeypairStr}
-            placeholder="[123, 45, …] — 64 bytes"
-          />
+        <div className="wallet-bar-status">
+          {user
+            ? `Connected · ${user.publicKey.toBase58().slice(0, 4)}…${user.publicKey.toBase58().slice(-4)}`
+            : "Connect a wallet to provide liquidity"}
         </div>
+        {!user && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={connect}>
+            Connect
+          </button>
+        )}
         <div className="wallet-bar-status">
           {market ? `round ${market.windowId.toString()}` : "loading round…"}
         </div>

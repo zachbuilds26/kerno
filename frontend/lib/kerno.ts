@@ -524,8 +524,13 @@ export async function getUsdcAtaBalance(
   user: PublicKey,
 ): Promise<number> {
   const ata = getUsdcAtaAddress(user);
-  const bal = await connection.getTokenAccountBalance(ata);
-  return Number(bal.value.amount) / 1e6;
+  try {
+    const bal = await connection.getTokenAccountBalance(ata);
+    return Number(bal.value.amount) / 1e6;
+  } catch {
+    // A wallet with no USDC ATA has a zero balance, not an error.
+    return 0;
+  }
 }
 
 /** Create the user's USDC ATA if missing (fee payer may be someone else). */
@@ -558,7 +563,7 @@ export function computeClaimable(
   market: MarketInfo,
   position: PositionInfo,
 ): ClaimInfo | null {
-  if (!market || market.status !== "settled") return null;
+  if (!market || market.status !== "settled" || position.claimed) return null;
   if (market.outcome === "push") {
     return {
       amount: position.upCost + position.downCost,
@@ -577,6 +582,148 @@ export function computeClaimable(
       : null;
   }
   return null;
+}
+
+// ── transaction submission ─────────────────────────────────────────────
+//
+// Scripts pass real Keypairs; the browser passes an injected wallet, which has
+// `signTransaction` but no `sign`. `sendAndConfirmTransaction` only accepts
+// Keypairs, so browser writes would always fail. `submitTx` handles both —
+// and, in the browser, asks our server to co-sign as fee payer so the user
+// never needs SOL.
+type SponsorResponse = {
+  publicKey?: string;
+  transaction?: string;
+  error?: string;
+};
+
+function isKeypair(value: WalletLike | Keypair): value is Keypair {
+  return (value as Keypair).secretKey instanceof Uint8Array;
+}
+
+/** Anchor's `.transaction()` sets its own fee payer/blockhash; reset both. */
+async function prepareTx(
+  tx: Transaction,
+  connection: Connection,
+  feePayer: PublicKey,
+): Promise<{ blockhash: string; lastValidBlockHeight: number }> {
+  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+  tx.feePayer = feePayer;
+  tx.recentBlockhash = blockhash;
+  tx.lastValidBlockHeight = lastValidBlockHeight;
+  tx.signatures = [];
+  return { blockhash, lastValidBlockHeight };
+}
+
+async function submitTx(
+  tx: Transaction,
+  connection: Connection,
+  user: WalletLike | Keypair,
+  sponsor: Keypair | null,
+): Promise<string> {
+  // Node scripts (and tests) keep the original Keypair path.
+  if (isKeypair(user)) {
+    const signers = sponsor ? [user, sponsor] : [user];
+    return sendAndConfirmTransaction(connection, tx, signers);
+  }
+  if (!user.signTransaction) {
+    throw new Error("Connected wallet cannot sign transactions");
+  }
+
+  // Browser: the server owns the sponsor key and only co-signs our program's
+  // instructions. The wallet remains the sole authority over its own funds.
+  const feePayer = sponsor?.publicKey ?? null;
+  // A brand-new wallet has no USDC ATA. Create it in the same transaction,
+  // paid for by the sponsor, so the user still pays $0 SOL. This must happen
+  // after the fee payer is known.
+  const ensureAta = async (payer: PublicKey) => {
+    const userAta = getUsdcAtaAddress(user.publicKey);
+    if (!(await connection.getAccountInfo(userAta))) {
+      tx.add(
+        createAssociatedTokenAccountIdempotentInstruction(
+          payer,
+          userAta,
+          user.publicKey,
+          USDC_MINT,
+        ),
+      );
+    }
+  };
+  if (feePayer) {
+    await prepareTx(tx, connection, feePayer);
+    await ensureAta(feePayer);
+    tx.partialSign(sponsor as Keypair);
+  } else {
+    const infoRes = await fetch("/api/sponsor", { cache: "no-store" });
+    if (!infoRes.ok) throw new Error("Gas sponsorship is temporarily unavailable");
+    const info = (await infoRes.json()) as SponsorResponse;
+    if (!info.publicKey) throw new Error("Gas sponsorship is temporarily unavailable");
+    const sponsorKey = new PublicKey(info.publicKey);
+    await prepareTx(tx, connection, sponsorKey);
+    await ensureAta(sponsorKey);
+
+    // Send the whole unsigned transaction; the server validates its
+    // instructions, co-signs, and returns it for the wallet to sign.
+    const signRes = await fetch("/api/sponsor", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        transaction: tx
+          .serialize({ requireAllSignatures: false, verifySignatures: false })
+          .toString("base64"),
+      }),
+    });
+    if (!signRes.ok) throw new Error("Gas sponsorship is temporarily unavailable");
+    const signedTx = (await signRes.json()) as SponsorResponse;
+    if (!signedTx.transaction) {
+      throw new Error(signedTx.error ?? "Gas sponsorship is temporarily unavailable");
+    }
+    return sendWalletTransaction(
+      Transaction.from(Buffer.from(signedTx.transaction, "base64")),
+      connection,
+      user,
+    );
+  }
+
+  return sendWalletTransaction(tx, connection, user);
+}
+
+async function sendWalletTransaction(
+  tx: Transaction,
+  connection: Connection,
+  user: WalletLike | Keypair,
+): Promise<string> {
+  if (isKeypair(user)) {
+    tx.partialSign(user);
+  } else {
+    if (!user.signTransaction) throw new Error("Connected wallet cannot sign transactions");
+    const signed = (await user.signTransaction(tx)) as Transaction;
+    tx.signatures = signed.signatures;
+  }
+  const signature = await connection.sendRawTransaction(tx.serialize());
+  await confirmSignature(connection, signature);
+  return signature;
+}
+
+/**
+ * Poll for confirmation over HTTP. `confirmTransaction` needs a WebSocket,
+ * which is unavailable through our same-origin /api/rpc proxy, and devnet's
+ * `lastValidBlockHeight` can lag far behind its slot.
+ */
+async function confirmSignature(connection: Connection, signature: string): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    const statuses = await connection.getSignatureStatuses([signature]);
+    const status = statuses.value[0];
+    if (status?.err) throw new Error(`Transaction failed: ${JSON.stringify(status.err)}`);
+    if (
+      status?.confirmationStatus === "confirmed" ||
+      status?.confirmationStatus === "finalized"
+    ) {
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error("Transaction was not confirmed — check the explorer for its status");
 }
 
 // ── tx builders ─────────────────────────────────────────────────────────
@@ -661,8 +808,7 @@ export async function buy(
 ): Promise<string> {
   const tx = await buildBuyTx(program, user, market, side, amountUsdc);
   if (sponsor) tx.feePayer = sponsor.publicKey;
-  const signers = sponsor ? [user, sponsor] : [user];
-  return sendAndConfirmTransaction(connection, tx, signers as any);
+  return submitTx(tx, connection, user, sponsor);
 }
 
 export async function claim(
@@ -674,8 +820,7 @@ export async function claim(
 ): Promise<string> {
   const tx = await buildClaimTx(program, market, user);
   if (sponsor) tx.feePayer = sponsor.publicKey;
-  const signers = sponsor ? [user, sponsor] : [user];
-  return sendAndConfirmTransaction(connection, tx, signers as any);
+  return submitTx(tx, connection, user, sponsor);
 }
 
 /** One-time $100 bet-only credit. The sponsor signs as fee payer (and pays
@@ -696,8 +841,7 @@ export async function claimBonus(
     })
     .transaction();
   if (sponsor) tx.feePayer = sponsor.publicKey;
-  const signers = sponsor ? [user, sponsor] : [user];
-  return sendAndConfirmTransaction(connection, tx, signers as any);
+  return submitTx(tx, connection, user, sponsor);
 }
 
 export async function addLiquidity(
@@ -725,8 +869,7 @@ export async function addLiquidity(
     })
     .transaction();
   if (sponsor) tx.feePayer = sponsor.publicKey;
-  const signers = sponsor ? [user, sponsor] : [user];
-  return sendAndConfirmTransaction(connection, tx, signers as any);
+  return submitTx(tx, connection, user, sponsor);
 }
 
 export async function removeLiquidity(
@@ -739,6 +882,5 @@ export async function removeLiquidity(
 ): Promise<string> {
   const tx = await buildRemoveLiquidityTx(program, user, market, withdraw);
   if (sponsor) tx.feePayer = sponsor.publicKey;
-  const signers = sponsor ? [user, sponsor] : [user];
-  return sendAndConfirmTransaction(connection, tx, signers as any);
+  return submitTx(tx, connection, user, sponsor);
 }

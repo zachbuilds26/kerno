@@ -25,9 +25,11 @@ const FEED_ID = "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b4
 const HERMES = new PriceServiceConnection("https://hermes.pyth.network");
 
 /** Fetch a fresh BTC/USD VAA from Hermes (base64), with the same
- *  PYTH_API_KEY fallbacks as the e2e (docs/pyth-integration.md). */
+ *  PYTH_API_KEY from the server environment (docs/pyth-integration.md). */
 export async function fetchBtcVaa(): Promise<string> {
-  const key = process.env.NEXT_PUBLIC_PYTH_KEY ?? process.env.PYTH_API_KEY;
+  // Server-only: NEVER use a NEXT_PUBLIC_* var here — it would be bundled
+  // into browser JS and leak the key.
+  const key = process.env.PYTH_API_KEY;
   if (key) {
     const urls = [
       `https://hermes.pyth.network/v2/updates/price/latest?ids[]=0x${FEED_ID}&encoding=base64&parsed=false`,

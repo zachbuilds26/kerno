@@ -17,6 +17,7 @@ use pyth_solana_receiver_sdk::price_update::PriceUpdateV2;
 use crate::errors::KernoError;
 use crate::events::Settled;
 use crate::state::{
+    CONFIG_SEED,
     Config, Market, MarketStatus, Outcome, Pool, MAX_PRICE_AGE_SECONDS, MARKET_SEED, POOL_SEED,
     POOL_VAULT_SEED, TREASURY_SEED,
 };
@@ -28,6 +29,7 @@ pub struct SettleWindow<'info> {
     #[account(mut)]
     pub crank: Signer<'info>,
 
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
 
     /// Pyth verified close-price update, posted earlier in this tx.

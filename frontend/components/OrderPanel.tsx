@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import type { WalletLike } from "@/lib/kerno";
 import { formatUsdc, type Side } from "@/lib/fpmm";
@@ -81,7 +81,13 @@ function PanelBody({
           className="oc-input"
           inputMode="decimal"
           value={amount}
-          onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+          onChange={(e) =>
+            setAmount(
+              e.target.value
+                .replace(/[^0-9.]/g, "")
+                .replace(/(\..*)\./g, "$1"),
+            )
+          }
           aria-label="Amount in USDC"
           placeholder="0"
         />
@@ -157,17 +163,37 @@ export default function OrderPanel({
   const [sheet, setSheet] = useState<"none" | "order" | "confirm">("none");
   const amt = Number(amount) || 0;
 
+  useEffect(() => {
+    if (sheet === "none") return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSheet("none");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sheet]);
+
   const pick = (q: string) => {
-    if (q === "MAX") setAmount(String(Math.floor(balance ?? 0)));
-    else setAmount(String(Number(amount) + Number(q)));
+    if (q === "MAX") {
+      if (balance == null) return;
+      const max = Math.floor(balance * 100) / 100;
+      setAmount(String(max));
+      return;
+    }
+    const next = Math.round((amt + Number(q)) * 100) / 100;
+    setAmount(String(next));
   };
 
   const cents = (payout: bigint) => {
     if (!quote || amt <= 0 || payout <= 0n) return 50;
-    return Math.round((amt / (Number(payout) / 1e6)) * 100);
+    const perShare = Number(payout) / 1e6;
+    if (!Number.isFinite(perShare) || perShare <= 0) return 50;
+    const price = amt / perShare;
+    if (!Number.isFinite(price)) return 50;
+    return Math.min(99, Math.max(1, Math.round(price * 100)));
   };
   const upCents = cents(quote?.up ?? 0n);
   const downCents = 100 - upCents;
+  const insufficient = balance != null && amt > balance;
   const payout = quote ? (side === "up" ? quote.up : quote.down) : null;
 
   const predict = () => {
@@ -233,7 +259,7 @@ export default function OrderPanel({
         <div className="predict-scrim" onClick={() => setSheet("none")}>
           <div className="predict-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="ps-head">
-              <b>{sheet === "order" ? subtitle : "Confirm prediction"}</b>
+              <b>{sheet === "order" ? "Place a call" : "Confirm prediction"}</b>
               <button type="button" aria-label="Close" onClick={() => setSheet("none")}>
                 <X size={18} />
               </button>
@@ -269,7 +295,7 @@ export default function OrderPanel({
                   type="button"
                   className="cta-predict"
                   onClick={confirm}
-                  disabled={busy || amt <= 0}
+                  disabled={busy || amt <= 0 || !market?.isOpen || insufficient}
                 >
                   {busy ? "Placing…" : "Confirm prediction"}
                 </button>

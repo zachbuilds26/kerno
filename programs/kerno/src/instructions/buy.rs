@@ -23,6 +23,7 @@ use crate::amm::{Amm, QuoteParams, Side};
 use crate::errors::KernoError;
 use crate::events::Bought;
 use crate::state::{
+    CONFIG_SEED,
     Config, Market, Pool, Position, Policy, BPS, MARKET_SEED, MAX_FEE_BPS, POLICY_SEED, POOL_SEED,
     POOL_VAULT_SEED, POSITION_SEED,
 };
@@ -34,6 +35,7 @@ pub struct Buy<'info> {
     #[account(mut)]
     pub user: Signer<'info>,
 
+    #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
 
     /// Late-window policy (S2): trading cutoff + time-ramped fee.

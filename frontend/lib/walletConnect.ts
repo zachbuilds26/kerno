@@ -11,6 +11,8 @@ type WalletProvider = {
     publicKey: { toBase58(): string } | Uint8Array | string;
   }>;
   disconnect?: () => Promise<void>;
+  on?: (event: string, handler: () => void) => void;
+  off?: (event: string, handler: () => void) => void;
   signTransaction: <T>(tx: T) => Promise<T>;
   signAllTransactions?: <T>(txs: T[]) => Promise<T[]>;
 };
@@ -70,7 +72,9 @@ export async function connectWallet(
         await provider.disconnect?.();
       },
     };
-  } catch {
-    return null;
+  } catch (e) {
+    // Callers need to distinguish "no wallet installed" (null provider) from
+    // a user rejection or provider error (throw).
+    throw e instanceof Error ? e : new Error("Wallet connection failed");
   }
 }
