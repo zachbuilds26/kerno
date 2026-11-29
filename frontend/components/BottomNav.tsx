@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChartNoAxesColumn, ChartPie, TrendingUp, Trophy } from "lucide-react";
+import { Bitcoin, ChartNoAxesColumn, ChartPie, Trophy } from "lucide-react";
 
 const ITEMS = [
-  { href: "/trade", label: "Markets", icon: TrendingUp },
+  { href: "/trade", label: "Markets", icon: Bitcoin },
   { href: "/leaderboard", label: "Leaders", icon: Trophy },
   { href: "/portfolio", label: "Portfolio", icon: ChartPie },
   { href: "/positions", label: "Positions", icon: ChartNoAxesColumn },

@@ -5,7 +5,6 @@
 // chart always read the exact same value.
 import { useEffect, useRef, useState } from "react";
 import {
-  AreaSeries,
   CandlestickSeries,
   ColorType,
   LineStyle,
@@ -18,8 +17,6 @@ import {
 } from "lightweight-charts";
 
 type Candle = CandlestickData<UTCTimestamp>;
-type Point = { time: UTCTimestamp; value: number };
-export type ChartMode = "candles" | "line";
 
 const GREEN = "#2ecf87";
 const RED = "#ff5b47";
@@ -28,18 +25,15 @@ const bucketOf = (seconds: number) => seconds - (seconds % 60);
 export default function PriceChart({
   strike,
   price,
-  mode = "candles",
 }: {
   strike?: number | null;
   price?: number | null;
-  mode?: ChartMode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const seriesRef = useRef<ISeriesApi<"Candlestick"> | ISeriesApi<"Area"> | null>(null);
+  const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
   const strikeLineRef = useRef<IPriceLine | null>(null);
   const candlesRef = useRef<Candle[]>([]);
-  const lineRef = useRef<Point[]>([]);
   const applyRef = useRef<(p: number) => void>(() => {});
   const priceRef = useRef(price ?? null);
   const strikeRef = useRef(strike ?? null);
@@ -83,71 +77,43 @@ export default function PriceChart({
     });
 
     const priceFormat = { type: "price" as const, precision: 2, minMove: 0.01 };
-    const series: ISeriesApi<"Candlestick"> | ISeriesApi<"Area"> =
-      mode === "candles"
-        ? chart.addSeries(CandlestickSeries, {
-            upColor: GREEN,
-            downColor: RED,
-            borderUpColor: GREEN,
-            borderDownColor: RED,
-            wickUpColor: GREEN,
-            wickDownColor: RED,
-            priceFormat,
-            lastValueVisible: true,
-            priceLineVisible: false,
-          })
-        : chart.addSeries(AreaSeries, {
-            lineColor: RED,
-            lineWidth: 2,
-            topColor: "rgba(255,91,71,0.12)",
-            bottomColor: "rgba(255,91,71,0)",
-            priceFormat,
-            lastValueVisible: true,
-            priceLineVisible: false,
-          });
+    const series: ISeriesApi<"Candlestick"> = chart.addSeries(CandlestickSeries, {
+      upColor: GREEN,
+      downColor: RED,
+      borderUpColor: GREEN,
+      borderDownColor: RED,
+      wickUpColor: GREEN,
+      wickDownColor: RED,
+      priceFormat,
+      lastValueVisible: true,
+      priceLineVisible: false,
+    });
 
     chartRef.current = chart;
     seriesRef.current = series;
 
     const seed = () => {
-      if (mode === "candles") {
-        if (candlesRef.current.length) series.setData([...candlesRef.current]);
-      } else {
-        lineRef.current = candlesRef.current.map((c) => ({ time: c.time, value: c.close }));
-        if (lineRef.current.length) series.setData([...lineRef.current]);
-      }
+      if (candlesRef.current.length) series.setData([...candlesRef.current]);
       if (candlesRef.current.length) chart.timeScale().fitContent();
     };
     seed();
 
-    // Fold the shared live price into the active view.
+    // Fold the shared live price into the current candle.
     const applyPrice = (p: number) => {
       if (!Number.isFinite(p) || p <= 0) return;
-      const now = Math.floor(Date.now() / 1000);
-      if (mode === "candles") {
-        const bucket = bucketOf(now) as UTCTimestamp;
-        const list = candlesRef.current;
-        const last = list[list.length - 1];
-        if (last && last.time === bucket) {
-          last.high = Math.max(last.high, p);
-          last.low = Math.min(last.low, p);
-          last.close = p;
-        } else if (!last || bucket > last.time) {
-          list.push({ time: bucket, open: p, high: p, low: p, close: p });
-          if (list.length > 90) list.splice(0, list.length - 90);
-          chart.timeScale().scrollToRealTime();
-        }
-        series.setData([...list]);
-      } else {
-        const list = lineRef.current;
-        const last = list[list.length - 1];
-        const t = Math.max(last?.time ?? 0, now) as UTCTimestamp;
-        // A fresh point every tick makes the line animate smoothly.
-        list.push({ time: (t + 1) as UTCTimestamp, value: p });
-        if (list.length > 120) list.splice(0, list.length - 120);
-        series.setData([...list]);
+      const bucket = bucketOf(Math.floor(Date.now() / 1000)) as UTCTimestamp;
+      const list = candlesRef.current;
+      const last = list[list.length - 1];
+      if (last && last.time === bucket) {
+        last.high = Math.max(last.high, p);
+        last.low = Math.min(last.low, p);
+        last.close = p;
+      } else if (!last || bucket > last.time) {
+        list.push({ time: bucket, open: p, high: p, low: p, close: p });
+        if (list.length > 90) list.splice(0, list.length - 90);
         chart.timeScale().scrollToRealTime();
       }
+      series.setData([...list]);
     };
     applyRef.current = applyPrice;
 
@@ -203,7 +169,7 @@ export default function PriceChart({
       applyRef.current = () => {};
       chart.remove();
     };
-  }, [mode]);
+  }, []);
 
   useEffect(() => {
     if (price != null) applyRef.current(price);
@@ -227,14 +193,14 @@ export default function PriceChart({
         title: "Strike",
       });
     }
-  }, [strike, mode]);
+  }, [strike]);
 
   return (
     <div className="chart-wrap">
       <div
         className="chart-holder"
         ref={ref}
-        aria-label={mode === "candles" ? "Live BTC candlestick chart" : "Live BTC price line"}
+        aria-label="Live BTC candlestick chart"
       />
       {loading && (
         <div className="chart-loading" aria-label="Loading BTC chart">
