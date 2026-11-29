@@ -1,143 +1,196 @@
-import { ArrowUp, ArrowDown, Minus, Plus } from "lucide-react";
+"use client";
+
+import { useState } from "react";
+import { ChevronDown, X } from "lucide-react";
 import type { WalletLike } from "@/lib/kerno";
 import { formatUsdc, type Side } from "@/lib/fpmm";
 
-const QUICK = ["5", "10", "25", "MAX"];
+const QUICK = ["5", "25", "100", "MAX"];
 
-/** The trading panel: editable amount, quick sizes and the two calls. */
+/** The trading card: side, amount, quick sizes and the confirm flow. */
 export default function OrderPanel({
   user,
   amount,
   setAmount,
   quote,
   onBuy,
+  onConnect,
   busy,
   market,
   balance,
+  title,
+  subtitle,
 }: {
   user: WalletLike | null;
   amount: string;
   setAmount: (v: string) => void;
   quote: { up: bigint; down: bigint; indicative?: boolean } | null;
   onBuy: (side: Side) => void;
+  onConnect: () => void;
   busy: boolean;
   market: { isOpen: boolean } | null;
   balance?: number | null;
+  title: string;
+  subtitle: string;
 }) {
-  const amt = Number(amount);
-  const bump = (delta: number) => {
-    const next = Math.max(0, (Number.isFinite(amt) ? amt : 0) + delta);
-    setAmount(String(next));
-  };
+  const [side, setSide] = useState<Side>("up");
+  const [drawer, setDrawer] = useState(false);
+  const amt = Number(amount) || 0;
+
   const pick = (q: string) => {
     if (q === "MAX") setAmount(String(Math.floor(balance ?? 0)));
-    else setAmount(q);
+    else setAmount(String(Number(amount) + Number(q)));
   };
-  const disabled = busy || !user || !market?.isOpen;
+
+  const cents = (payout: bigint) => {
+    if (!quote || amt <= 0 || payout <= 0n) return 50;
+    return Math.round((amt / (Number(payout) / 1e6)) * 100);
+  };
+  const upCents = cents(quote?.up ?? 0n);
+  const downCents = 100 - upCents;
+  const payout = quote ? (side === "up" ? quote.up : quote.down) : null;
+
+  const confirm = () => {
+    setDrawer(false);
+    onBuy(side);
+  };
 
   return (
-    <div className="order-card">
-      <div className="bet-amount">
-        <button
-          type="button"
-          className="round-step"
-          aria-label="decrease amount"
-          onClick={() => bump(-1)}
-        >
-          <Minus size={18} strokeWidth={2.4} />
-        </button>
-        <div className="bet-value">
+    <>
+      <div className="order-card">
+        <div className="oc-head">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/btc.png" alt="" width={30} height={30} />
+          <div className="oc-head-copy">
+            <span>{subtitle}</span>
+            <b>{title}</b>
+          </div>
+        </div>
+
+        <div className="oc-tabs">
+          <button type="button" className="on">Buy</button>
+          <button type="button" disabled>Sell</button>
+          <button type="button" className="oc-market">
+            Market <ChevronDown size={13} />
+          </button>
+        </div>
+
+        <div className="oc-sides">
+          <button
+            type="button"
+            className={`oc-side up${side === "up" ? " sel" : ""}`}
+            onClick={() => setSide("up")}
+          >
+            <b>Higher</b>
+            <small>{upCents}¢</small>
+          </button>
+          <button
+            type="button"
+            className={`oc-side down${side === "down" ? " sel" : ""}`}
+            onClick={() => setSide("down")}
+          >
+            <b>Lower</b>
+            <small>{downCents}¢</small>
+          </button>
+        </div>
+
+        <div className="oc-amount-head">
+          <span>Amount</span>
+          <b>${amount || "0"}</b>
+        </div>
+        <div className="oc-input-row">
+          <span>$</span>
           <input
-            className="bet-input"
+            className="oc-input"
             inputMode="decimal"
             value={amount}
             onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
             aria-label="Amount in USDC"
             placeholder="0"
           />
-          <span>USDC</span>
+          <span className="oc-unit">USDC</span>
         </div>
-        <button
-          type="button"
-          className="round-step"
-          aria-label="increase amount"
-          onClick={() => bump(1)}
-        >
-          <Plus size={18} strokeWidth={2.4} />
-        </button>
-      </div>
 
-      <div className="bet-available">
-        AVAILABLE : {balance == null ? "—" : balance.toFixed(2)} USDC
-      </div>
+        <div className="oc-quick">
+          {QUICK.map((q) => (
+            <button key={q} type="button" onClick={() => pick(q)}>
+              {q === "MAX" ? "Max" : `+$${q}`}
+            </button>
+          ))}
+        </div>
 
-      <div className="quick">
-        {QUICK.map((q) => (
-          <button
-            key={q}
-            type="button"
-            className={`qchip${amount === q ? " on" : ""}`}
-            onClick={() => pick(q)}
-          >
-            {q}
-          </button>
-        ))}
-      </div>
-
-      <div className="sides">
-        <button
-          type="button"
-          className="side-btn side-up"
-          onClick={() => onBuy("up")}
-          disabled={disabled}
-        >
-          <span className="side-ico">
-            <ArrowUp size={18} strokeWidth={3} />
-          </span>
-          <span className="side-copy">
-            <b>Higher</b>
-            <small>
-              {quote
-                ? `wins ${formatUsdc(quote.up)}${quote.indicative ? " est." : ""}`
-                : "wins —"}
-            </small>
-          </span>
-        </button>
+        <div className="bet-available">
+          AVAILABLE : {balance == null ? "—" : balance.toFixed(2)} USDC
+        </div>
 
         <button
           type="button"
-          className="side-btn side-down"
-          onClick={() => onBuy("down")}
-          disabled={disabled}
+          className="cta-predict"
+          disabled={busy || !market?.isOpen}
+          onClick={() => (user ? setDrawer(true) : onConnect())}
         >
-          <span className="side-ico">
-            <ArrowDown size={18} strokeWidth={3} />
-          </span>
-          <span className="side-copy">
-            <b>Lower</b>
-            <small>
-              {quote
-                ? `wins ${formatUsdc(quote.down)}${quote.indicative ? " est." : ""}`
-                : "wins —"}
-            </small>
-          </span>
+          {user ? "Predict" : "Connect to trade"}
         </button>
+
+        <div className="order-foot">
+          <div className="row">
+            <span>Platform fee · 1%</span>
+            <b>${(amt * 0.01).toFixed(2)}</b>
+          </div>
+          <div className="row">
+            <span>Network gas</span>
+            <b className="up">$0.00 · on Kerno</b>
+          </div>
+          <div className="row">
+            <span>Max payout</span>
+            <b>{payout ? formatUsdc(payout) : "—"}</b>
+          </div>
+        </div>
       </div>
 
-      <div className="order-foot">
-        <div className="row">
-          <span>Platform fee · 1%</span>
-          <b>${Number.isFinite(amt) ? (amt * 0.01).toFixed(2) : "0.00"}</b>
+      {drawer && (
+        <div className="predict-scrim" onClick={() => setDrawer(false)}>
+          <div className="predict-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="ps-head">
+              <b>Confirm prediction</b>
+              <button type="button" aria-label="Close" onClick={() => setDrawer(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="ps-market">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/btc.png" alt="" width={24} height={24} />
+              <span>{title}</span>
+            </div>
+            <div className="ps-row">
+              <span>Side</span>
+              <b className={side === "up" ? "up" : "down"}>
+                {side === "up" ? "Higher" : "Lower"}
+              </b>
+            </div>
+            <div className="ps-row">
+              <span>Amount</span>
+              <b>${amount || "0"}</b>
+            </div>
+            <div className="ps-row">
+              <span>Est. payout</span>
+              <b>{payout ? formatUsdc(payout) : "—"}</b>
+            </div>
+            <div className="ps-row">
+              <span>Network gas</span>
+              <b className="up">$0.00 · on Kerno</b>
+            </div>
+            <button
+              type="button"
+              className="cta-predict"
+              onClick={confirm}
+              disabled={busy || amt <= 0}
+            >
+              {busy ? "Placing…" : "Confirm prediction"}
+            </button>
+          </div>
         </div>
-        <div className="row">
-          <span>Network gas</span>
-          <b className="up">$0.00 · on Kerno</b>
-        </div>
-        <div className="row">
-          <span>Max payout</span>
-          <b>{quote ? formatUsdc(quote.up) : "—"}</b>
-        </div>
-      </div>
-    </div>
+      )}
+    </>
   );
 }

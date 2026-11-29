@@ -43,7 +43,7 @@ export default function WindowHeader({
         </div>
 
         <h1>
-          Bitcoin <em>up or down?</em>
+          Bitcoin <em>at or above {formatBtc(info.openPrice, info.openExp)}?</em>
         </h1>
 
         <div className="head-meta">

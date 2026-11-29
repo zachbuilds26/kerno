@@ -32,7 +32,7 @@ import RoundDock from "@/components/trade/RoundDock";
 
 export default function TradePage() {
   const { connection, program } = useMemo(() => createClient(), []);
-  const { wallet } = useWallet();
+  const { wallet, connect } = useWallet();
   const [amount, setAmount] = useState("2");
   const [chartMode, setChartMode] = useState<ChartMode>("candles");
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
@@ -276,8 +276,15 @@ export default function TradePage() {
             setAmount={setAmount}
             quote={quoteEstimate}
             onBuy={handleBuy}
+            onConnect={connect}
             busy={busy}
             balance={balance}
+            title={`Bitcoin at or above ${priceLabel}?`}
+            subtitle={
+              market
+                ? `15-min round · ${new Date(market.windowEnd * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC`
+                : "15-min market"
+            }
           />
         </div>
 
