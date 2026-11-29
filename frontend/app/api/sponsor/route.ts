@@ -116,7 +116,13 @@ export async function POST(req: NextRequest) {
     const tx = Transaction.from(raw);
     if (!allowed(tx, key)) return json({ error: "transaction not allowed" }, 403);
     tx.partialSign(key);
-    return json({ transaction: tx.serialize().toString("base64") });
+    // The wallet still has to sign. Serialize without requiring every
+    // signature, otherwise adding only the sponsor's signature throws.
+    return json({
+      transaction: tx
+        .serialize({ requireAllSignatures: false, verifySignatures: false })
+        .toString("base64"),
+    });
   } catch {
     return json({ error: "invalid transaction" }, 400);
   }
