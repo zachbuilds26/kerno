@@ -2430,11 +2430,11 @@ select {
     font-size: 11px;
     font-weight: 500;
   }
-  .mtb-up { background: var(--cream); color: var(--on-cream); }
-  .mtb-up span { color: #2e9e6b; }
+  .mtb-up { background: rgba(46, 207, 135, 0.16); color: #2ecf87; }
+  .mtb-up span { color: #2ecf87; }
   .mtb-down { background: rgba(255, 91, 71, 0.16); color: var(--down); }
   .mtb-down span { color: var(--down); }
-  .predict-sheet { max-height: 82vh; overflow-y: auto; }
+  .predict-sheet { max-height: 92vh; overflow-y: auto; padding: 16px 16px 24px; }
   .app:has(.mobile-trade-bar) { padding-bottom: 160px; }
 }
 
@@ -2454,7 +2454,16 @@ select {
   background: var(--surface-2);
   padding: 20px;
 }
-.ps-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.ps-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+.predict-sheet .oc-head { margin-bottom: 10px; }
+.predict-sheet .oc-head-copy span { display: none; }
+.predict-sheet .oc-tabs { margin-bottom: 10px; }
+.predict-sheet .oc-amount-head { margin: 12px 0 6px; }
+.predict-sheet .oc-amount-head b { font-size: 24px; }
+.predict-sheet .oc-input-row { padding: 8px 10px; }
+.predict-sheet .oc-quick { margin-top: 8px; }
+.predict-sheet .cta-predict { margin-top: 10px; padding: 12px; }
+.predict-sheet .order-foot { margin-top: 10px; padding-top: 10px; gap: 3px; }
 .ps-head b { font-family: var(--font-sans); font-size: 16px; }
 .ps-head button { border: 0; background: transparent; color: var(--muted); cursor: pointer; }
 .ps-market { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-family: var(--font-sans); font-size: 13px; }
