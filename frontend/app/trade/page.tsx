@@ -29,6 +29,7 @@ import WindowHeader from "@/components/WindowHeader";
 import PriceChart, { type ChartMode } from "@/components/PriceChart";
 import OrderPanel from "@/components/OrderPanel";
 import RoundDock from "@/components/trade/RoundDock";
+import Odometer from "@/components/Odometer";
 
 export default function TradePage() {
   const { connection, program } = useMemo(() => createClient(), []);
@@ -229,14 +230,11 @@ export default function TradePage() {
               <div className="chart-price-block">
                 <span className="chart-price-k">Current price</span>
                 {btc ? (
-                  <span className="roll-wrap">
-                    <b
-                      key={`${btc}-${priceDir.current}`}
-                      className={`chart-price-v live roll-${priceDir.current} ${belowStrike ? "below" : "above"}`}
-                    >
-                      {fmtUsd(btc)}
-                    </b>
-                  </span>
+                  <b
+                    className={`chart-price-v live ${belowStrike ? "below" : "above"}`}
+                  >
+                    <Odometer value={fmtUsd(btc)} direction={priceDir.current} />
+                  </b>
                 ) : (
                   <span className="skeleton sk-price" />
                 )}
@@ -246,10 +244,8 @@ export default function TradePage() {
               <span className="clock-k">Closes in</span>
               <div className="clock-ring">
                 {market ? (
-                  <span className="roll-wrap">
-                    <span key={clock} className="clock-n roll-down">
-                      {clock}
-                    </span>
+                  <span className="clock-n">
+                    <Odometer value={clock} direction="down" />
                   </span>
                 ) : (
                   <span className="skeleton sk-clock" />
