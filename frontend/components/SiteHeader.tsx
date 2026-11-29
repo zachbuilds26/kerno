@@ -65,7 +65,7 @@ export default function SiteHeader() {
     <>
       <header className="site-header">
         <div className="shell header-inner">
-          <Brand />
+          <Brand showWordmark={false} />
 
           {/* App navigation only — the landing page is a clean entry point. */}
           {!isLanding && (
@@ -118,7 +118,7 @@ export default function SiteHeader() {
         aria-hidden={!open}
       >
         <div className="drawer-top">
-          <Brand />
+          <Brand showWordmark={false} />
           <button
             type="button"
             className="burger"

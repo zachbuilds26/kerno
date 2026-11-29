@@ -17,11 +17,17 @@ export function BrandMark({ size = 30 }: { size?: number }) {
   );
 }
 
-export default function Brand({ href = "/" }: { href?: string }) {
+export default function Brand({
+  href = "/",
+  showWordmark = true,
+}: {
+  href?: string;
+  showWordmark?: boolean;
+}) {
   return (
     <Link href={href} className="brand" aria-label="Kerno home">
       <BrandMark />
-      <span>KERNO</span>
+      {showWordmark && <span>KERNO</span>}
     </Link>
   );
 }
