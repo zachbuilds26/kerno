@@ -1875,12 +1875,20 @@ select {
   max-width: 100%;
 }
 
-.roll {
+.roll-up,
+.roll-down {
   display: inline-block;
-  animation: roll-in 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@keyframes roll-in {
+.roll-up { animation: roll-up 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+.roll-down { animation: roll-down 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+
+@keyframes roll-up {
+  from { transform: translateY(70%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes roll-down {
   from { transform: translateY(-70%); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
 }

@@ -2,7 +2,7 @@
 
 // The terminal — a deliberately small surface: live chart and round clock,
 // the amount to bet, and the round's calls. Everything else lives elsewhere.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CandlestickChart, ChartLine, Check, TriangleAlert } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import {
@@ -42,6 +42,14 @@ export default function TradePage() {
   const [position, setPosition] = useState<PositionInfo | null>(null);
   const [balance, setBalance] = useState<number | null>(null);
   const [btc, setBtc] = useState<number | null>(null);
+  const prevPrice = useRef<number | null>(null);
+  const priceDir = useRef<"up" | "down">("up");
+  if (btc != null) {
+    if (prevPrice.current != null && btc !== prevPrice.current) {
+      priceDir.current = btc > prevPrice.current ? "up" : "down";
+    }
+    prevPrice.current = btc;
+  }
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -223,8 +231,8 @@ export default function TradePage() {
                 {btc ? (
                   <span className="roll-wrap">
                     <b
-                      key={btc}
-                      className={`chart-price-v live roll ${belowStrike ? "below" : "above"}`}
+                      key={`${btc}-${priceDir.current}`}
+                      className={`chart-price-v live roll-${priceDir.current} ${belowStrike ? "below" : "above"}`}
                     >
                       {fmtUsd(btc)}
                     </b>
@@ -239,7 +247,7 @@ export default function TradePage() {
               <div className="clock-ring">
                 {market ? (
                   <span className="roll-wrap">
-                    <span key={clock} className="clock-n roll">
+                    <span key={clock} className="clock-n roll-down">
                       {clock}
                     </span>
                   </span>
