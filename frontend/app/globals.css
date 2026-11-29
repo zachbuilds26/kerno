@@ -691,7 +691,8 @@ select {
 
 .btn-launch.btn-connect {
   background: var(--up);
-  border-color: var(--up);
+  border: 0;
+  border-radius: 999px;
   color: #04161a;
   font-weight: 700;
 }
@@ -2388,6 +2389,54 @@ select {
 }
 .cta-predict:hover { background: #5be2f4; }
 .cta-predict:disabled { opacity: 0.55; cursor: default; }
+
+.mobile-trade-bar { display: none; }
+
+@media (max-width: 767px) {
+  .trade-side {
+    border-left: 0;
+    border-top: 0;
+    padding: 0;
+    height: 0;
+    min-height: 0;
+  }
+  .trade-side .order-card { display: none; }
+  .mobile-trade-bar {
+    display: flex;
+    gap: 8px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    z-index: 920;
+    padding: 8px 12px;
+    background: rgba(9, 9, 12, 0.96);
+    border-top: 1px solid var(--line);
+    backdrop-filter: blur(16px);
+  }
+  .mobile-trade-bar button {
+    flex: 1;
+    height: 46px;
+    border: 0;
+    border-radius: 999px;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mobile-trade-bar button span {
+    margin-left: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .mtb-up { background: var(--cream); color: var(--on-cream); }
+  .mtb-up span { color: #2e9e6b; }
+  .mtb-down { background: rgba(255, 91, 71, 0.16); color: var(--down); }
+  .mtb-down span { color: var(--down); }
+  .predict-sheet { max-height: 82vh; overflow-y: auto; }
+  .app:has(.mobile-trade-bar) { padding-bottom: 160px; }
+}
 
 .predict-scrim {
   position: fixed;
