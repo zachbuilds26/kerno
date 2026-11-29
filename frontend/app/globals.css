@@ -2464,8 +2464,9 @@ select {
 .predict-sheet .oc-quick { margin-top: 8px; }
 .predict-sheet .cta-predict { margin-top: 10px; padding: 12px; }
 .predict-sheet .order-foot { margin-top: 10px; padding-top: 10px; gap: 3px; }
-.ps-head b { font-family: var(--font-sans); font-size: 16px; }
+.ps-head b { font-family: var(--font-sans); font-size: 16px; flex: 1; }
 .ps-head button { border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.ps-back { display: inline-flex; align-items: center; justify-content: center; margin-right: 6px; padding: 0; }
 .ps-market { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-family: var(--font-sans); font-size: 13px; }
 .ps-row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line-soft); font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
 .ps-row b { color: var(--ink); }
@@ -3078,7 +3079,7 @@ details.dev[open] > summary {
 
 .skeleton {
   display: inline-block;
-  border-radius: 5px;
+  border-radius: 0;
   background: linear-gradient(
     100deg,
     rgba(244, 241, 234, 0.05) 20%,

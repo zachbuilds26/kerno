@@ -69,9 +69,9 @@ export default function SiteHeader() {
             <img
               src="/kerno-header.png"
               alt="Kerno"
-              width={124}
-              height={32}
-              style={{ display: "block", height: 32, width: "auto", filter: "brightness(1.35)" }}
+              width={101}
+              height={26}
+              style={{ display: "block", height: 26, width: "auto", filter: "brightness(1.35)" }}
             />
           </Link>
 
@@ -131,9 +131,9 @@ export default function SiteHeader() {
             <img
               src="/kerno-header.png"
               alt="Kerno"
-              width={124}
-              height={32}
-              style={{ display: "block", height: 32, width: "auto", filter: "brightness(1.35)" }}
+              width={101}
+              height={26}
+              style={{ display: "block", height: 26, width: "auto", filter: "brightness(1.35)" }}
             />
           </Link>
           <button

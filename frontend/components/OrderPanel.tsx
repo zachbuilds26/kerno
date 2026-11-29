@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 import type { WalletLike } from "@/lib/kerno";
 import { formatUsdc, type Side } from "@/lib/fpmm";
 
@@ -72,8 +72,8 @@ function PanelBody({
       </div>
 
       <div className="oc-amount-head">
-        <span>Amount</span>
-        <b>${amount || "0"}</b>
+        <span>Payout</span>
+        <b>{payout ? formatUsdc(payout) : "—"}</b>
       </div>
       <div className="oc-input-row">
         <span>$</span>
@@ -259,6 +259,16 @@ export default function OrderPanel({
         <div className="predict-scrim" onClick={() => setSheet("none")}>
           <div className="predict-sheet" onClick={(e) => e.stopPropagation()}>
             <div className="ps-head">
+              {sheet === "confirm" && (
+                <button
+                  type="button"
+                  className="ps-back"
+                  aria-label="Back to trade panel"
+                  onClick={() => setSheet("order")}
+                >
+                  <ChevronLeft size={18} />
+                </button>
+              )}
               <b>{sheet === "order" ? "Place a call" : "Confirm prediction"}</b>
               <button type="button" aria-label="Close" onClick={() => setSheet("none")}>
                 <X size={18} />
