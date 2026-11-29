@@ -8,9 +8,8 @@
   `collect_fees`) or the Push bonus refund (`claim`). Added
   `#[account(seeds = [CONFIG_SEED], bump = config.bump)]` to `buy`,
   `buy_with_bonus`, `sell`, `claim`, `add_liquidity`, `remove_liquidity`,
-  `collect_fees`, `open_window` and `settle_window`. **Requires a CI SBF build
-  + devnet upgrade** (`pwsh scripts/ci-build.ps1` → `scripts/deploy.ps1`) —
-  the running program has NOT been upgraded yet.
+  `collect_fees`, `open_window` and `settle_window`. Built in CI and
+  **deployed to devnet** (see "Gas sponsorship wired" below).
 - **Frontend (CRITICAL):** all browser writes passed an injected wallet object
   to `sendAndConfirmTransaction`, which only accepts Keypairs — no real
   Phantom buy could ever succeed. Replaced with a signing path that supports
@@ -21,8 +20,11 @@
   limited per IP. The client now compiles the tx with the sponsor as fee payer,
   creates a missing USDC ATA in the same tx, and the wallet signs last.
   Sponsor `D7iphAYd…` was funded with **0.5 SOL** from the admin devnet wallet.
-  Configure with `SPONSOR_SECRET_KEY` or `SPONSOR_KEYPAIR_PATH` (see
-  `frontend/.env.example`). **Verified live on devnet:** the server co-signed,
+  Program upgraded on 2026-11-29 under the same program id
+  (`579,424`-byte SBF, deploy signature `66EAvKBk…`); post-upgrade
+  `scripts/frontend-smoke.ts` PASSED. Configure with `SPONSOR_SECRET_KEY` or
+  `SPONSOR_KEYPAIR_PATH` (see `frontend/.env.example`).
+  **Verified live on devnet:** the server co-signed,
   created a fresh wallet's USDC ATA with zero user SOL, and rejected a
   non-program transfer with HTTP 403. Confirmation polls
   `getSignatureStatuses` over HTTP because the proxy has no WebSocket and
