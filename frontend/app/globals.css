@@ -5,6 +5,14 @@
    Brand semantics stay intact: UP = cyan, DOWN = warm red.
    ========================================================================== */
 
+@font-face {
+  font-family: "Space Grotesk";
+  src: url("/fonts/space-grotesk-latin.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
 
@@ -35,7 +43,8 @@
   --on-cream: #0a0a0c;
 
   --font-sans: var(--font-josefin), var(--font-onest), system-ui, sans-serif;
-  --font-body: var(--font-inter), system-ui, sans-serif;
+  --font-body: var(--font-space), system-ui, sans-serif;
+  --font-space: "Space Grotesk", system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, monospace;
   --font-serif: var(--font-instrument), "Instrument Serif", Georgia, serif;
 
@@ -586,10 +595,11 @@ select {
   display: inline-flex;
   align-items: center;
   gap: 11px;
-  font-family: var(--font-mono);
-  font-size: 13px;
+  font-family: var(--font-space);
+  font-size: 24px;
   font-weight: 700;
-  letter-spacing: 0.26em;
+  letter-spacing: -0.025em;
+  line-height: 1;
   color: var(--ink);
 }
 
