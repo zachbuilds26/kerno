@@ -2432,6 +2432,12 @@ select {
 .predict-sheet .order-foot { margin-top: 10px; padding-top: 10px; gap: 3px; }
 .ps-head b { font-family: var(--font-sans); font-size: 16px; flex: 1; }
 .ps-head button { border: 0; background: transparent; color: var(--muted); cursor: pointer; }
+.ps-success { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 22px 0 4px; }
+.ps-check { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 50%; background: rgba(46, 207, 135, 0.16); border: 1px solid rgba(46, 207, 135, 0.38); color: #2ecf87; }
+.ps-success > b { font-family: var(--font-sans); font-size: 18px; }
+.ps-success-sub { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.ps-success .cta-predict { width: 100%; margin-top: 12px; }
+.ps-error { margin: 8px 0 0; font-family: var(--font-mono); font-size: 11px; color: var(--down); }
 .ps-back { display: none; align-items: center; justify-content: center; margin-right: 6px; padding: 0; }
 .ps-market { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-family: var(--font-sans); font-size: 13px; }
 .ps-row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line-soft); font-family: var(--font-mono); font-size: 11px; color: var(--muted); }

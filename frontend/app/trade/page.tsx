@@ -127,19 +127,19 @@ export default function TradePage() {
     };
   }, [pool, market, amount]);
 
-  const handleBuy = async (side: Side) => {
+  const handleBuy = async (side: Side): Promise<boolean> => {
     if (!user || !market) {
       setNotice({ kind: "err", text: "Connect your wallet to place a call" });
-      return;
+      return false;
     }
     const value = Number(amount);
     if (!Number.isFinite(value) || value <= 0) {
       setNotice({ kind: "err", text: "Enter a positive USDC amount" });
-      return;
+      return false;
     }
     if (balance != null && value > balance) {
       setNotice({ kind: "err", text: "Amount exceeds your USDC balance" });
-      return;
+      return false;
     }
     setBusy(true);
     try {
@@ -154,8 +154,10 @@ export default function TradePage() {
       );
       setNotice({ kind: "ok", text: `Bought $${value.toFixed(2)} of ${side.toUpperCase()} · ${sig.slice(0, 8)}…` });
       await load();
+      return true;
     } catch (e) {
       setNotice({ kind: "err", text: String((e as Error)?.message ?? e) });
+      return false;
     } finally {
       setBusy(false);
       getUsdcAtaBalance(connection, user.publicKey).then(setBalance).catch(() => {});

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, X } from "lucide-react";
+import { Check, ChevronLeft, X } from "lucide-react";
 import type { WalletLike } from "@/lib/kerno";
 import { formatUsdc, type Side } from "@/lib/fpmm";
 
@@ -151,7 +151,7 @@ export default function OrderPanel({
   amount: string;
   setAmount: (v: string) => void;
   quote: Quote;
-  onBuy: (side: Side) => void;
+  onBuy: (side: Side) => Promise<boolean>;
   onConnect: () => void;
   busy: boolean;
   market: { isOpen: boolean } | null;
@@ -160,7 +160,9 @@ export default function OrderPanel({
   subtitle: string;
 }) {
   const [side, setSide] = useState<Side>("up");
-  const [sheet, setSheet] = useState<"none" | "order" | "confirm">("none");
+  const [sheet, setSheet] = useState<"none" | "order" | "confirm" | "success">("none");
+  const [placing, setPlacing] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
   const amt = Number(amount) || 0;
 
   useEffect(() => {
@@ -201,11 +203,24 @@ export default function OrderPanel({
       onConnect();
       return;
     }
+    setOrderError(null);
     setSheet("confirm");
   };
-  const confirm = () => {
-    setSheet("none");
-    onBuy(side);
+  const confirm = async () => {
+    if (placing) return;
+    setPlacing(true);
+    setOrderError(null);
+    try {
+      // Keep the drawer open while the wallet signs — closing it here makes
+      // it look like the prediction failed while the user is still approving.
+      const ok = await onBuy(side);
+      if (ok) setSheet("success");
+      else setOrderError("Prediction failed. Please try again.");
+    } catch (e) {
+      setOrderError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPlacing(false);
+    }
   };
 
   const body = (onPredict: () => void) => (
@@ -269,13 +284,36 @@ export default function OrderPanel({
                   <ChevronLeft size={18} />
                 </button>
               )}
-              <b>{sheet === "order" ? "Place a call" : "Confirm prediction"}</b>
+              <b>
+                {sheet === "order"
+                  ? "Place a call"
+                  : sheet === "success"
+                    ? "Prediction successful"
+                    : "Confirm prediction"}
+              </b>
               <button type="button" aria-label="Close" onClick={() => setSheet("none")}>
                 <X size={18} />
               </button>
             </div>
             {sheet === "order" ? (
               body(predict)
+            ) : sheet === "success" ? (
+              <div className="ps-success">
+                <span className="ps-check">
+                  <Check size={28} strokeWidth={3} />
+                </span>
+                <b>Prediction successful</b>
+                <span className="ps-success-sub">
+                  {side === "up" ? "Higher" : "Lower"} · ${amount || "0"} USDC
+                </span>
+                <button
+                  type="button"
+                  className="cta-predict"
+                  onClick={() => setSheet("none")}
+                >
+                  Done
+                </button>
+              </div>
             ) : (
               <>
                 <div className="ps-market">
@@ -301,13 +339,14 @@ export default function OrderPanel({
                   <span>Network gas</span>
                   <b className="up">$0.00 · on Kerno</b>
                 </div>
+                {orderError && <div className="ps-error">{orderError}</div>}
                 <button
                   type="button"
                   className="cta-predict"
                   onClick={confirm}
-                  disabled={busy || amt <= 0 || !market?.isOpen || insufficient}
+                  disabled={placing || busy || amt <= 0 || !market?.isOpen || insufficient}
                 >
-                  {busy ? "Placing…" : "Confirm prediction"}
+                  {placing ? "Waiting for wallet…" : "Confirm prediction"}
                 </button>
               </>
             )}
