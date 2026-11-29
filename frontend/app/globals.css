@@ -1897,6 +1897,41 @@ select {
   flex: none;
 }
 
+.chart-tools {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 16px 2px;
+}
+
+.chart-mode {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.chart-mode button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.chart-mode button:hover { color: var(--ink-2); }
+
+.chart-mode button.on {
+  background: var(--up-soft);
+  color: var(--up);
+}
+
 .chart-body {
   padding: 4px 8px 10px;
 }

@@ -3,7 +3,7 @@
 // The terminal — a deliberately small surface: live chart and round clock,
 // the amount to bet, and the round's calls. Everything else lives elsewhere.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Clock, TriangleAlert } from "lucide-react";
+import { CandlestickChart, ChartLine, Check, Clock, TriangleAlert } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import {
   btcPrice,
@@ -26,7 +26,7 @@ import {
 } from "@/lib/kerno";
 import { indicativeQuote, quoteFpmm, type Side } from "@/lib/fpmm";
 import WindowHeader from "@/components/WindowHeader";
-import PriceChart from "@/components/PriceChart";
+import PriceChart, { type ChartMode } from "@/components/PriceChart";
 import OrderPanel from "@/components/OrderPanel";
 import RoundDock from "@/components/trade/RoundDock";
 
@@ -34,6 +34,7 @@ export default function TradePage() {
   const { connection, program } = useMemo(() => createClient(), []);
   const { wallet } = useWallet();
   const [amount, setAmount] = useState("2");
+  const [chartMode, setChartMode] = useState<ChartMode>("candles");
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [market, setMarket] = useState<MarketInfo | null>(null);
@@ -237,9 +238,33 @@ export default function TradePage() {
             </div>
           </div>
 
+          <div className="chart-tools">
+            <div className="chart-mode" role="group" aria-label="Chart style">
+              <button
+                type="button"
+                className={chartMode === "candles" ? "on" : ""}
+                aria-label="Candlestick chart"
+                aria-pressed={chartMode === "candles"}
+                onClick={() => setChartMode("candles")}
+              >
+                <CandlestickChart size={14} />
+              </button>
+              <button
+                type="button"
+                className={chartMode === "line" ? "on" : ""}
+                aria-label="Live price line"
+                aria-pressed={chartMode === "line"}
+                onClick={() => setChartMode("line")}
+              >
+                <ChartLine size={14} />
+              </button>
+            </div>
+          </div>
+
           <PriceChart
             strike={market ? btcPrice(market.openPrice, market.openExp) : null}
             price={btc}
+            mode={chartMode}
           />
         </div>
 
