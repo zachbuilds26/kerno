@@ -105,18 +105,6 @@ pub(crate) struct FillResult {
     pub treasury_fee: u64,
 }
 
-/// S3 exposure cap check: would the fill push the side it buys over
-/// `Config::exposure_cap_per_side`? `cap == 0` disables the check.
-/// (`exposure_cap_per_side` is a `Config` field — see the note on devnet's
-/// frozen layout in `docs/trading-window-policy.md` §3.4.)
-pub(crate) fn exposure_ok(config: &Config, side_shares: u64, shares: u64) -> bool {
-    if config.exposure_cap_per_side == 0 {
-        return true;
-    }
-    let new_total = side_shares.saturating_add(shares);
-    new_total <= config.exposure_cap_per_side
-}
-
 /// Shared fill engine for `buy` (user cash) and `buy_with_bonus` (credit).
 ///
 /// Fee split, FPMM quote, position bookkeeping and pool accounting — no token
@@ -159,16 +147,6 @@ pub(crate) fn apply_fill(
         side,
     )?;
     require!(shares > 0, KernoError::ZeroAmount);
-
-    // ── S3 exposure cap (per side; 0 = off) ──────────────────────────
-    let side_shares = match side {
-        Side::Up => market.up_shares,
-        Side::Down => market.down_shares,
-    };
-    require!(
-        exposure_ok(config, side_shares, shares),
-        KernoError::ExposureCapExceeded
-    );
 
     // ── Effects ────────────────────────────────────────────────────────
     if position.market == Pubkey::default() {
@@ -307,48 +285,6 @@ pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
         fill.fee_total
     );
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn test_config(cap: u64) -> Config {
-        Config {
-            authority: Pubkey::default(),
-            usdc_mint: Pubkey::default(),
-            pyth_feed_id: [0u8; 32],
-            pm_amm_program: Pubkey::default(),
-            fee_bps: 100,
-            lp_bps: 50,
-            treasury_bps: 50,
-            gas_sponsor: true,
-            bonus_amount: 100_000_000,
-            bonus_enabled: true,
-            bonus_claimed: 0,
-            bump: 0,
-            treasury_bump: 0,
-            sponsor_bump: 0,
-            bonus_vault_bump: 0,
-            windows_opened: 0,
-            exposure_cap_per_side: cap,
-        }
-    }
-
-    #[test]
-    fn exposure_cap_zero_disables() {
-        let c = test_config(0);
-        assert!(exposure_ok(&c, 1_000, u64::MAX));
-    }
-
-    #[test]
-    fn exposure_cap_rejects_over() {
-        let c = test_config(500);
-        assert!(exposure_ok(&c, 400, 100)); // 400 + 100 = 500 ≤ cap
-        assert!(!exposure_ok(&c, 400, 101)); // 501 > 500
-        assert!(!exposure_ok(&c, 501, 1)); // 502 > 500
-        assert!(!exposure_ok(&c, u64::MAX, 1)); // overflow → reject
-    }
 }
 
 /// `amount × bps / 10_000` with checked u128 math.

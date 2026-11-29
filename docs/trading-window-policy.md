@@ -80,32 +80,17 @@ construction.
   the arbitrage (see §3.4 for the S3 exposure caps that bound worst-case LP
   loss further).
 
-## 3.4 Exposure caps (S3, implemented)
+## 3.4 Exposure caps (deferred to mainnet)
 
-`Config.exposure_cap_per_side: u64` (new field on `Config`, set at
-`initialize_config`; 0 = disabled). `apply_fill` checks, for every buy
-(`buy` and `buy_with_bonus`):
+Exposure caps were designed as `Config.exposure_cap_per_side`, but adding a
+field to `Config` changes its Borsh layout. The devnet `Config` was created by
+the S2 binary and is already live, so a binary that expects the extra field
+fails with `AccountDidNotDeserialize` (3003) on **every** instruction — the
+keeper stops opening and settling rounds. The field and its checks were
+therefore removed from the devnet build; the `Config` layout is frozen at S2.
 
-```rust
-// exposure_ok: cap == 0 disables; else side_shares + shares <= cap
-require!(exposure_ok(config, side_shares, shares), KernoError::ExposureCapExceeded);
-```
-
-Semantics: `market.up_shares`/`down_shares` are per-window (each window is a
-new market), so the cap is effectively per-window: worst-case LP exposure of
-one side is hard-capped at `exposure_cap_per_side`. Unit tests cover 0=off,
-accept at cap, reject over cap (`exposure_cap_rejects_over` in `buy.rs`).
-
-Devnet note: the on-chain `Config` created by the pre-S3 program can't
-change (the layout is frozen — same `AccountDoesNotDeserialize` problem as
-with the Policy PDA), so on devnet the cap is 0 (disabled) and it activates
-at `initialize_config` on mainnet. On devnet the e2e exercises `exposure_ok`
-via the unit tests.
-
-Devnet also still runs the **S2 binary**: deploying the S3 build against the
-live `Config` made every instruction fail with `AccountDidNotDeserialize`
-(3003), so the deploy was rolled back. The S3 code is on `HEAD` and builds in
-CI; it ships to devnet only behind a fresh `Config`, i.e. on mainnet launch.
+Exposure caps can be reintroduced only alongside a fresh `Config` (mainnet
+launch), where `initialize_config` can set the cap at creation time.
 
 ## 3.3 Why the policy is a PDA, not `Config` fields
 

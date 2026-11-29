@@ -87,7 +87,7 @@ pub enum KernoError {
     InvalidCutoff,
 
     // ── Exposure caps (S3) ───────────────────────────────────────────────
-    /// S3 exposure cap: a fill would push a side over `exposure_cap_per_side`.
+    /// Reserved: a fill would push a side over an exposure cap (mainnet only).
     #[msg("Side exposure over the configured cap")]
     ExposureCapExceeded,
 }

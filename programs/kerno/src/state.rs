@@ -93,12 +93,6 @@ pub struct Config {
     pub bonus_vault_bump: u8,
     /// Number of windows opened through this config (stats for the UI).
     pub windows_opened: u64,
-    /// S3 exposure cap (optional): max outstanding shares of ONE side
-    /// across a window — `apply_fill` rejects any fill that would push a
-    /// side over the cap (`ExposureCapExceeded`). 0 = disabled. Set at
-    /// `initialize_config` (devnet's existing config can't change: the
-    /// `Config` layout is frozen there).
-    pub exposure_cap_per_side: u64,
 }
 
 impl Config {
@@ -399,7 +393,6 @@ mod tests {
             sponsor_bump: 0,
             bonus_vault_bump: 0,
             windows_opened: 0,
-            exposure_cap_per_side: 0,
         }
     }
 

@@ -74,8 +74,6 @@ pub struct InitializeConfig<'info> {
 /// * `pm_amm_program`— PREDICTSpark pm-AMM program id (zero until P1 wires it)
 /// * `gas_sponsor`   — whether the sponsor co-signs user transactions
 /// * `bonus_amount`  — USDC a fresh wallet may claim once ($100 = 100_000_000)
-/// * `exposure_cap_per_side` — S3: max outstanding shares of one side per
-///   window (0 = disabled). Set at init.
 ///
 /// The S2 late-window policy lives in its own PDA — `set_policy` (admin).
 pub fn initialize_config(
@@ -87,7 +85,6 @@ pub fn initialize_config(
     pm_amm_program: Pubkey,
     gas_sponsor: bool,
     bonus_amount: u64,
-    exposure_cap_per_side: u64,
 ) -> Result<()> {
     require!(fee_bps > 0, KernoError::ZeroFee);
     require!(
@@ -114,7 +111,6 @@ pub fn initialize_config(
     config.bonus_amount = bonus_amount;
     config.bonus_enabled = bonus_amount > 0;
     config.bonus_claimed = 0;
-    config.exposure_cap_per_side = exposure_cap_per_side;
     config.bump = ctx.bumps.config;
     config.treasury_bump = ctx.bumps.treasury;
     config.sponsor_bump = ctx.bumps.sponsor_vault;

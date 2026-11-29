@@ -307,7 +307,6 @@ async function main() {
           PublicKey.default, // pm-AMM wired in S2
           false,              // gas sponsorship: client-side (see docs/sponsorship.md); set true in the S3 wire-up
           new anchor.BN(BONUS_AMOUNT),
-          0n,                 // exposure_cap_per_side (S3; 0 = disabled — devnet's config is frozen)
         )
         .accountsStrict({
           authority: admin.publicKey,
