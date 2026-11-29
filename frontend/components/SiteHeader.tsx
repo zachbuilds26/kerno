@@ -13,7 +13,6 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import Brand from "@/components/Brand";
 import { useWallet } from "@/components/WalletProvider";
 import { shortAddress } from "@/lib/kerno";
 
@@ -65,7 +64,16 @@ export default function SiteHeader() {
     <>
       <header className="site-header">
         <div className="shell header-inner">
-          <Brand showWordmark={false} />
+          <Link href="/" className="brand" aria-label="Kerno home">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/kerno-header.png"
+              alt="Kerno"
+              width={124}
+              height={32}
+              style={{ display: "block", height: 32, width: "auto", filter: "brightness(1.35)" }}
+            />
+          </Link>
 
           {/* App navigation only — the landing page is a clean entry point. */}
           {!isLanding && (
@@ -118,7 +126,16 @@ export default function SiteHeader() {
         aria-hidden={!open}
       >
         <div className="drawer-top">
-          <Brand showWordmark={false} />
+          <Link href="/" className="brand" aria-label="Kerno home">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/kerno-header.png"
+              alt="Kerno"
+              width={124}
+              height={32}
+              style={{ display: "block", height: 32, width: "auto", filter: "brightness(1.35)" }}
+            />
+          </Link>
           <button
             type="button"
             className="burger"
