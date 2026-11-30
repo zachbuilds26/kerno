@@ -3,8 +3,7 @@
 // Positions — every prediction the connected wallet has made, with outcomes
 // and one-tap claims.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { ArrowUpRight, Layers, RefreshCw, Trophy, Wallet } from "lucide-react";
+import { Layers, Trophy, Wallet } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import {
   claim as claimTx,
@@ -74,92 +73,84 @@ export default function PositionsPage() {
   const open = rows.filter((r) => r.market.status === "open").length;
   const won = rows.filter(
     (r) =>
-      r.market.outcome === "up" && r.position.upShares > 0n ||
-      r.market.outcome === "down" && r.position.downShares > 0n,
+      (r.market.outcome === "up" && r.position.upShares > 0n) ||
+      (r.market.outcome === "down" && r.position.downShares > 0n),
   ).length;
   const claimable = rows.filter((r) => !!r.claimable && !r.position.claimed);
   const value = claimable.reduce((s, r) => s + (r.claimable?.amount ?? 0n), 0n);
 
   return (
-    <div className="app page">
-      <div className="page-head">
-        <div>
-          <div className="eyebrow"><Layers size={12} /> Your predictions</div>
-          <h1 className="page-title">Every call you made.</h1>
-          <p className="page-sub" style={{ marginTop: 10 }}>
-            Fifteen-minute Bitcoin rounds, their outcome and what each one paid.
-          </p>
+    <div className="app page pos2">
+      <div className="pos2-header">
+        <div className="pos2-heading">
+          <h1>Positions</h1>
+          <p>Fifteen-minute Bitcoin rounds, their outcome and what each one paid.</p>
+          {wallet && (
+            <span className="pos2-wallet">
+              {shortAddress(wallet.publicKey.toBase58(), 5, 5)} · Solana devnet
+            </span>
+          )}
         </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          <button className="btn btn-sm" onClick={() => setRefresh((r) => r + 1)} disabled={!wallet || loading}>
-            <RefreshCw size={12} className={loading ? "spin" : ""} /> Refresh
-          </button>
-          <Link href="/trade" className="btn btn-primary btn-sm">
-            New prediction <ArrowUpRight size={12} />
-          </Link>
+        <div className="pos2-stats">
+          <div className="pos2-stat">
+            <span className="pos2-stat-label"><Layers size={11} /> Total predictions</span>
+            <b>{rows.length}</b>
+            <small>across all rounds</small>
+          </div>
+          <div className="pos2-stat">
+            <span className="pos2-stat-label">Still open</span>
+            <b>{open}</b>
+            <small>waiting for the close</small>
+          </div>
+          <div className="pos2-stat">
+            <span className="pos2-stat-label"><Trophy size={11} /> Won</span>
+            <b className="up">{won}</b>
+            <small>settled in the money</small>
+          </div>
+          <div className="pos2-stat">
+            <span className="pos2-stat-label">Claimable</span>
+            <b>{formatUsdc(value)}</b>
+            <small>{claimable.length} ready to claim</small>
+          </div>
         </div>
       </div>
 
       {!wallet ? (
-        <div className="empty" style={{ border: "1px solid var(--line)", borderRadius: 12 }}>
+        <div className="pos2-card pos2-empty">
           <b>Connect your wallet to see your predictions.</b>
-          Nothing is uploaded — your wallet stays in control.
-          <div style={{ marginTop: 16 }}>
-            <button className="btn btn-primary btn-sm" onClick={connect}>
-              <Wallet size={13} /> Connect wallet
-            </button>
+          <span>Nothing is uploaded — your wallet stays in control.</span>
+          <button className="btn btn-primary btn-sm" onClick={connect}>
+            <Wallet size={13} /> Connect wallet
+          </button>
+        </div>
+      ) : loading ? (
+        <div className="pos2-card">
+          <div className="pos2-scroll">
+            <div className="pos2-row pos2-head">
+              <span>#</span><span>MARKET</span><span>SIDE</span>
+              <span className="pos2-col-shares r">SHARES</span>
+              <span className="pos2-col-cost r">COST</span>
+              <span className="pos2-col-status">STATUS</span>
+              <span className="r">CLAIMABLE</span><span className="r" />
+            </div>
+            <div className="pos2-body">
+              {Array.from({ length: 5 }, (_, i) => (
+                <div className="pos2-row pos2-skeleton" key={i}>
+                  <span className="sk" /><span className="sk" /><span className="sk" />
+                  <span className="pos2-col-shares sk" /><span className="pos2-col-cost sk" />
+                  <span className="pos2-col-status sk" /><span className="sk" /><span className="sk" />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
+      ) : rows.length === 0 ? (
+        <div className="pos2-card pos2-empty">
+          <b>No predictions yet.</b>
+          <span>The next Bitcoin window is always a few minutes away.</span>
+        </div>
       ) : (
-        <>
-          <div className="pf-wallet">
-            <span className="pf-avatar">{shortAddress(wallet.publicKey.toBase58(), 3, 3)}</span>
-            <div>
-              <b>{shortAddress(wallet.publicKey.toBase58(), 6, 5)}</b>
-              <span>Connected · Solana devnet</span>
-            </div>
-            <span className="badge open">Active</span>
-          </div>
-
-          <div className="sum-grid">
-            <div className="sum-card">
-              <div className="sum-head"><Layers size={12} /> Total predictions</div>
-              <div className="sum-n">{rows.length}</div>
-              <div className="sum-k">across all rounds</div>
-            </div>
-            <div className="sum-card">
-              <div className="sum-head">Still open</div>
-              <div className="sum-n">{open}</div>
-              <div className="sum-k">waiting for the close</div>
-            </div>
-            <div className="sum-card">
-              <div className="sum-head"><Trophy size={12} /> Won</div>
-              <div className="sum-n up">{won}</div>
-              <div className="sum-k">settled in the money</div>
-            </div>
-            <div className="sum-card">
-              <div className="sum-head">Claimable</div>
-              <div className="sum-n">{formatUsdc(value)}</div>
-              <div className="sum-k">{claimable.length} ready to claim</div>
-            </div>
-          </div>
-
-          {loading ? (
-            <div className="table-wrap"><div className="loading">reading your positions…</div></div>
-          ) : rows.length === 0 ? (
-            <div className="empty" style={{ border: "1px solid var(--line)", borderRadius: 12 }}>
-              <b>No predictions yet.</b>
-              The next Bitcoin window is always a few minutes away.
-              <div style={{ marginTop: 14 }}>
-                <Link href="/trade" className="btn btn-primary btn-sm">
-                  Make your first call <ArrowUpRight size={11} />
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <PositionsPanel rows={rows} onClaim={handleClaim} busy={busy} />
-          )}
-        </>
+        <PositionsPanel rows={rows} onClaim={handleClaim} busy={busy} />
       )}
     </div>
   );

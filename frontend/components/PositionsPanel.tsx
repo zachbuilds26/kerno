@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { ClaimInfo, MarketInfo, PositionInfo } from "@/lib/kerno";
+import type { ClaimInfo, MarketInfo, PositionInfo } from "@/lib/kerno";
 import { formatShares, formatUsdc } from "@/lib/fpmm";
 
 export interface PositionRow {
@@ -15,16 +15,14 @@ const win = (m: MarketInfo) =>
     timeZone: "UTC",
   });
 
-function outcomeBadge(m: MarketInfo) {
+function status(m: MarketInfo) {
   if (m.status !== "settled") return <span className="badge open">Open</span>;
-  if (m.outcome === "up")
-    return <span className="badge settled-up">Up</span>;
-  if (m.outcome === "down")
-    return <span className="badge settled-down">Down</span>;
+  if (m.outcome === "up") return <span className="badge settled-up">Up</span>;
+  if (m.outcome === "down") return <span className="badge settled-down">Down</span>;
   return <span className="badge">Push</span>;
 }
 
-/** A table of the user's positions, one row per round, with a claim action. */
+/** Card of the wallet's calls, one row per round, with a claim action. */
 export default function PositionsPanel({
   rows,
   onClaim,
@@ -35,72 +33,70 @@ export default function PositionsPanel({
   busy?: boolean;
 }) {
   return (
-    <div className="table-wrap">
-      <div className="table-top">
-        <span className="card-title">Your calls</span>
-        <span className="mini">{rows.length} position{rows.length === 1 ? "" : "s"}</span>
-      </div>
-      <div className="table-scroll">
-        <table className="tbl">
-          <thead>
-            <tr>
-              <th>Round closes</th>
-              <th>Side</th>
-              <th className="r">Shares</th>
-              <th className="r">Cost</th>
-              <th>Outcome</th>
-              <th className="r">Claimable</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ market, position, claimable }) => {
-              const up = position.upShares > 0n;
-              const shares = up ? position.upShares : position.downShares;
-              const cost = position.upCost + position.downCost;
-              return (
-                <tr key={market.windowId.toString()}>
-                  <td className="strong">
-                    {win(market)} UTC
-                    <span className="mono-dim"> · {market.windowId.toString().slice(-6)}</span>
-                  </td>
-                  <td>
-                    {up ? (
-                      <span className="badge settled-up">
-                        <ArrowUp size={11} strokeWidth={2.8} /> Up
-                      </span>
-                    ) : (
-                      <span className="badge settled-down">
-                        <ArrowDown size={11} strokeWidth={2.8} /> Down
-                      </span>
-                    )}
-                  </td>
-                  <td className="r">{formatShares(shares)}</td>
-                  <td className="r">{formatUsdc(cost)}</td>
-                  <td>{outcomeBadge(market)}</td>
-                  <td className="r strong">
-                    {claimable ? formatUsdc(claimable.amount) : "—"}
-                  </td>
-                  <td className="r">
-                    {position.claimed ? (
-                      <span className="mini">claimed</span>
-                    ) : claimable ? (
-                      <button
-                        className="btn btn-sm btn-primary"
-                        disabled={busy}
-                        onClick={() => onClaim(market)}
-                      >
-                        Claim
-                      </button>
-                    ) : (
-                      <span className="mini">—</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+    <div className="pos2-card">
+      <div className="pos2-scroll">
+        <div className="pos2-row pos2-head">
+          <span>#</span>
+          <span>MARKET</span>
+          <span>SIDE</span>
+          <span className="pos2-col-shares r">SHARES</span>
+          <span className="pos2-col-cost r">COST</span>
+          <span className="pos2-col-status">STATUS</span>
+          <span className="r">CLAIMABLE</span>
+          <span className="r" />
+        </div>
+
+        <div className="pos2-body">
+          {rows.map(({ market, position, claimable }, i) => {
+            const up = position.upShares > 0n;
+            const shares = up ? position.upShares : position.downShares;
+            const cost = position.upCost + position.downCost;
+            return (
+              <div className="pos2-row pos2-trader" key={market.windowId.toString()}>
+                <span className="pos2-rank">{i + 1}</span>
+                <span className="pos2-market">
+                  <span className="pos2-token" aria-hidden="true">₿</span>
+                  <span className="pos2-market-name">
+                    BTC · {win(market)} UTC
+                    <small>window {market.windowId.toString().slice(-6)}</small>
+                  </span>
+                </span>
+                <span className="pos2-side">
+                  {up ? (
+                    <span className="badge settled-up">
+                      <ArrowUp size={11} strokeWidth={2.8} /> Up
+                    </span>
+                  ) : (
+                    <span className="badge settled-down">
+                      <ArrowDown size={11} strokeWidth={2.8} /> Down
+                    </span>
+                  )}
+                </span>
+                <span className="pos2-col-shares pos2-cell r">{formatShares(shares)}</span>
+                <span className="pos2-col-cost pos2-cell r">{formatUsdc(cost)}</span>
+                <span className="pos2-col-status">{status(market)}</span>
+                <span className="pos2-cell r pos2-claimable">
+                  {claimable ? formatUsdc(claimable.amount) : "—"}
+                </span>
+                <span className="r pos2-action">
+                  {position.claimed ? (
+                    <span className="mini">claimed</span>
+                  ) : claimable ? (
+                    <button
+                      className="btn btn-sm btn-primary"
+                      disabled={busy}
+                      onClick={() => onClaim(market)}
+                    >
+                      Claim
+                    </button>
+                  ) : (
+                    <span className="mini">—</span>
+                  )}
+                </span>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
