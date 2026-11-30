@@ -21,6 +21,15 @@
   font-display: swap;
 }
 
+/* Variable display serif for large headings. Body/small text stays Space Grotesk. */
+@font-face {
+  font-family: "Fraunces";
+  src: url("/fonts/fraunces-latin-variable.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
 
@@ -55,6 +64,7 @@
   --font-space: "Space Grotesk", system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, monospace;
   --font-serif: var(--font-instrument), "Instrument Serif", Georgia, serif;
+  --font-display: "Fraunces", Georgia, serif;
 
   --r: 10px;
   --r-lg: 16px;

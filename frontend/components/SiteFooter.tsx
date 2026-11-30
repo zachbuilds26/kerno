@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowUpRight } from "lucide-react";
 import Brand from "@/components/Brand";
 
@@ -35,6 +38,9 @@ const COLS = [
 ] as const;
 
 export default function SiteFooter() {
+  const pathname = usePathname();
+  // The landing page is being rebuilt from scratch — keep only the header.
+  if (pathname === "/") return null;
   return (
     <footer className="site-footer">
       <div className="shell">
