@@ -39,40 +39,44 @@ export default function HeroBackdrop() {
       ctx.clearRect(0, 0, width, height);
 
       const mobile = width < 768;
+      // Desktop: beams rise from the left. Mobile: from the lower right.
+      const regionStart = mobile ? width * 0.26 : width * 0.02;
+      const regionEnd = mobile ? width * 1.02 : width * 0.62;
+      const peak = mobile ? width * 0.82 : width * 0.22;
+      const topBase = height * (mobile ? 0.4 : 0.36);
+
       const glow = ctx.createRadialGradient(
-        width / 2,
-        height * 1.02,
+        peak,
+        height * 0.98,
         0,
-        width / 2,
-        height * 1.02,
-        mobile ? width * 0.95 : width * 0.55,
+        peak,
+        height * 0.98,
+        mobile ? width * 0.62 : width * 0.42,
       );
-      glow.addColorStop(0, mobile ? "rgba(33,210,237,0.24)" : "rgba(33,210,237,0.07)");
-      glow.addColorStop(0.55, mobile ? "rgba(33,210,237,0.09)" : "rgba(33,210,237,0.02)");
+      glow.addColorStop(0, mobile ? "rgba(33,210,237,0.22)" : "rgba(33,210,237,0.15)");
+      glow.addColorStop(0.5, mobile ? "rgba(33,210,237,0.08)" : "rgba(33,210,237,0.05)");
       glow.addColorStop(1, "rgba(33,210,237,0)");
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, width, height);
 
-      const step = mobile ? 9 : 16;
+      const sweep = regionStart + ((t * (mobile ? 90 : 120)) % (regionEnd - regionStart));
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      const sweep = ((t * (mobile ? 130 : 70)) % (width + 240)) - 120;
-      for (let x = -step; x < width + step; x += step) {
-        const phase = x * 0.017 + t * 1.8;
-        const wave = (Math.sin(phase) + Math.sin(phase * 0.53 + 1.7)) * 0.5;
-        const beamHeight = height * (mobile ? 0.78 : 0.5) * (0.45 + 0.55 * (wave + 1) / 2);
-        const top = height - beamHeight;
-        const highlight = Math.exp(-((x - sweep) ** 2) / (2 * 70 * 70));
-        const alpha =
-          (mobile ? 0.2 : 0.06) *
-          (0.35 + 0.65 * (wave + 1) / 2) *
-          (1 + 1.3 * highlight);
+      for (let x = regionStart; x < regionEnd; x += 7) {
+        const dx = (x - peak) / (mobile ? width * 0.28 : width * 0.22);
+        const envelope = Math.exp(-dx * dx * 1.1);
+        if (envelope < 0.02) continue;
+        const phase = x * 0.045 + t * 2.2;
+        const flicker = 0.55 + 0.45 * Math.sin(phase) * Math.sin(phase * 0.37 + 1.1);
+        const top = topBase + Math.sin(phase * 0.7) * height * 0.05 + (1 - envelope) * height * 0.12;
+        const boost = Math.exp(-((x - sweep) ** 2) / (2 * 55 * 55));
+        const alpha = (mobile ? 0.34 : 0.26) * envelope * flicker * (0.85 + 0.9 * boost);
         const grad = ctx.createLinearGradient(0, top, 0, height);
         grad.addColorStop(0, "rgba(33,210,237,0)");
-        grad.addColorStop(0.65, `rgba(33,210,237,${alpha * 0.45})`);
+        grad.addColorStop(0.45, `rgba(33,210,237,${alpha * 0.35})`);
         grad.addColorStop(1, `rgba(33,210,237,${alpha})`);
         ctx.fillStyle = grad;
-        ctx.fillRect(x, top, mobile ? 4 : 2, beamHeight);
+        ctx.fillRect(x, top, 2, height - top);
       }
       ctx.restore();
 

@@ -11,14 +11,18 @@ import {
 import {
   connectWallet,
   getProvider,
+  listWallets,
   type ConnectedWallet,
+  type WalletOption,
 } from "@/lib/walletConnect";
 
 type Ctx = {
   wallet: ConnectedWallet | null;
   connecting: boolean;
   available: boolean;
+  wallets: WalletOption[];
   connect: () => Promise<void>;
+  connectWith: (id: string) => Promise<void>;
   disconnect: () => Promise<void>;
 };
 
@@ -26,7 +30,9 @@ const WalletContext = createContext<Ctx>({
   wallet: null,
   connecting: false,
   available: false,
+  wallets: [],
   connect: async () => {},
+  connectWith: async () => {},
   disconnect: async () => {},
 });
 
@@ -34,10 +40,12 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [wallet, setWallet] = useState<ConnectedWallet | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [available, setAvailable] = useState(false);
+  const [wallets, setWallets] = useState<WalletOption[]>([]);
 
   useEffect(() => {
     let alive = true;
     setAvailable(!!getProvider());
+    setWallets(listWallets());
     // Silent reconnect if the user already approved this site. A user
     // clicking Connect while this runs wins: both paths set the same state.
     connectWallet(true)
@@ -83,6 +91,18 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const connectWith = useCallback(async (id: string) => {
+    const option = listWallets().find((w) => w.id === id);
+    if (!option) throw new Error("Wallet not found on this device");
+    setConnecting(true);
+    try {
+      const w = await connectWallet(false, option.provider);
+      if (w) setWallet(w);
+    } finally {
+      setConnecting(false);
+    }
+  }, []);
+
   const disconnect = useCallback(async () => {
     try {
       await wallet?.disconnect();
@@ -92,8 +112,8 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, [wallet]);
 
   const value = useMemo(
-    () => ({ wallet, connecting, available, connect, disconnect }),
-    [wallet, connecting, available, connect, disconnect],
+    () => ({ wallet, connecting, available, wallets, connect, connectWith, disconnect }),
+    [wallet, connecting, available, wallets, connect, connectWith, disconnect],
   );
 
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;

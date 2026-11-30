@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
+import WalletPicker from "@/components/WalletPicker";
 import { shortAddress } from "@/lib/kerno";
 
 const LINKS = [
@@ -26,8 +27,9 @@ const LINKS = [
 export default function SiteHeader() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const isLanding = pathname === "/";
-  const { wallet, connect, disconnect } = useWallet();
+  const { wallet, disconnect } = useWallet();
 
   const connectButton = wallet ? (
     <button
@@ -39,7 +41,11 @@ export default function SiteHeader() {
       <Wallet size={13} strokeWidth={2.4} /> {shortAddress(wallet.publicKey.toBase58(), 4, 4)}
     </button>
   ) : (
-    <button type="button" className="btn-launch btn-connect" onClick={connect}>
+    <button
+      type="button"
+      className="btn-launch btn-connect"
+      onClick={() => setPickerOpen(true)}
+    >
       <Wallet size={13} strokeWidth={2.4} /> Connect
     </button>
   );
@@ -176,8 +182,10 @@ export default function SiteHeader() {
             }}
             onClick={() => {
               if (wallet) disconnect();
-              else connect();
-              setOpen(false);
+              else {
+                setOpen(false);
+                setPickerOpen(true);
+              }
             }}
           >
             <Wallet size={14} /> {wallet ? "Disconnect" : "Connect"}
@@ -187,6 +195,8 @@ export default function SiteHeader() {
           </p>
         </div>
       </aside>
+
+      <WalletPicker open={pickerOpen} onClose={() => setPickerOpen(false)} />
     </>
   );
 }

@@ -2458,6 +2458,14 @@ select {
 .ps-success-sub { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
 .ps-success .cta-predict { width: 100%; margin-top: 12px; }
 .ps-error { margin: 8px 0 0; font-family: var(--font-mono); font-size: 11px; color: var(--down); }
+.wallet-picker { width: 100%; max-width: 380px; }
+.wp-sub { margin: 0 0 12px; font-family: var(--font-space); font-size: 12px; color: var(--muted); }
+.wp-list { display: flex; flex-direction: column; gap: 8px; }
+.wp-item { display: flex; align-items: center; gap: 12px; width: 100%; height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(244, 241, 234, 0.02); color: var(--ink); font-family: var(--font-space); font-size: 14px; cursor: pointer; }
+.wp-item:hover { border-color: var(--up-line); background: var(--up-soft); }
+.wp-item:disabled { opacity: 0.6; cursor: default; }
+.wp-ico { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; background: var(--up-soft); color: var(--up); }
+.wp-empty { font-family: var(--font-space); font-size: 12px; line-height: 1.5; color: var(--muted); }
 .ps-back { display: none; align-items: center; justify-content: center; margin-right: 6px; padding: 0; }
 .ps-market { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-family: var(--font-sans); font-size: 13px; }
 .ps-row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line-soft); font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
@@ -4449,7 +4457,7 @@ details.dev[open] > summary {
   justify-content: center;
   height: 44px;
   padding: 0 22px;
-  border-radius: 999px;
+  border-radius: 10px;
   font-family: var(--font-space);
   font-size: 15px;
   font-weight: 500;
@@ -4458,12 +4466,14 @@ details.dev[open] > summary {
 }
 
 .hero-btn.primary {
+  min-width: 136px;
   background: var(--cream);
   color: var(--on-cream);
   border: 1px solid var(--cream);
 }
 
 .hero-btn.secondary {
+  min-width: 112px;
   background: rgba(244, 241, 234, 0.02);
   color: var(--ink);
   border: 1px solid var(--line-strong);
@@ -4478,22 +4488,131 @@ details.dev[open] > summary {
     padding: 60px 18px 80px;
   }
   .hero-title {
-    font-size: 38px;
+    margin-top: 14px;
+    font-size: 41px;
     letter-spacing: -0.035em;
-    line-height: 1.08;
-    max-width: 360px;
+    line-height: 1.18;
+    max-width: 342px;
   }
   .hero-sub {
     font-size: 16px;
     line-height: 1.45;
-    max-width: 340px;
+    max-width: 342px;
   }
   .hero-actions {
-    gap: 10px;
+    gap: 12px;
+    margin-top: 32px;
   }
   .hero-btn {
-    height: 42px;
+    height: 44px;
     padding: 0 18px;
     font-size: 14px;
+  }
+}
+
+/* ── powered-by marquee ───────────────────────────────────────────────── */
+.powered {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  overflow: hidden;
+  padding: 96px 40px;
+  background: #0d0d0f;
+}
+
+.powered-label {
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-space);
+  font-size: 18px;
+  font-weight: 400;
+  color: #b0b0b0;
+}
+
+.logo-row {
+  overflow: hidden;
+  width: 100%;
+}
+
+.logo-track {
+  display: flex;
+  width: max-content;
+  animation: none;
+}
+
+.logo-row.reverse .logo-track {
+  animation-direction: reverse;
+}
+
+.logo-group {
+  display: flex;
+  align-items: center;
+  gap: 64px;
+  padding-right: 64px;
+}
+
+/* Desktop rows are static; only the duplicate copy exists for mobile loops. */
+.logo-group:nth-child(2) {
+  display: none;
+}
+
+.logo-item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+}
+
+.logo-item img {
+  height: 22px;
+  width: auto;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+  opacity: 0.88;
+}
+
+.logo-item span {
+  font-family: var(--font-space);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+@keyframes logo-scroll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-track {
+    animation: none;
+  }
+}
+
+@media (max-width: 767px) {
+  .powered {
+    gap: 24px;
+    padding: 64px 18px;
+  }
+  .powered-label {
+    font-size: 15px;
+  }
+  .logo-track {
+    animation: logo-scroll 34s linear infinite;
+  }
+  .logo-group:nth-child(2) {
+    display: flex;
+  }
+  .logo-group {
+    gap: 32px;
+    padding-right: 32px;
+  }
+  .logo-item img {
+    height: 20px;
+  }
+  .logo-item span {
+    font-size: 15px;
   }
 }

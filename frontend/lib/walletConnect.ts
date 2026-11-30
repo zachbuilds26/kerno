@@ -49,10 +49,29 @@ export function hasWallet(): boolean {
   return !!getProvider();
 }
 
+export type WalletOption = { id: string; name: string; provider: WalletProvider };
+
+/** Detected injected Solana wallets, in a stable display order. */
+export function listWallets(): WalletOption[] {
+  if (typeof window === "undefined") return [];
+  const out: WalletOption[] = [];
+  const push = (id: string, name: string, provider?: WalletProvider | null) => {
+    if (provider && !out.some((o) => o.provider === provider)) {
+      out.push({ id, name, provider });
+    }
+  };
+  push("phantom", "Phantom", window.solana?.isPhantom ? window.solana : null);
+  push("solflare", "Solflare", window.solflare);
+  push("backpack", "Backpack", window.backpack);
+  push("solana", "Solana Wallet", window.solana);
+  return out;
+}
+
 export async function connectWallet(
   onlyIfTrusted = false,
+  selected?: WalletProvider,
 ): Promise<ConnectedWallet | null> {
-  const provider = getProvider();
+  const provider = selected ?? getProvider();
   if (!provider) return null;
   try {
     const res = await provider.connect(onlyIfTrusted ? { onlyIfTrusted: true } : undefined);

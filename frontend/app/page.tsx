@@ -1,9 +1,11 @@
 import Link from "next/link";
 import HeroBackdrop from "@/components/HeroBackdrop";
+import PoweredBy from "@/components/PoweredBy";
 
 export default function HomePage() {
   return (
-    <div className="landing-hero">
+    <>
+      <div className="landing-hero">
       <HeroBackdrop />
       <div className="hero-noise" aria-hidden="true" />
       <div className="hero-inner">
@@ -32,6 +34,8 @@ export default function HomePage() {
           </Link>
         </div>
       </div>
-    </div>
+      </div>
+      <PoweredBy />
+    </>
   );
 }
