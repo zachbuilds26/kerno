@@ -25,6 +25,7 @@ function PanelBody({
   quote,
   market,
   busy,
+  insufficient,
 }: {
   side: Side;
   setSide: (s: Side) => void;
@@ -41,8 +42,10 @@ function PanelBody({
   quote: Quote;
   market: { isOpen: boolean } | null;
   busy: boolean;
+  insufficient: boolean;
 }) {
-  const payout = quote ? (side === "up" ? quote.up : quote.down) : null;
+  const open = !!market?.isOpen;
+  const payout = quote && open ? (side === "up" ? quote.up : quote.down) : null;
   return (
     <>
       <div className="oc-head">
@@ -64,7 +67,7 @@ function PanelBody({
         </button>
         <button
           type="button"
-          className={side === "down" ? "on" : ""}
+          className={`down${side === "down" ? " on" : ""}`}
           onClick={() => setSide("down")}
         >
           Lower <small>{downCents}¢</small>
@@ -75,10 +78,14 @@ function PanelBody({
         <span>Payout</span>
         <b>{payout ? formatUsdc(payout) : "—"}</b>
       </div>
+      {!open && (
+        <div className="oc-closed">Market closed · next round opens shortly</div>
+      )}
       <div className="oc-input-row">
         <span>$</span>
         <input
           className="oc-input"
+          disabled={!open}
           inputMode="decimal"
           value={amount}
           onChange={(e) =>
@@ -96,7 +103,7 @@ function PanelBody({
 
       <div className="oc-quick">
         {QUICK.map((q) => (
-          <button key={q} type="button" onClick={() => pick(q)}>
+          <button key={q} type="button" disabled={!open} onClick={() => pick(q)}>
             {q === "MAX" ? "Max" : `+$${q}`}
           </button>
         ))}
@@ -109,10 +116,10 @@ function PanelBody({
       <button
         type="button"
         className="cta-predict"
-        disabled={busy || !market?.isOpen}
+        disabled={busy || !open || insufficient}
         onClick={onPredict}
       >
-        Predict
+        {insufficient ? "Insufficient balance" : "Predict"}
       </button>
 
       <div className="order-foot">
@@ -240,6 +247,7 @@ export default function OrderPanel({
       quote={quote}
       market={market}
       busy={busy}
+      insufficient={insufficient}
     />
   );
 
@@ -250,7 +258,8 @@ export default function OrderPanel({
       <div className="mobile-trade-bar">
         <button
           type="button"
-          className="mtb-up"
+          className={`mtb-up${side === "up" ? " on" : ""}`}
+          disabled={!market?.isOpen}
           onClick={() => {
             setSide("up");
             setSheet("order");
@@ -260,7 +269,8 @@ export default function OrderPanel({
         </button>
         <button
           type="button"
-          className="mtb-down"
+          className={`mtb-down${side === "down" ? " on" : ""}`}
+          disabled={!market?.isOpen}
           onClick={() => {
             setSide("down");
             setSheet("order");

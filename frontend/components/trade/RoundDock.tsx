@@ -4,7 +4,7 @@
 // every call placed, your own calls, the last few settled rounds, and the
 // biggest wallets in this round.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Equal } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Equal, X } from "lucide-react";
 import {
   createClient,
   formatBtc,
@@ -65,7 +65,7 @@ export default function RoundDock({
   market: MarketInfo | null;
   position: PositionInfo | null;
   claimable: ClaimInfo | null;
-  onClaim: () => void;
+  onClaim: () => Promise<boolean>;
   busy: boolean;
 }) {
   const { program } = useMemo(() => createClient(), []);
@@ -73,6 +73,10 @@ export default function RoundDock({
   const [calls, setCalls] = useState<PositionInfo[]>([]);
   const [recent, setRecent] = useState<MarketInfo[]>([]);
   const [loading, setLoading] = useState(true);
+  const [claimOpen, setClaimOpen] = useState(false);
+  const [claimed, setClaimed] = useState(false);
+  const [claiming, setClaiming] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
   // The page re-reads the market every 15s and hands us a fresh object. Keying
   // on the identity would re-fetch (and flash "reading the round…") constantly.
   const marketRef = useRef(market);
@@ -134,6 +138,21 @@ export default function RoundDock({
           </button>
         ))}
       </div>
+
+      {claimable && (
+        <button
+          type="button"
+          className="dock-claim"
+          disabled={busy}
+          onClick={() => {
+            setClaimOpen(true);
+            setClaimed(false);
+            setClaimError(null);
+          }}
+        >
+          Claim {formatUsdc(claimable.amount)}
+        </button>
+      )}
 
       <div className="dock-body">
         {!loading && tab === "all" && (
@@ -202,6 +221,68 @@ export default function RoundDock({
         )}
 
       </div>
+
+      {claimOpen && (
+        <div className="predict-scrim" onClick={() => setClaimOpen(false)}>
+          <div
+            className="predict-sheet claim-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label={claimed ? "Claim successful" : "Claim your winnings"}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ps-head">
+              <b>{claimed ? "Claim successful" : "Claim your winnings"}</b>
+              <button type="button" aria-label="Close" onClick={() => setClaimOpen(false)}>
+                <X size={18} />
+              </button>
+            </div>
+            {claimed ? (
+              <div className="cl-success">
+                <span className="cl-check">
+                  <Check size={34} strokeWidth={3} />
+                </span>
+                <b>Claim successful</b>
+                <span>{formatUsdc(claimable?.amount ?? 0n)} is on its way to your wallet.</span>
+                <button
+                  type="button"
+                  className="cta-predict"
+                  onClick={() => setClaimOpen(false)}
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <div className="cl-confirm">
+                <span className="cl-lead">You won</span>
+                <span className="cl-amount">{formatUsdc(claimable?.amount ?? 0n)}</span>
+                <p className="cl-copy">Claim to send the payout to your wallet in USDC.</p>
+                {claimError && <div className="ps-error">{claimError}</div>}
+                <button
+                  type="button"
+                  className="cta-predict"
+                  disabled={claiming || busy}
+                  onClick={async () => {
+                    setClaiming(true);
+                    setClaimError(null);
+                    try {
+                      const ok = await onClaim();
+                      if (ok) setClaimed(true);
+                      else setClaimError("Claim failed. Please try again.");
+                    } catch {
+                      setClaimError("Claim failed. Please try again.");
+                    } finally {
+                      setClaiming(false);
+                    }
+                  }}
+                >
+                  {claiming ? "Claiming…" : "Claim"}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -11,7 +11,7 @@ export default function WindowHeader({
 }) {
   const settled = info.status !== "open";
   const strike = info.openPrice > 0n ? formatBtc(info.openPrice, info.openExp) : null;
-  const question = strike ? `at or above ${strike}?` : "up or down?";
+  const question = strike ? `above or below ${strike}?` : "up or down?";
 
   const fmt = (epoch: number) =>
     new Date(epoch * 1000).toLocaleTimeString("en-GB", {
@@ -44,8 +44,12 @@ export default function WindowHeader({
           Window {info.windowId.toString()}
         </div>
 
-        <h1>
-          Bitcoin <em>{question}</em>
+        <h1 className="market-question">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/btc-mark.svg" alt="" width={28} height={28} />
+          <span>
+            Bitcoin <em>{question}</em>
+          </span>
         </h1>
 
         <div className="head-meta">

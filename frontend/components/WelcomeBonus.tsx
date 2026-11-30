@@ -25,13 +25,17 @@ export default function WelcomeBonus() {
         </div>
         <div className="wb-center">
           <span className="wb-lead">You just got</span>
-          <span className="wb-amount">$100</span>
-          <span className="wb-unit">USDC</span>
+          <span className="wb-amount">
+            $100 <span className="wb-unit">USDC</span>
+          </span>
         </div>
         <p className="wb-copy">
           Real devnet USDC in your wallet — not credit. Deposit it, withdraw it,
           or put it on a Bitcoin round. Gas is always on us.
         </p>
+        <button type="button" className="cta-predict wb-got-it" onClick={closeWelcome}>
+          Got it
+        </button>
       </div>
     </div>
   );

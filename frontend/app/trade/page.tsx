@@ -165,15 +165,15 @@ export default function TradePage() {
     }
   };
 
-  const handleClaim = async () => {
-    if (!user || !market) return;
+  const handleClaim = async (): Promise<boolean> => {
+    if (!user || !market) return false;
     setBusy(true);
     try {
-      const sig = await claimTx(program, connection, user, market.market, null);
-      setNotice({ kind: "ok", text: `Claimed · ${sig.slice(0, 8)}…` });
-      await load();
-    } catch (e) {
-      setNotice({ kind: "err", text: String((e as Error)?.message ?? e) });
+      await claimTx(program, connection, user, market.market, null);
+      void load();
+      return true;
+    } catch {
+      return false;
     } finally {
       setBusy(false);
     }
@@ -274,7 +274,7 @@ export default function TradePage() {
             balance={balance}
             title={
               strikePrice != null
-                ? `Bitcoin at or above ${priceLabel}?`
+                ? `Bitcoin above or below ${priceLabel}?`
                 : "Bitcoin up or down?"
             }
             subtitle={
