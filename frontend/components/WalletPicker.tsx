@@ -57,25 +57,41 @@ export default function WalletPicker({
           </button>
         </div>
         <p className="wp-sub">Choose a Solana wallet to continue.</p>
-        <div className="wp-list">
+        <div className="wp-rows">
           {WALLETS.map((w) => {
             const found = detected(w.id);
             return (
               <button
                 type="button"
-                className={`wp-item${found ? "" : " missing"}`}
+                className={`ps-row wp-row${found ? "" : " missing"}`}
                 key={w.id}
                 disabled={connecting}
                 onClick={() => choose(w.id, w.name)}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={w.logo} alt="" width={28} height={28} />
-                <span className="wp-name">{w.name}</span>
-                <span className="wp-state">{found ? "Detected" : "Not installed"}</span>
+                <span className="wp-left">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={w.logo} alt="" width={22} height={22} />
+                  <span>{w.name}</span>
+                </span>
+                <b className={found ? "up" : ""}>
+                  {found ? "Detected" : "Not installed"}
+                </b>
               </button>
             );
           })}
         </div>
+        <button
+          type="button"
+          className="cta-predict"
+          disabled={connecting}
+          onClick={() => {
+            const first = WALLETS.find((w) => detected(w.id));
+            if (first) choose(first.id, first.name);
+            else setError("No Solana wallet detected on this device.");
+          }}
+        >
+          {connecting ? "Connecting…" : "Connect wallet"}
+        </button>
         {error && <div className="ps-error">{error}</div>}
       </div>
     </div>
