@@ -2461,11 +2461,14 @@ select {
 .wallet-picker { width: 100%; max-width: 380px; }
 .wp-sub { margin: 0 0 12px; font-family: var(--font-space); font-size: 12px; color: var(--muted); }
 .wp-list { display: flex; flex-direction: column; gap: 8px; }
-.wp-item { display: flex; align-items: center; gap: 12px; width: 100%; height: 48px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(244, 241, 234, 0.02); color: var(--ink); font-family: var(--font-space); font-size: 14px; cursor: pointer; }
+.wp-item { display: flex; align-items: center; gap: 12px; width: 100%; height: 56px; padding: 0 12px; border: 1px solid var(--line); border-radius: 10px; background: rgba(244, 241, 234, 0.02); color: var(--ink); font-family: var(--font-space); font-size: 14px; cursor: pointer; }
 .wp-item:hover { border-color: var(--up-line); background: var(--up-soft); }
-.wp-item:disabled { opacity: 0.6; cursor: default; }
-.wp-ico { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; background: var(--up-soft); color: var(--up); }
-.wp-empty { font-family: var(--font-space); font-size: 12px; line-height: 1.5; color: var(--muted); }
+.wp-item:disabled { opacity: 0.55; cursor: default; }
+.wp-item img { display: block; width: 28px; height: 28px; object-fit: contain; flex: none; }
+.wp-name { flex: 1; text-align: left; font-weight: 500; }
+.wp-state { font-size: 10px; color: var(--muted); }
+.wp-item.missing { opacity: 0.55; }
+.wp-item.missing .wp-state { color: var(--faint); }
 .ps-back { display: none; align-items: center; justify-content: center; margin-right: 6px; padding: 0; }
 .ps-market { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-family: var(--font-sans); font-size: 13px; }
 .ps-row { display: flex; justify-content: space-between; padding: 9px 0; border-bottom: 1px solid var(--line-soft); font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
@@ -4501,7 +4504,7 @@ details.dev[open] > summary {
   }
   .hero-actions {
     gap: 12px;
-    margin-top: 32px;
+    margin-top: 36px;
   }
   .hero-btn {
     height: 44px;

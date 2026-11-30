@@ -22,6 +22,8 @@ declare global {
     solana?: WalletProvider;
     solflare?: WalletProvider;
     backpack?: WalletProvider;
+    okxwallet?: { solana?: WalletProvider } & WalletProvider;
+    okx?: { solana?: WalletProvider } & WalletProvider;
   }
 }
 
@@ -42,7 +44,14 @@ function asPublicKey(key: WalletProvider["publicKey"]): PublicKey {
 
 export function getProvider(): WalletProvider | null {
   if (typeof window === "undefined") return null;
-  return window.solana ?? window.solflare ?? window.backpack ?? null;
+  return (
+    window.solana ??
+    window.solflare ??
+    window.backpack ??
+    window.okxwallet?.solana ??
+    window.okx?.solana ??
+    null
+  );
 }
 
 export function hasWallet(): boolean {
@@ -63,6 +72,7 @@ export function listWallets(): WalletOption[] {
   push("phantom", "Phantom", window.solana?.isPhantom ? window.solana : null);
   push("solflare", "Solflare", window.solflare);
   push("backpack", "Backpack", window.backpack);
+  push("okx", "OKX Wallet", window.okxwallet?.solana ?? window.okx?.solana);
   push("solana", "Solana Wallet", window.solana);
   return out;
 }
