@@ -651,16 +651,6 @@ select {
   color: var(--ink);
 }
 
-.nav-link.active::after {
-  content: "";
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: 0;
-  height: 1px;
-  background: var(--up);
-}
-
 .header-right {
   display: flex;
   align-items: center;
@@ -829,6 +819,14 @@ select {
 
 .bottom-link.active {
   color: var(--up);
+  border: 0;
+  background: none;
+  box-shadow: none;
+  outline: none;
+}
+.bottom-link.active::after,
+.bottom-link.active::before {
+  display: none;
 }
 
 /* ── landing: hero ──────────────────────────────────────────────────────── */
