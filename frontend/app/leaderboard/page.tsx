@@ -86,16 +86,6 @@ export default function LeaderboardPage() {
     return [...byUser.values()];
   }, [positions, markets]);
 
-  const totals = useMemo(
-    () => ({
-      volume: rows.reduce((s, r) => s + r.volume, 0n),
-      calls: rows.reduce((s, r) => s + r.calls, 0),
-      wins: rows.reduce((s, r) => s + r.wins, 0),
-      pnl: rows.reduce((s, r) => s + r.pnl, 0n),
-    }),
-    [rows],
-  );
-
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows
@@ -147,31 +137,6 @@ export default function LeaderboardPage() {
         placeholder="Search address..."
         aria-label="Search address"
       />
-
-      <div className="lb2-sums">
-        <div className="lb2-sum">
-          <div className="lb2-sum-label">Traders ranked</div>
-          <div className="lb2-sum-value">{rows.length}</div>
-          <div className="lb2-sum-k">wallets with at least one call</div>
-        </div>
-        <div className="lb2-sum">
-          <div className="lb2-sum-label">Total volume</div>
-          <div className="lb2-sum-value">{formatUsdc(totals.volume)}</div>
-          <div className="lb2-sum-k">USDC committed across all rounds</div>
-        </div>
-        <div className="lb2-sum">
-          <div className="lb2-sum-label">Calls made</div>
-          <div className="lb2-sum-value">{totals.calls}</div>
-          <div className="lb2-sum-k">{totals.wins} settled in the money</div>
-        </div>
-        <div className="lb2-sum">
-          <div className="lb2-sum-label">Realized PnL</div>
-          <div className={`lb2-sum-value ${totals.pnl >= 0n ? "up" : "down"}`}>
-            {formatUsdc(totals.pnl)}
-          </div>
-          <div className="lb2-sum-k">including bet-only credit stakes</div>
-        </div>
-      </div>
 
       <div className="lb2-table">
         <div className="lb2-scroll">

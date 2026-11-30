@@ -5005,56 +5005,16 @@ details.dev[open] > summary {
   color: #f0f0f1;
 }
 
-.lb2-cell.up,
-.lb2-sum-value.up {
+.lb2-cell.up {
   color: var(--up) !important;
 }
 
-.lb2-cell.down,
-.lb2-sum-value.down {
+.lb2-cell.down {
   color: var(--down) !important;
 }
 
 .lb2-leader {
   color: var(--up);
-}
-
-.lb2-sums {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin-top: 24px;
-}
-
-.lb2-sum {
-  padding: 14px 16px;
-  border: 1px solid #1d1d20;
-  border-radius: 10px;
-  background: #101012;
-}
-
-.lb2-sum-label {
-  font-family: var(--font-space);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #6f6f73;
-}
-
-.lb2-sum-value {
-  margin-top: 8px;
-  font-family: var(--font-mono);
-  font-size: 22px;
-  line-height: 1.1;
-  color: #fff;
-}
-
-.lb2-sum-k {
-  margin-top: 5px;
-  font-family: var(--font-space);
-  font-size: 11px;
-  color: #737376;
 }
 
 .lb2-empty {
@@ -5125,12 +5085,6 @@ details.dev[open] > summary {
   .lb2-search {
     width: 100%;
     margin-top: 18px;
-  }
-  .lb2-sums {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .lb2-sum-value {
-    font-size: 19px;
   }
   .lb2-row {
     padding: 0 12px;
