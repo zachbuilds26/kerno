@@ -4533,6 +4533,8 @@ details.dev[open] > summary {
 }
 
 .logo-row {
+  display: flex;
+  justify-content: center;
   overflow: hidden;
   width: 100%;
 }
