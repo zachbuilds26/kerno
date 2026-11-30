@@ -65,7 +65,7 @@ export default function WalletPicker({
                 type="button"
                 className={`ps-row wp-row${found ? "" : " missing"}`}
                 key={w.id}
-                disabled={connecting}
+                disabled={connecting || !found}
                 onClick={() => choose(w.id, w.name)}
               >
                 <span className="wp-left">
@@ -80,18 +80,6 @@ export default function WalletPicker({
             );
           })}
         </div>
-        <button
-          type="button"
-          className="cta-predict"
-          disabled={connecting}
-          onClick={() => {
-            const first = WALLETS.find((w) => detected(w.id));
-            if (first) choose(first.id, first.name);
-            else setError("No Solana wallet detected on this device.");
-          }}
-        >
-          {connecting ? "Connecting…" : "Connect wallet"}
-        </button>
         {error && <div className="ps-error">{error}</div>}
       </div>
     </div>

@@ -3,7 +3,7 @@
 // Liquidity — add/remove USDC into the pool behind the current round.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Check, Coins, TriangleAlert } from "lucide-react";
+import { ArrowUpRight, Coins } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import {
   addLiquidity,
@@ -144,16 +144,6 @@ export default function LiquidityPage() {
           {market ? `round ${market.windowId.toString()}` : "loading round…"}
         </div>
       </div>
-
-      {notice && (
-        <div className={`notice ${notice.kind === "ok" ? "ok" : "err"}`} style={{ marginBottom: 16 }}>
-          {notice.kind === "ok" ? <Check size={13} /> : <TriangleAlert size={13} />}
-          <span>{notice.text}</span>
-          <button className="btn btn-sm" onClick={() => setNotice(null)}>
-            Dismiss
-          </button>
-        </div>
-      )}
 
       <div className="two-col">
         <div className="stack">

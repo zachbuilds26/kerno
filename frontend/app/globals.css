@@ -2481,6 +2481,7 @@ select {
 @media (max-width: 560px) {
   .predict-scrim { place-items: end center; padding: 0; }
   .predict-sheet { width: 100%; border-radius: 18px 18px 0 0; padding-bottom: 28px; }
+.wallet-picker { max-width: none; width: 100%; }
 }
 
 /* dock */

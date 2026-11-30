@@ -3,7 +3,6 @@
 // The terminal — a deliberately small surface: live chart and round clock,
 // the amount to bet, and the round's calls. Everything else lives elsewhere.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, TriangleAlert } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import {
   btcPrice,
@@ -198,16 +197,6 @@ export default function TradePage() {
 
   return (
     <div className="app">
-      {notice && (
-        <div className={`notice ${notice.kind === "ok" ? "ok" : "err"}`} role="status">
-          {notice.kind === "ok" ? <Check size={13} /> : <TriangleAlert size={13} />}
-          <span>{notice.text}</span>
-          <button className="btn btn-sm" onClick={() => setNotice(null)}>
-            Dismiss
-          </button>
-        </div>
-      )}
-
       {market ? (
         <WindowHeader info={market} phase={settling ? "Settling" : "Live round"} />
       ) : (
