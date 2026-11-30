@@ -4,8 +4,6 @@
 // computed from the position accounts themselves (volume, calls, wins and
 // realized PnL), so there is no off-chain scoreboard to trust.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
-import { ArrowUpRight, RefreshCw, Trophy } from "lucide-react";
 import {
   createClient,
   getMarkets,
@@ -14,9 +12,8 @@ import {
   type MarketInfo,
   type PositionInfo,
 } from "@/lib/kerno";
-import { formatUsdc } from "@/lib/fpmm";
 
-type Sort = "pnl" | "volume" | "wins" | "calls";
+type Mode = "total" | "trading" | "volume";
 
 interface Row {
   user: string;
@@ -27,11 +24,10 @@ interface Row {
   pnl: bigint;
 }
 
-const SORTS: { id: Sort; label: string }[] = [
-  { id: "pnl", label: "Realized PnL" },
-  { id: "volume", label: "Volume" },
-  { id: "wins", label: "Wins" },
-  { id: "calls", label: "Calls" },
+const MODES: { id: Mode; label: string; column: string }[] = [
+  { id: "total", label: "Total", column: "POINTS" },
+  { id: "trading", label: "Trading", column: "PNL" },
+  { id: "volume", label: "Volume", column: "VOLUME" },
 ];
 
 function payout(m: MarketInfo | undefined, p: PositionInfo): bigint {
@@ -42,13 +38,29 @@ function payout(m: MarketInfo | undefined, p: PositionInfo): bigint {
   return 0n;
 }
 
+function score(r: Row, mode: Mode): bigint {
+  if (mode === "trading") return r.pnl;
+  if (mode === "volume") return r.volume;
+  return r.volume + (r.pnl > 0n ? r.pnl * 2n : 0n);
+}
+
+function compact(value: bigint): string {
+  const n = Number(value) / 1_000_000;
+  const sign = n < 0 ? "−" : "";
+  const abs = Math.abs(n);
+  if (abs >= 1_000_000) return `${sign}${(abs / 1_000_000).toFixed(1)}M`;
+  if (abs >= 1_000) return `${sign}${(abs / 1_000).toFixed(1)}K`;
+  if (abs >= 100) return `${sign}${Math.round(abs)}`;
+  return `${sign}${abs.toFixed(1)}`;
+}
+
 export default function LeaderboardPage() {
   const { program } = useMemo(() => createClient(), []);
   const [positions, setPositions] = useState<PositionInfo[]>([]);
   const [markets, setMarkets] = useState<Map<string, MarketInfo>>(new Map());
   const [loading, setLoading] = useState(true);
-  const [sort, setSort] = useState<Sort>("pnl");
-  const [refresh, setRefresh] = useState(0);
+  const [mode, setMode] = useState<Mode>("total");
+  const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,7 +76,7 @@ export default function LeaderboardPage() {
 
   useEffect(() => {
     load();
-  }, [load, refresh]);
+  }, [load]);
 
   const rows = useMemo<Row[]>(() => {
     const byUser = new Map<string, Row>();
@@ -85,159 +97,95 @@ export default function LeaderboardPage() {
       }
       byUser.set(key, row);
     }
-    return [...byUser.values()].sort((a, b) => {
-      switch (sort) {
-        case "volume":
-          return b.volume > a.volume ? 1 : b.volume < a.volume ? -1 : 0;
-        case "wins":
-          return b.wins - a.wins || Number(b.pnl - a.pnl);
-        case "calls":
-          return b.calls - a.calls;
-        default:
-          return b.pnl > a.pnl ? 1 : b.pnl < a.pnl ? -1 : 0;
-      }
-    });
-  }, [positions, markets, sort]);
+    return [...byUser.values()];
+  }, [positions, markets]);
 
-  const totals = useMemo(
-    () => ({
-      volume: rows.reduce((s, r) => s + r.volume, 0n),
-      calls: rows.reduce((s, r) => s + r.calls, 0),
-      wins: rows.reduce((s, r) => s + r.wins, 0),
-      pnl: rows.reduce((s, r) => s + r.pnl, 0n),
-    }),
-    [rows],
-  );
+  const visible = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return rows
+      .filter((r) => !q || r.user.toLowerCase().includes(q))
+      .sort((a, b) => {
+        const av = score(a, mode);
+        const bv = score(b, mode);
+        return av > bv ? -1 : av < bv ? 1 : 0;
+      });
+  }, [rows, mode, query]);
+
+  const column = MODES.find((m) => m.id === mode)!.column;
 
   return (
-    <div className="app page">
-      <div className="page-head">
-        <div>
-          <div className="eyebrow">
-            <Trophy size={12} /> Rankings · all rounds
-          </div>
-          <h1 className="page-title">The leaderboard.</h1>
-          <p className="page-sub" style={{ marginTop: 12 }}>
-            Every wallet that has called a round, ranked by what the chain says.
-            PnL is realized on settled windows; open positions count toward
-            volume only.
+    <div className="app page lb2">
+      <div className="lb2-header">
+        <div className="lb2-heading">
+          <h1>Points Leaderboard</h1>
+          <p>
+            Rankings update as rounds settle. Calculations are not final and
+            are subject to change.
           </p>
         </div>
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
-          <button
-            className="btn btn-sm"
-            onClick={() => setRefresh((r) => r + 1)}
-            disabled={loading}
-          >
-            <RefreshCw size={12} className={loading ? "spin" : ""} /> Refresh
-          </button>
-          <Link href="/trade" className="btn btn-primary btn-sm">
-            Take a side <ArrowUpRight size={12} />
-          </Link>
+        <div className="lb2-tabs" role="tablist" aria-label="Leaderboard view">
+          {MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              role="tab"
+              aria-selected={mode === m.id}
+              className={mode === m.id ? "on" : ""}
+              onClick={() => setMode(m.id)}
+            >
+              {m.label}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="sum-grid">
-        <div className="sum-card">
-          <div className="sum-head">
-            <Trophy size={12} /> Traders ranked
-          </div>
-          <div className="sum-n">{rows.length}</div>
-          <div className="sum-k">wallets with at least one call</div>
-        </div>
-        <div className="sum-card">
-          <div className="sum-head">Total volume</div>
-          <div className="sum-n">{formatUsdc(totals.volume)}</div>
-          <div className="sum-k">USDC committed across all rounds</div>
-        </div>
-        <div className="sum-card">
-          <div className="sum-head">Calls made</div>
-          <div className="sum-n">{totals.calls}</div>
-          <div className="sum-k">{totals.wins} settled in the money</div>
-        </div>
-        <div className="sum-card">
-          <div className="sum-head">Realized PnL</div>
-          <div className={`sum-n ${totals.pnl >= 0n ? "up" : "down"}`}>
-            {formatUsdc(totals.pnl)}
-          </div>
-          <div className="sum-k">including bet-only credit stakes</div>
-        </div>
-      </div>
+      <input
+        className="lb2-search"
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search address..."
+        aria-label="Search address"
+      />
 
-      <div className="table-wrap">
-        <div className="table-top">
-          <span className="card-title">Standings</span>
-          <div className="modes">
-            {SORTS.map((s) => (
-              <button
-                key={s.id}
-                className={`chip${sort === s.id ? " on" : ""}`}
-                onClick={() => setSort(s.id)}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
+      <div className="lb2-table">
+        <div className="lb2-row lb2-thead">
+          <span>RANK</span>
+          <span>ADDRESS</span>
+          <span>{column}</span>
         </div>
 
-        {loading ? (
-          <div className="loading">reading positions from devnet…</div>
-        ) : rows.length === 0 ? (
-          <div className="empty">
-            <b>No calls on the board yet.</b>
-            The first wallet to take a side will hold the top slot. Open the
-            terminal to claim it.
-            <div style={{ marginTop: 14 }}>
-              <Link href="/trade" className="btn btn-primary btn-sm">
-                Open the terminal <ArrowUpRight size={11} />
-              </Link>
+        <div className="lb2-body">
+          {loading ? (
+            Array.from({ length: 8 }, (_, i) => (
+              <div className="lb2-row lb2-skeleton" key={i}>
+                <span className="sk" />
+                <span className="sk" />
+                <span className="sk" />
+              </div>
+            ))
+          ) : visible.length === 0 ? (
+            <div className="lb2-empty">
+              {query ? "No wallet matches that address." : "No calls on the board yet."}
             </div>
-          </div>
-        ) : (
-          <div className="table-scroll">
-            <table className="tbl">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>Trader</th>
-                  <th className="r">Volume</th>
-                  <th className="r">Calls</th>
-                  <th className="r">Wins</th>
-                  <th className="r">Win rate</th>
-                  <th className="r">Realized PnL</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, i) => (
-                  <tr key={r.user}>
-                    <td>
-                      <span className={`rank${i < 3 ? " top" : ""}`}>{i + 1}</span>
-                    </td>
-                    <td className="strong">
-                      {shortAddress(r.user, 6, 5)}
-                      {i === 0 && <span className="up"> · leader</span>}
-                    </td>
-                    <td className="r">{formatUsdc(r.volume)}</td>
-                    <td className="r">{r.calls}</td>
-                    <td className="r">{r.wins}</td>
-                    <td className="r">
-                      {r.settled ? `${Math.round((r.wins / r.settled) * 100)}%` : "—"}
-                    </td>
-                    <td className={`r strong ${r.pnl >= 0n ? "up" : "down"}`}>
-                      {formatUsdc(r.pnl)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+          ) : (
+            visible.map((r, i) => (
+              <div className="lb2-row lb2-trader" key={r.user}>
+                <span className="lb2-rank">{i + 1}</span>
+                <span className="lb2-address">
+                  <span className="lb2-full">{r.user}</span>
+                  <span className="lb2-short">{shortAddress(r.user, 5, 5)}</span>
+                </span>
+                <span className="lb2-points">{compact(score(r, mode))}</span>
+              </div>
+            ))
+          )}
+        </div>
       </div>
 
-      <p className="mini" style={{ marginTop: 14 }}>
-        Rankings reflect the devnet preview only. Signup credit is bet-only and
-        never withdrawable; a push refunds the credit slice to the bonus vault
-        rather than to the wallet. This is not financial advice.
+      <p className="lb2-note">
+        Devnet preview · points are derived from on-chain positions · not
+        financial advice.
       </p>
     </div>
   );
