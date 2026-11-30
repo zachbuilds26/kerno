@@ -5,7 +5,7 @@
 // readable. Everything is drawn on one canvas and cleaned up on unmount.
 import { useEffect, useRef } from "react";
 
-export default function HeroBackdrop() {
+export default function HeroBackdrop({ variant = "hero" }: { variant?: "hero" | "card" }) {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -38,12 +38,14 @@ export default function HeroBackdrop() {
       const t = (now - start) / 1000;
       ctx.clearRect(0, 0, width, height);
 
+      const card = variant === "card";
       const mobile = width < 768;
       // Desktop: beams rise from the left. Mobile: from the lower right.
-      const regionStart = mobile ? width * 0.26 : width * 0.02;
-      const regionEnd = mobile ? width * 1.02 : width * 0.62;
-      const peak = mobile ? width * 0.82 : width * 0.22;
-      const topBase = height * (mobile ? 0.4 : 0.36);
+      // Cards get a centred, full-height fountain behind the phone mock.
+      const regionStart = card ? width * 0.04 : mobile ? width * 0.26 : width * 0.02;
+      const regionEnd = card ? width * 0.99 : mobile ? width * 1.02 : width * 0.62;
+      const peak = card ? width * 0.5 : mobile ? width * 0.82 : width * 0.22;
+      const topBase = height * (card ? 0.04 : mobile ? 0.4 : 0.36);
 
       const glow = ctx.createRadialGradient(
         peak,
@@ -62,15 +64,15 @@ export default function HeroBackdrop() {
       const sweep = regionStart + ((t * (mobile ? 90 : 120)) % (regionEnd - regionStart));
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
-      for (let x = regionStart; x < regionEnd; x += 7) {
-        const dx = (x - peak) / (mobile ? width * 0.28 : width * 0.22);
+      for (let x = regionStart; x < regionEnd; x += card ? 9 : 7) {
+        const dx = (x - peak) / (card ? width * 0.3 : mobile ? width * 0.28 : width * 0.22);
         const envelope = Math.exp(-dx * dx * 1.1);
         if (envelope < 0.02) continue;
         const phase = x * 0.045 + t * 2.2;
         const flicker = 0.55 + 0.45 * Math.sin(phase) * Math.sin(phase * 0.37 + 1.1);
         const top = topBase + Math.sin(phase * 0.7) * height * 0.05 + (1 - envelope) * height * 0.12;
         const boost = Math.exp(-((x - sweep) ** 2) / (2 * 55 * 55));
-        const alpha = (mobile ? 0.34 : 0.26) * envelope * flicker * (0.85 + 0.9 * boost);
+        const alpha = (card ? 0.3 : mobile ? 0.34 : 0.26) * envelope * flicker * (0.85 + 0.9 * boost);
         const grad = ctx.createLinearGradient(0, top, 0, height);
         grad.addColorStop(0, "rgba(33,210,237,0)");
         grad.addColorStop(0.45, `rgba(33,210,237,${alpha * 0.35})`);
@@ -93,7 +95,7 @@ export default function HeroBackdrop() {
       cancelAnimationFrame(frame);
       ro.disconnect();
     };
-  }, []);
+  }, [variant]);
 
   return <canvas ref={ref} className="hero-backdrop" aria-hidden="true" />;
 }

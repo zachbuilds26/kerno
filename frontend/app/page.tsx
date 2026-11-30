@@ -1,6 +1,7 @@
 import Link from "next/link";
 import HeroBackdrop from "@/components/HeroBackdrop";
 import PoweredBy from "@/components/PoweredBy";
+import HowItWorks from "@/components/HowItWorks";
 
 export default function HomePage() {
   return (
@@ -36,6 +37,7 @@ export default function HomePage() {
       </div>
       </div>
       <PoweredBy />
+      <HowItWorks />
     </>
   );
 }
