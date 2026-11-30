@@ -151,7 +151,7 @@ export default function OrderPanel({
   amount: string;
   setAmount: (v: string) => void;
   quote: Quote;
-  onBuy: (side: Side) => Promise<boolean>;
+  onBuy: (side: Side, onSent?: () => void) => Promise<boolean>;
   onConnect: () => void;
   busy: boolean;
   market: { isOpen: boolean } | null;
@@ -213,7 +213,7 @@ export default function OrderPanel({
     try {
       // Keep the drawer open while the wallet signs — closing it here makes
       // it look like the prediction failed while the user is still approving.
-      const ok = await onBuy(side);
+      const ok = await onBuy(side, () => setSheet("success"));
       if (ok) setSheet("success");
       else setOrderError("Prediction failed. Please try again.");
     } catch (e) {

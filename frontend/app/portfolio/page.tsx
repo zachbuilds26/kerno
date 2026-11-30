@@ -6,7 +6,6 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   Coins,
-  Gift,
   Layers,
   RefreshCw,
   TrendingUp,
@@ -15,10 +14,8 @@ import {
 import { useWallet } from "@/components/WalletProvider";
 import {
   claim as claimTx,
-  claimBonus,
   computeClaimable,
   createClient,
-  getBonusCredit,
   getLpPosition,
   getMarket,
   getMarkets,
@@ -46,7 +43,6 @@ export default function PortfolioPage() {
   const { wallet, connect } = useWallet();
   const [usdc, setUsdc] = useState(0);
   const [sol, setSol] = useState(0);
-  const [bonus, setBonus] = useState<{ granted: bigint; remaining: bigint } | null>(null);
   const [lpShares, setLpShares] = useState<bigint | null>(null);
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
@@ -58,7 +54,6 @@ export default function PortfolioPage() {
     if (!wallet) {
       setUsdc(0);
       setSol(0);
-      setBonus(null);
       setLpShares(null);
       setRows([]);
       return;
@@ -66,10 +61,9 @@ export default function PortfolioPage() {
     setLoading(true);
     const key = wallet.publicKey;
     const m = marketPda(windowIdNow());
-    const [bal, lamports, credit, market, lp, positions] = await Promise.all([
+    const [bal, lamports, market, lp, positions] = await Promise.all([
       getUsdcAtaBalance(connection, key).catch(() => 0),
       connection.getBalance(key).catch(() => 0),
-      getBonusCredit(program, key),
       getMarket(program, m),
       getLpPosition(program, poolPda(m), key),
       listUserPositions(program, key),
@@ -77,7 +71,6 @@ export default function PortfolioPage() {
     const ms = await getMarkets(program, positions.map((p) => p.market));
     setUsdc(bal);
     setSol(lamports / 1e9);
-    setBonus(credit);
     setLpShares(lp?.shares ?? null);
     void market;
     setRows(
@@ -107,23 +100,15 @@ export default function PortfolioPage() {
       .catch(() => {});
   }, []);
 
-  const handleClaimBonus = async () => {
-    if (!wallet) return;
-    setBusy(true);
-    try {
-      await claimBonus(program, connection, wallet, null);
-      await load();
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const handleClaim = async (market: MarketInfo) => {
-    if (!wallet) return;
+  const handleClaim = async (market: MarketInfo): Promise<boolean> => {
+    if (!wallet) return false;
     setBusy(true);
     try {
       await claimTx(program, connection, wallet, market.market, null);
-      await load();
+      void load();
+      return true;
+    } catch {
+      return false;
     } finally {
       setBusy(false);
     }
@@ -232,11 +217,6 @@ export default function PortfolioPage() {
                   <div className="amt">{usdc.toFixed(2)}<span>USDC</span></div>
                 </div>
                 <div className="asset-row">
-                  <span className="sponsor-ico"><Gift size={13} /></span>
-                  <div className="meta"><b>Signup credit</b><span>Bet-only · never withdrawable</span></div>
-                  <div className="amt">{bonus ? formatUsdc(bonus.remaining) : "$0.00"}<span>credit</span></div>
-                </div>
-                <div className="asset-row">
                   <span className="sponsor-ico"><Coins size={13} /></span>
                   <div className="meta"><b>LP shares</b><span>Current round pool</span></div>
                   <div className="amt">{lpShares != null ? lpShares.toLocaleString("en-US") : "0"}<span>shares</span></div>
@@ -246,11 +226,6 @@ export default function PortfolioPage() {
                   <div className="meta"><b>SOL</b><span>Network fee balance</span></div>
                   <div className="amt">{sol.toFixed(4)}<span>SOL</span></div>
                 </div>
-                {!bonus && (
-                  <button className="btn btn-primary" style={{ width: "100%", marginTop: 16 }} onClick={handleClaimBonus} disabled={busy}>
-                    <Gift size={13} /> Claim $100 signup credit
-                  </button>
-                )}
               </div>
 
               <div className="card">
@@ -263,8 +238,8 @@ export default function PortfolioPage() {
                   <div className="kv-row"><span className="k">Settlement</span><span className="v">Pyth BTC/USD close</span></div>
                 </div>
                 <p className="mini" style={{ marginTop: 12 }}>
-                  Signup credit can be staked on the Bitcoin market but never withdrawn.
-                  Winnings pay out in USDC.
+                  Your first connect adds $100 of real devnet USDC to your wallet —
+                  deposit it, withdraw it or trade with it. Gas is on us.
                 </p>
               </div>
             </div>

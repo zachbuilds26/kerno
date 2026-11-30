@@ -126,7 +126,7 @@ export default function TradePage() {
     };
   }, [pool, market, amount]);
 
-  const handleBuy = async (side: Side): Promise<boolean> => {
+  const handleBuy = async (side: Side, onSent?: () => void): Promise<boolean> => {
     if (!user || !market) {
       setNotice({ kind: "err", text: "Connect your wallet to place a call" });
       return false;
@@ -150,9 +150,11 @@ export default function TradePage() {
         side,
         BigInt(Math.round(value * 1e6)),
         null,
+        onSent,
       );
       setNotice({ kind: "ok", text: `Bought $${value.toFixed(2)} of ${side.toUpperCase()} · ${sig.slice(0, 8)}…` });
-      await load();
+      // Refresh in the background — the success state should not wait on RPC.
+      void load();
       return true;
     } catch (e) {
       setNotice({ kind: "err", text: String((e as Error)?.message ?? e) });

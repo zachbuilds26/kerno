@@ -620,6 +620,7 @@ async function submitTx(
   connection: Connection,
   user: WalletLike | Keypair,
   sponsor: Keypair | null,
+  onSent?: () => void,
 ): Promise<string> {
   // Node scripts (and tests) keep the original Keypair path.
   if (isKeypair(user)) {
@@ -682,16 +683,18 @@ async function submitTx(
       Transaction.from(Buffer.from(signedTx.transaction, "base64")),
       connection,
       user,
+      onSent,
     );
   }
 
-  return sendWalletTransaction(tx, connection, user);
+  return sendWalletTransaction(tx, connection, user, onSent);
 }
 
 async function sendWalletTransaction(
   tx: Transaction,
   connection: Connection,
   user: WalletLike | Keypair,
+  onSent?: () => void,
 ): Promise<string> {
   if (isKeypair(user)) {
     tx.partialSign(user);
@@ -701,6 +704,9 @@ async function sendWalletTransaction(
     tx.signatures = signed.signatures;
   }
   const signature = await connection.sendRawTransaction(tx.serialize());
+  // The wallet has signed and the transaction is on its way. Let the UI show
+  // success now instead of waiting for devnet confirmation polling.
+  onSent?.();
   await confirmSignature(connection, signature);
   return signature;
 }
@@ -805,10 +811,11 @@ export async function buy(
   side: Side,
   amountUsdc: bigint,
   sponsor: Keypair | null,
+  onSent?: () => void,
 ): Promise<string> {
   const tx = await buildBuyTx(program, user, market, side, amountUsdc);
   if (sponsor) tx.feePayer = sponsor.publicKey;
-  return submitTx(tx, connection, user, sponsor);
+  return submitTx(tx, connection, user, sponsor, onSent);
 }
 
 export async function claim(

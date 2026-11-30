@@ -24,6 +24,8 @@ type Ctx = {
   connect: () => Promise<void>;
   connectWith: (id: string) => Promise<void>;
   disconnect: () => Promise<void>;
+  welcomeOpen: boolean;
+  closeWelcome: () => void;
 };
 
 const WalletContext = createContext<Ctx>({
@@ -34,6 +36,8 @@ const WalletContext = createContext<Ctx>({
   connect: async () => {},
   connectWith: async () => {},
   disconnect: async () => {},
+  welcomeOpen: false,
+  closeWelcome: () => {},
 });
 
 export function WalletProvider({ children }: { children: React.ReactNode }) {
@@ -41,6 +45,25 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [connecting, setConnecting] = useState(false);
   const [available, setAvailable] = useState(false);
   const [wallets, setWallets] = useState<WalletOption[]>([]);
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
+
+  // One-time $100 devnet USDC gift, minted server-side on first connect.
+  const maybeWelcome = useCallback(async (address: string) => {
+    try {
+      const res = await fetch("/api/welcome", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ wallet: address }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { firstTime?: boolean };
+      if (data.firstTime) setWelcomeOpen(true);
+    } catch {
+      /* devnet gift is best-effort — never block connecting */
+    }
+  }, []);
+
+  const closeWelcome = useCallback(() => setWelcomeOpen(false), []);
 
   useEffect(() => {
     let alive = true;
@@ -50,7 +73,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     // clicking Connect while this runs wins: both paths set the same state.
     connectWallet(true)
       .then((w) => {
-        if (alive && w) setWallet(w);
+        if (alive && w) {
+          setWallet(w);
+          void maybeWelcome(w.publicKey.toBase58());
+        }
       })
       .catch(() => {});
 
@@ -68,7 +94,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       provider?.off?.("accountChanged", onAccountChanged);
       provider?.off?.("disconnect", onDisconnect);
     };
-  }, []);
+  }, [maybeWelcome]);
 
   const connect = useCallback(async () => {
     if (!getProvider()) {
@@ -78,7 +104,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     setConnecting(true);
     try {
       const w = await connectWallet(false);
-      if (w) setWallet(w);
+      if (w) {
+        setWallet(w);
+        void maybeWelcome(w.publicKey.toBase58());
+      }
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       if (/reject|denied|cancel/i.test(message)) {
@@ -97,7 +126,10 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     setConnecting(true);
     try {
       const w = await connectWallet(false, option.provider);
-      if (w) setWallet(w);
+      if (w) {
+        setWallet(w);
+        void maybeWelcome(w.publicKey.toBase58());
+      }
     } finally {
       setConnecting(false);
     }
@@ -112,8 +144,28 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   }, [wallet]);
 
   const value = useMemo(
-    () => ({ wallet, connecting, available, wallets, connect, connectWith, disconnect }),
-    [wallet, connecting, available, wallets, connect, connectWith, disconnect],
+    () => ({
+      wallet,
+      connecting,
+      available,
+      wallets,
+      connect,
+      connectWith,
+      disconnect,
+      welcomeOpen,
+      closeWelcome,
+    }),
+    [
+      wallet,
+      connecting,
+      available,
+      wallets,
+      connect,
+      connectWith,
+      disconnect,
+      welcomeOpen,
+      closeWelcome,
+    ],
   );
 
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;

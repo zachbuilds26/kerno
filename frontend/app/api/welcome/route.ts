@@ -1,0 +1,121 @@
+// First-connect welcome gift: 100 real devnet USDC, minted straight into the
+// wallet's USDC ATA. The admin key and mint authority never leave the server.
+// A small on-disk ledger makes the gift strictly one-time per wallet.
+import fs from "node:fs";
+import path from "node:path";
+import { NextRequest, NextResponse } from "next/server";
+import { Connection, Keypair, PublicKey, Transaction } from "@solana/web3.js";
+import {
+  TOKEN_PROGRAM_ID,
+  createAssociatedTokenAccountIdempotentInstruction,
+  createMintToInstruction,
+  getAssociatedTokenAddressSync,
+} from "@solana/spl-token";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const GIFT = 100_000_000n; // 100 USDC, 6 decimals
+
+const MINT = new PublicKey(
+  process.env.NEXT_PUBLIC_USDC_MINT ??
+    "BDVBJrse1k68UVCkshdMqtbcmXYiAhkvnF4BRm7LTLs2",
+);
+
+const LEDGER = path.join(process.cwd(), "..", "data", "welcome.json");
+const hits = new Map<string, { at: number; count: number }>();
+
+const json = (body: unknown, status = 200) =>
+  NextResponse.json(body, {
+    status,
+    headers: { "cache-control": "no-store" },
+  });
+
+function admin() {
+  const raw = process.env.ADMIN_SECRET_KEY;
+  if (raw) {
+    return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw) as number[]));
+  }
+  const configured = process.env.ADMIN_KEYPAIR ?? "~/.config/solana/id.json";
+  const file = configured.startsWith("~")
+    ? path.join(process.env.HOME ?? process.env.USERPROFILE ?? "", configured.slice(2))
+    : path.resolve(process.cwd(), "..", configured);
+  return Keypair.fromSecretKey(
+    Uint8Array.from(JSON.parse(fs.readFileSync(file, "utf8")) as number[]),
+  );
+}
+
+function readLedger(): Record<string, string> {
+  try {
+    return JSON.parse(fs.readFileSync(LEDGER, "utf8")) as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+async function confirm(connection: Connection, signature: string) {
+  for (let i = 0; i < 40; i++) {
+    const statuses = await connection.getSignatureStatuses([signature]);
+    const status = statuses.value[0];
+    if (status?.err) throw new Error("transfer failed on chain");
+    if (status?.confirmationStatus === "confirmed" || status?.confirmationStatus === "finalized") {
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error("transfer was not confirmed");
+}
+
+export async function POST(req: NextRequest) {
+  const ip =
+    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    req.headers.get("x-real-ip") ??
+    "unknown";
+  const now = Date.now();
+  const hit = hits.get(ip);
+  if (hit && now - hit.at < 60_000 && hit.count >= 8) {
+    return json({ error: "too many requests" }, 429);
+  }
+  hits.set(ip, { at: now, count: hit && now - hit.at < 60_000 ? hit.count + 1 : 1 });
+
+  try {
+    const body = (await req.json()) as { wallet?: string };
+    if (!body.wallet) return json({ error: "missing wallet" }, 400);
+    const recipient = new PublicKey(body.wallet);
+
+    const ledger = readLedger();
+    if (ledger[recipient.toBase58()]) {
+      return json({ firstTime: false });
+    }
+
+    const key = admin();
+    const connection = new Connection(
+      process.env.RPC_URL ?? "https://api.devnet.solana.com",
+      "confirmed",
+    );
+    const destination = getAssociatedTokenAddressSync(MINT, recipient);
+    const tx = new Transaction().add(
+      createAssociatedTokenAccountIdempotentInstruction(
+        key.publicKey,
+        destination,
+        recipient,
+        MINT,
+      ),
+      createMintToInstruction(MINT, destination, key.publicKey, GIFT, [], TOKEN_PROGRAM_ID),
+    );
+    const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
+    tx.feePayer = key.publicKey;
+    tx.recentBlockhash = blockhash;
+    tx.lastValidBlockHeight = lastValidBlockHeight;
+
+    const signature = await connection.sendTransaction(tx, [key], { skipPreflight: false });
+    await confirm(connection, signature);
+
+    ledger[recipient.toBase58()] = signature;
+    fs.mkdirSync(path.dirname(LEDGER), { recursive: true });
+    fs.writeFileSync(LEDGER, JSON.stringify(ledger, null, 2));
+    return json({ firstTime: true, signature });
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : "welcome gift unavailable" }, 500);
+  }
+}

@@ -15,9 +15,9 @@ const ITEMS = [
     tags: ["$0 SOL", "Sponsored"],
   },
   {
-    q: "What is the $100 signup credit?",
-    a: "A new wallet can claim $100 of bet-only credit on the Bitcoin market. It can be staked, but never withdrawn — winnings from credit are paid as normal USDC, and a push refunds the credit slice back to the bonus vault so it can't be laundered into cash.",
-    tags: ["Bonus", "Bet-only"],
+    q: "What do I get when I first connect?",
+    a: "Your first connect adds $100 of real devnet USDC straight to your wallet. It is not credit: deposit it, withdraw it, or use it on any Bitcoin round. Kerno also pays all gas, so you never need SOL.",
+    tags: ["$100 USDC", "Yours to keep"],
   },
   {
     q: "How is the price of a side decided?",

@@ -11,6 +11,7 @@ import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import BottomNav from "@/components/BottomNav";
 import { WalletProvider } from "@/components/WalletProvider";
+import WelcomeBonus from "@/components/WelcomeBonus";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -80,6 +81,7 @@ export default function RootLayout({
           <main>{children}</main>
           <SiteFooter />
           <BottomNav />
+          <WelcomeBonus />
         </WalletProvider>
       </body>
     </html>

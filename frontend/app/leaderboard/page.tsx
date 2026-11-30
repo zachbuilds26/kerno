@@ -194,9 +194,8 @@ export default function LeaderboardPage() {
       </div>
 
       <p className="lb2-note">
-        Rankings reflect the devnet preview only. Signup credit is bet-only and
-        never withdrawable; a push refunds the credit slice to the bonus vault
-        rather than to the wallet. This is not financial advice.
+        Rankings reflect the devnet preview only. New wallets receive $100 of
+        real devnet USDC on first connect. This is not financial advice.
       </p>
     </div>
   );

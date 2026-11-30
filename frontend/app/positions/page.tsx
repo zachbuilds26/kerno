@@ -59,12 +59,15 @@ export default function PositionsPage() {
     load();
   }, [load, refresh]);
 
-  const handleClaim = async (market: MarketInfo) => {
-    if (!wallet) return;
+  const handleClaim = async (market: MarketInfo): Promise<boolean> => {
+    if (!wallet) return false;
     setBusy(true);
     try {
       await claimTx(program, connection, wallet, market.market, null);
-      await load();
+      void load();
+      return true;
+    } catch {
+      return false;
     } finally {
       setBusy(false);
     }

@@ -1,4 +1,7 @@
-import { ArrowDown, ArrowUp } from "lucide-react";
+"use client";
+
+import { useState } from "react";
+import { ArrowDown, ArrowUp, Check, X } from "lucide-react";
 import type { ClaimInfo, MarketInfo, PositionInfo } from "@/lib/kerno";
 import { formatShares, formatUsdc } from "@/lib/fpmm";
 
@@ -22,82 +25,175 @@ function status(m: MarketInfo) {
   return <span className="badge">Push</span>;
 }
 
-/** Card of the wallet's calls, one row per round, with a claim action. */
+/** Card of the wallet's calls, one row per round, with a claim drawer. */
 export default function PositionsPanel({
   rows,
   onClaim,
   busy,
 }: {
   rows: PositionRow[];
-  onClaim: (market: MarketInfo) => void;
+  onClaim: (market: MarketInfo) => Promise<boolean>;
   busy?: boolean;
 }) {
-  return (
-    <div className="pos2-card">
-      <div className="pos2-scroll">
-        <div className="pos2-row pos2-head">
-          <span>#</span>
-          <span>MARKET</span>
-          <span>SIDE</span>
-          <span className="pos2-col-shares r">SHARES</span>
-          <span className="pos2-col-cost r">COST</span>
-          <span className="pos2-col-status">STATUS</span>
-          <span className="r">CLAIMABLE</span>
-          <span className="r" />
-        </div>
+  const [target, setTarget] = useState<PositionRow | null>(null);
+  const [phase, setPhase] = useState<"confirm" | "success">("confirm");
+  const [error, setError] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState(false);
 
-        <div className="pos2-body">
-          {rows.map(({ market, position, claimable }, i) => {
-            const up = position.upShares > 0n;
-            const shares = up ? position.upShares : position.downShares;
-            const cost = position.upCost + position.downCost;
-            return (
-              <div className="pos2-row pos2-trader" key={market.windowId.toString()}>
-                <span className="pos2-rank">{i + 1}</span>
-                <span className="pos2-market">
-                  <span className="pos2-token" aria-hidden="true">₿</span>
-                  <span className="pos2-market-name">
-                    BTC · {win(market)} UTC
-                    <small>window {market.windowId.toString().slice(-6)}</small>
+  const close = () => {
+    setTarget(null);
+    setError(null);
+    setPhase("confirm");
+  };
+
+  const confirmClaim = async () => {
+    if (!target || claiming) return;
+    setClaiming(true);
+    setError(null);
+    try {
+      const ok = await onClaim(target.market);
+      if (ok) setPhase("success");
+      else setError("Claim failed. Please try again.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setClaiming(false);
+    }
+  };
+
+  const amount = target?.claimable ? formatUsdc(target.claimable.amount) : "$0.00";
+  const shares = target
+    ? formatShares(
+        target.position.upShares > 0n
+          ? target.position.upShares
+          : target.position.downShares,
+      )
+    : "0";
+
+  return (
+    <>
+      <div className="pos2-card">
+        <div className="pos2-scroll">
+          <div className="pos2-row pos2-head">
+            <span>#</span>
+            <span>MARKET</span>
+            <span>SIDE</span>
+            <span className="pos2-col-shares r">SHARES</span>
+            <span className="pos2-col-cost r">COST</span>
+            <span className="pos2-col-status">STATUS</span>
+            <span className="r">CLAIMABLE</span>
+            <span className="r" />
+          </div>
+
+          <div className="pos2-body">
+            {rows.map((row, i) => {
+              const { market, position, claimable } = row;
+              const up = position.upShares > 0n;
+              const cost = position.upCost + position.downCost;
+              const canClaim = !!claimable && !position.claimed;
+              return (
+                <div className="pos2-row pos2-trader" key={market.windowId.toString()}>
+                  <span className="pos2-rank">{i + 1}</span>
+                  <span className="pos2-market">
+                    <span className="pos2-token" aria-hidden="true">₿</span>
+                    <span className="pos2-market-name">
+                      BTC · {win(market)} UTC
+                      <small>window {market.windowId.toString().slice(-6)}</small>
+                    </span>
                   </span>
-                </span>
-                <span className="pos2-side">
-                  {up ? (
-                    <span className="badge settled-up">
-                      <ArrowUp size={11} strokeWidth={2.8} /> Up
-                    </span>
-                  ) : (
-                    <span className="badge settled-down">
-                      <ArrowDown size={11} strokeWidth={2.8} /> Down
-                    </span>
-                  )}
-                </span>
-                <span className="pos2-col-shares pos2-cell r">{formatShares(shares)}</span>
-                <span className="pos2-col-cost pos2-cell r">{formatUsdc(cost)}</span>
-                <span className="pos2-col-status">{status(market)}</span>
-                <span className="pos2-cell r pos2-claimable">
-                  {claimable ? formatUsdc(claimable.amount) : "—"}
-                </span>
-                <span className="r pos2-action">
-                  {position.claimed ? (
-                    <span className="mini">claimed</span>
-                  ) : claimable ? (
-                    <button
-                      className="btn btn-sm btn-primary"
-                      disabled={busy}
-                      onClick={() => onClaim(market)}
-                    >
-                      Claim
-                    </button>
-                  ) : (
-                    <span className="mini">—</span>
-                  )}
-                </span>
-              </div>
-            );
-          })}
+                  <span className="pos2-side">
+                    {up ? (
+                      <span className="badge settled-up">
+                        <ArrowUp size={11} strokeWidth={2.8} /> Up
+                      </span>
+                    ) : (
+                      <span className="badge settled-down">
+                        <ArrowDown size={11} strokeWidth={2.8} /> Down
+                      </span>
+                    )}
+                  </span>
+                  <span className="pos2-col-shares pos2-cell r">
+                    {formatShares(up ? position.upShares : position.downShares)}
+                  </span>
+                  <span className="pos2-col-cost pos2-cell r">{formatUsdc(cost)}</span>
+                  <span className="pos2-col-status">{status(market)}</span>
+                  <span className="pos2-cell r pos2-claimable">
+                    {claimable ? formatUsdc(claimable.amount) : "—"}
+                  </span>
+                  <span className="r pos2-action">
+                    {position.claimed ? (
+                      <span className="mini">claimed</span>
+                    ) : canClaim ? (
+                      <button
+                        className="btn btn-sm btn-primary"
+                        onClick={() => {
+                          setTarget(row);
+                          setPhase("confirm");
+                          setError(null);
+                        }}
+                      >
+                        Claim
+                      </button>
+                    ) : (
+                      <span className="mini">—</span>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
-    </div>
+
+      {target && (
+        <div className="predict-scrim" onClick={close}>
+          <div
+            className="predict-sheet claim-sheet"
+            role="dialog"
+            aria-modal="true"
+            aria-label={phase === "success" ? "Claim successful" : "Claim your winnings"}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ps-head">
+              <b>{phase === "success" ? "Claim successful" : "Claim your winnings"}</b>
+              <button type="button" aria-label="Close" onClick={close}>
+                <X size={18} />
+              </button>
+            </div>
+
+            {phase === "success" ? (
+              <div className="cl-success">
+                <span className="cl-check">
+                  <Check size={34} strokeWidth={3} />
+                </span>
+                <b>Claim successful</b>
+                <span>{amount} is on its way to your wallet.</span>
+                <button type="button" className="cta-predict" onClick={close}>
+                  Done
+                </button>
+              </div>
+            ) : (
+              <div className="cl-confirm">
+                <span className="cl-lead">You won</span>
+                <span className="cl-amount">{amount}</span>
+                <span className="cl-sub">
+                  {shares} winning shares · BTC {win(target.market)} UTC
+                </span>
+                <p className="cl-copy">Claim to send the payout to your wallet in USDC.</p>
+                {error && <div className="ps-error">{error}</div>}
+                <button
+                  type="button"
+                  className="cta-predict"
+                  onClick={confirmClaim}
+                  disabled={claiming || busy}
+                >
+                  {claiming ? "Claiming…" : "Claim"}
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </>
   );
 }
