@@ -56,12 +56,17 @@ export default function HeroBackdrop() {
       const step = mobile ? 9 : 16;
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
+      const sweep = ((t * (mobile ? 130 : 70)) % (width + 240)) - 120;
       for (let x = -step; x < width + step; x += step) {
-        const phase = x * 0.017 + t * 0.55;
+        const phase = x * 0.017 + t * 1.8;
         const wave = (Math.sin(phase) + Math.sin(phase * 0.53 + 1.7)) * 0.5;
-        const beamHeight = height * (mobile ? 0.78 : 0.5) * (0.55 + 0.45 * (wave + 1) / 2);
+        const beamHeight = height * (mobile ? 0.78 : 0.5) * (0.45 + 0.55 * (wave + 1) / 2);
         const top = height - beamHeight;
-        const alpha = (mobile ? 0.2 : 0.055) * (0.5 + 0.5 * (wave + 1) / 2);
+        const highlight = Math.exp(-((x - sweep) ** 2) / (2 * 70 * 70));
+        const alpha =
+          (mobile ? 0.2 : 0.06) *
+          (0.35 + 0.65 * (wave + 1) / 2) *
+          (1 + 1.3 * highlight);
         const grad = ctx.createLinearGradient(0, top, 0, height);
         grad.addColorStop(0, "rgba(33,210,237,0)");
         grad.addColorStop(0.65, `rgba(33,210,237,${alpha * 0.45})`);

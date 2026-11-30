@@ -4386,6 +4386,7 @@ details.dev[open] > summary {
   flex-direction: column;
   align-items: center;
   text-align: center;
+  gap: 0;
   padding: 84px 20px 120px;
 }
 
@@ -4417,7 +4418,7 @@ details.dev[open] > summary {
 }
 
 .hero-title {
-  margin: 18px 0 0;
+  margin: 11px 0 0;
   max-width: 800px;
   font-family: var(--font-display);
   font-size: 60px;
@@ -4438,8 +4439,8 @@ details.dev[open] > summary {
 
 .hero-actions {
   display: flex;
-  gap: 12px;
-  margin-top: 30px;
+  gap: 13px;
+  margin-top: 32px;
 }
 
 .hero-btn {
