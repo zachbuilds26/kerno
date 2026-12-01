@@ -5337,33 +5337,22 @@ details.dev[open] > summary {
 }
 
 
-/* ── portfolio v2 ─────────────────────────────────────────────────────── */
-:root {
-  --pf-orange: #f4673a;
-}
 
+/* ── portfolio v2 ─────────────────────────────────────────────────────── */
 .pf2 {
   padding-top: 28px;
 }
 
-.pf2-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-}
-
-.pf2-net,
-.pf2-spot {
+.pf2-net {
   position: relative;
   overflow: hidden;
   border: 1px solid var(--line-soft);
   border-radius: 14px;
   background: #111113;
-  padding: 16px;
+  padding: 18px;
 }
 
-.pf2-net-head,
-.pf2-spot-head {
+.pf2-net-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -5374,13 +5363,13 @@ details.dev[open] > summary {
 }
 
 .pf2-net-head svg {
-  color: var(--pf-orange);
+  color: var(--up);
 }
 
 .pf2-net-value {
   margin-top: 10px;
   font-family: var(--font-display);
-  font-size: 30px;
+  font-size: 34px;
   font-weight: 600;
   letter-spacing: -0.03em;
   line-height: 1.1;
@@ -5400,42 +5389,87 @@ details.dev[open] > summary {
 
 .pf2-spark {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
+  top: 16px;
+  right: 16px;
   width: 96px;
   height: 36px;
-  opacity: 0.85;
+  opacity: 0.8;
 }
 
 .pf2-spark path {
-  fill: rgba(244, 103, 58, 0.28);
-  stroke: var(--pf-orange);
+  fill: var(--up-soft);
+  stroke: var(--up);
   stroke-width: 1.4;
 }
 
-.pf2-mini {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--faint);
+.pf2-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.pf2-btn {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-space);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.18s, border-color 0.18s;
+}
+
+.pf2-btn:hover {
+  border-color: var(--up-line);
+  background: var(--up-soft);
+}
+
+.pf2-btn.primary {
+  border-color: var(--up);
+  background: var(--up);
+  color: #04161a;
+}
+
+.pf2-btn.primary:hover {
+  background: #5ddced;
+}
+
+.pf2-assets {
+  margin-top: 26px;
+}
+
+.pf2-assets h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-space);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
 }
 
 .pf2-asset {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--line-soft);
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
 }
 
 .pf2-asset img,
 .pf2-coin {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   font-size: 16px;
-  background: #1a1a1e;
+  background: var(--surface-3);
   color: var(--ink);
 }
 
@@ -5447,7 +5481,7 @@ details.dev[open] > summary {
 .pf2-asset b {
   display: block;
   font-family: var(--font-space);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   color: var(--ink);
 }
@@ -5462,83 +5496,15 @@ details.dev[open] > summary {
 
 .pf2-asset strong {
   font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ink);
-}
-
-.pf2-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 16px;
-}
-
-.pf2-btn {
-  display: inline-flex;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 38px;
-  border: 1px solid var(--line-strong);
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink);
-  font-family: var(--font-space);
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.pf2-btn.primary {
-  border-color: var(--pf-orange);
-  background: var(--pf-orange);
-  color: #160a05;
-}
-
-.pf2-trades {
-  margin-top: 26px;
-}
-
-.pf2-tabbar {
-  border-bottom: 1px solid var(--line);
-}
-
-.pf2-tabbar span {
-  display: inline-block;
-  padding: 0 2px 10px;
-  border-bottom: 2px solid var(--pf-orange);
-  font-family: var(--font-space);
   font-size: 14px;
   font-weight: 500;
-  color: var(--pf-orange);
+  color: var(--ink);
 }
 
-.pf2-filters {
-  display: flex;
-  gap: 8px;
-  margin: 14px 0 16px;
-  overflow-x: auto;
-  padding-bottom: 2px;
-}
-
-.pf2-filters button {
-  flex: none;
-  height: 30px;
-  padding: 0 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: #141416;
-  color: var(--muted);
-  font-family: var(--font-space);
-  font-size: 11px;
-  cursor: pointer;
-}
-
-.pf2-filters button.on {
-  border-color: var(--pf-orange);
-  background: var(--pf-orange);
-  color: #160a05;
+.pf2-mini {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--faint);
 }
 
 .pf2-empty {
@@ -5561,12 +5527,6 @@ details.dev[open] > summary {
   font-family: var(--font-space);
   font-size: 13px;
   color: var(--muted);
-}
-
-.pf2-empty.small {
-  padding: 48px 20px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
 }
 
 .pf2-sheet-sub {
@@ -5628,23 +5588,18 @@ details.dev[open] > summary {
 @media (min-width: 768px) {
   .pf2 {
     padding-top: 44px;
+    max-width: 760px;
   }
-  .pf2-top {
-    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-    align-items: stretch;
-  }
-  .pf2-net,
-  .pf2-spot {
+  .pf2-net {
     padding: 22px;
   }
   .pf2-net-value {
-    font-size: 38px;
+    font-size: 42px;
   }
   .pf2-actions {
-    max-width: 460px;
+    max-width: 420px;
   }
 }
-
 
 .account-wrap {
   position: relative;

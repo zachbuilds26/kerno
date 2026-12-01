@@ -1,8 +1,7 @@
 "use client";
 
-// Portfolio — net worth, spot balances, and the connected wallet's predictions.
+// Portfolio — net worth and the connected wallet's devnet asset balances.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import {
   ArrowUpRight,
   Check,
@@ -20,50 +19,21 @@ import {
 import { useWallet } from "@/components/WalletProvider";
 import {
   USDC_MINT,
-  claim as claimTx,
-  computeClaimable,
   createClient,
-  getMarket,
-  getMarkets,
   getUsdcAtaBalance,
-  listUserPositions,
-  marketPda,
   shortAddress,
-  windowIdNow,
-  type ClaimInfo,
-  type MarketInfo,
-  type PositionInfo,
 } from "@/lib/kerno";
 import { formatUsdc } from "@/lib/fpmm";
-import PositionsPanel from "@/components/PositionsPanel";
-
-interface Row {
-  market: MarketInfo;
-  position: PositionInfo;
-  claimable: ClaimInfo | null;
-}
-
-type Filter = "position" | "open" | "closed" | "transactions";
-const FILTERS: { id: Filter; label: string }[] = [
-  { id: "position", label: "Position" },
-  { id: "open", label: "Open Orders" },
-  { id: "closed", label: "Closed Orders" },
-  { id: "transactions", label: "Transactions" },
-];
 
 const usd = (n: number) =>
   `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function PortfolioPage() {
-  const { connection, program } = useMemo(() => createClient(), []);
+  const { connection } = useMemo(() => createClient(), []);
   const { wallet, connect } = useWallet();
   const [usdc, setUsdc] = useState(0);
   const [sol, setSol] = useState(0);
-  const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [refresh, setRefresh] = useState(0);
-  const [filter, setFilter] = useState<Filter>("position");
   const [depositOpen, setDepositOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
@@ -77,68 +47,30 @@ export default function PortfolioPage() {
     if (!wallet) {
       setUsdc(0);
       setSol(0);
-      setRows([]);
       return;
     }
     setLoading(true);
-    const key = wallet.publicKey;
-    const [bal, lamports, positions] = await Promise.all([
-      getUsdcAtaBalance(connection, key).catch(() => 0),
-      connection.getBalance(key).catch(() => 0),
-      listUserPositions(program, key),
-    ]);
-    const ms = await getMarkets(program, positions.map((p) => p.market));
-    setUsdc(bal);
-    setSol(lamports / 1e9);
-    setRows(
-      positions
-        .map((position) => {
-          const info = ms.get(position.market.toBase58());
-          return info
-            ? { market: info, position, claimable: computeClaimable(info, position) }
-            : null;
-        })
-        .filter((r): r is Row => !!r)
-        .sort((a, b) => Number(b.market.windowId - a.market.windowId)),
-    );
-    setLoading(false);
-  }, [connection, program, wallet]);
+    try {
+      const [bal, lamports] = await Promise.all([
+        getUsdcAtaBalance(connection, wallet.publicKey).catch(() => 0),
+        connection.getBalance(wallet.publicKey).catch(() => 0),
+      ]);
+      setUsdc(bal);
+      setSol(lamports / 1e9);
+    } finally {
+      setLoading(false);
+    }
+  }, [connection, wallet]);
 
   useEffect(() => {
-    load();
-  }, [load, refresh]);
+    void load();
+  }, [load]);
 
   useEffect(() => {
     if (wallet && !recipient) setRecipient(wallet.publicKey.toBase58());
   }, [wallet, recipient]);
 
-  const handleClaim = async (market: MarketInfo): Promise<boolean> => {
-    if (!wallet) return false;
-    setBusy(true);
-    try {
-      await claimTx(program, connection, wallet, market.market, null);
-      void load();
-      return true;
-    } catch {
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const address = wallet?.publicKey.toBase58() ?? "";
-  const claimableValue = rows.reduce(
-    (s, r) => s + (r.claimable && !r.position.claimed ? r.claimable.amount : 0n),
-    0n,
-  );
-  const netWorth = usdc + Number(claimableValue) / 1e6;
-
-  const shown = rows.filter((r) => {
-    if (filter === "open") return r.market.status === "open";
-    if (filter === "closed") return r.market.status !== "open";
-    if (filter === "transactions") return r.position.claimed || !!r.claimable;
-    return true;
-  });
 
   const openWithdraw = () => {
     setAmount("");
@@ -205,7 +137,10 @@ export default function PortfolioPage() {
         const statuses = await connection.getSignatureStatuses([signature]);
         const status = statuses.value[0];
         if (status?.err) throw new Error("Transfer failed on chain");
-        if (status?.confirmationStatus === "confirmed" || status?.confirmationStatus === "finalized") {
+        if (
+          status?.confirmationStatus === "confirmed" ||
+          status?.confirmationStatus === "finalized"
+        ) {
           ok = true;
           break;
         }
@@ -233,85 +168,48 @@ export default function PortfolioPage() {
         </div>
       ) : (
         <>
-          <div className="pf2-top">
-            <div className="pf2-net">
-              <div className="pf2-net-head">
-                <span>Net Worth</span>
-                <ArrowUpRight size={16} />
-              </div>
-              <div className="pf2-net-value">{usd(netWorth)}</div>
-              <div className="pf2-net-sub">
-                Last Day PnL <b className="up">+$0</b>
-              </div>
-              <svg className="pf2-spark" viewBox="0 0 96 36" aria-hidden="true">
-                <path d="M0 30 L12 25 L22 28 L34 13 L45 20 L56 9 L67 17 L79 5 L96 12 L96 36 L0 36 Z" />
-              </svg>
+          <div className="pf2-net">
+            <div className="pf2-net-head">
+              <span>Net Worth</span>
+              <ArrowUpRight size={16} />
             </div>
-
-            <div className="pf2-spot">
-              <div className="pf2-spot-head">
-                <span>Spot Balance</span>
-                <span className="pf2-mini">{shortAddress(address, 4, 4)}</span>
-              </div>
-              <div className="pf2-asset">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/usdc.png" alt="" width={26} height={26} />
-                <div>
-                  <b>USD</b>
-                  <span>{usdc.toFixed(2)} USDC</span>
-                </div>
-                <strong>{usd(usdc)}</strong>
-              </div>
-              <div className="pf2-asset">
-                <span className="pf2-coin">◎</span>
-                <div>
-                  <b>SOL</b>
-                  <span>{sol.toFixed(4)} SOL</span>
-                </div>
-                <strong>{sol.toFixed(4)}</strong>
-              </div>
-              <div className="pf2-actions">
-                <button className="pf2-btn primary" onClick={() => setDepositOpen(true)}>
-                  <Download size={14} /> Deposit
-                </button>
-                <button className="pf2-btn" onClick={openWithdraw}>
-                  <ArrowUpRight size={14} /> Withdraw
-                </button>
-              </div>
+            <div className="pf2-net-value">{usd(usdc)}</div>
+            <div className="pf2-net-sub">
+              Last Day PnL <b className="up">+$0</b>
+            </div>
+            <svg className="pf2-spark" viewBox="0 0 96 36" aria-hidden="true">
+              <path d="M0 30 L12 25 L22 28 L34 13 L45 20 L56 9 L67 17 L79 5 L96 12 L96 36 L0 36 Z" />
+            </svg>
+            <div className="pf2-actions">
+              <button className="pf2-btn primary" onClick={() => setDepositOpen(true)}>
+                <Download size={14} /> Deposit
+              </button>
+              <button className="pf2-btn" onClick={openWithdraw}>
+                <ArrowUpRight size={14} /> Withdraw
+              </button>
             </div>
           </div>
 
-          <div className="pf2-trades">
-            <div className="pf2-tabbar">
-              <span className="on">Trades</span>
-            </div>
-            <div className="pf2-filters">
-              {FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  className={filter === f.id ? "on" : ""}
-                  onClick={() => setFilter(f.id)}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-
-            {loading ? (
-              <div className="loading">reading your positions…</div>
-            ) : shown.length === 0 ? (
-              <div className="pf2-empty small">
-                <b>Nothing here yet.</b>
-                <span>Your Bitcoin calls will show up in this list.</span>
-                <Link href="/markets" className="btn btn-primary btn-sm">
-                  Take a side <ArrowUpRight size={12} />
-                </Link>
+          <section className="pf2-assets" aria-label="Assets">
+            <h2>Assets</h2>
+            <div className="pf2-asset">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/usdc.png" alt="" width={26} height={26} />
+              <div>
+                <b>USD Coin</b>
+                <span>USDC</span>
               </div>
-            ) : (
-              <PositionsPanel rows={shown} onClaim={handleClaim} busy={busy} />
-            )}
-          </div>
+              <strong>{loading ? "—" : `${usdc.toFixed(2)} USDC`}</strong>
+            </div>
+            <div className="pf2-asset">
+              <span className="pf2-coin">◎</span>
+              <div>
+                <b>Solana</b>
+                <span>SOL</span>
+              </div>
+              <strong>{loading ? "—" : `${sol.toFixed(4)} SOL`}</strong>
+            </div>
+          </section>
         </>
       )}
 
