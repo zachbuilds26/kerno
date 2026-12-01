@@ -225,7 +225,9 @@ export default function TradePage() {
               <div className="chart-price-block">
                 <span className="chart-price-k">Strike price</span>
                 {market ? (
-                  <b className="chart-price-v">{priceLabel}</b>
+                  <b className="chart-price-v">
+                    <Odometer value={priceLabel} direction="down" />
+                  </b>
                 ) : (
                   <span className="skeleton sk-price" />
                 )}

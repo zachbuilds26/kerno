@@ -11,7 +11,6 @@ const COLS = [
     title: "Product",
     links: [
       ["Markets", "/trade"],
-      ["Leaderboard", "/leaderboard"],
       ["Portfolio", "/portfolio"],
       ["Positions", "/positions"],
     ],

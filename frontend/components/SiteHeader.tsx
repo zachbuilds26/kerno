@@ -9,7 +9,6 @@ import {
   ChartPie,
   Menu,
   TrendingUp,
-  Trophy,
   Wallet,
   X,
 } from "lucide-react";
@@ -19,7 +18,6 @@ import { shortAddress } from "@/lib/kerno";
 
 const LINKS = [
   { href: "/trade", label: "Markets", icon: TrendingUp },
-  { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
   { href: "/portfolio", label: "Portfolio", icon: ChartPie },
   { href: "/positions", label: "Positions", icon: ChartNoAxesColumn },
 ] as const;
