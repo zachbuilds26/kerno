@@ -7,7 +7,6 @@ import {
   Check,
   Copy,
   Download,
-  Wallet,
   X,
 } from "lucide-react";
 import { PublicKey, Transaction } from "@solana/web3.js";
@@ -19,9 +18,13 @@ import {
 import { useWallet } from "@/components/WalletProvider";
 import {
   USDC_MINT,
+  computeClaimable,
   createClient,
+  getMarkets,
   getUsdcAtaBalance,
-  shortAddress,
+  listUserPositions,
+  type MarketInfo,
+  type PositionInfo,
 } from "@/lib/kerno";
 import { formatUsdc } from "@/lib/fpmm";
 
@@ -33,6 +36,7 @@ export default function PortfolioPage() {
   const { wallet, connect } = useWallet();
   const [usdc, setUsdc] = useState(0);
   const [sol, setSol] = useState(0);
+  const [pnl, setPnl] = useState(0n);
   const [loading, setLoading] = useState(false);
   const [depositOpen, setDepositOpen] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -44,19 +48,31 @@ export default function PortfolioPage() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    const { program } = createClient();
     if (!wallet) {
       setUsdc(0);
       setSol(0);
+      setPnl(0n);
       return;
     }
     setLoading(true);
     try {
-      const [bal, lamports] = await Promise.all([
+      const [bal, lamports, positions] = await Promise.all([
         getUsdcAtaBalance(connection, wallet.publicKey).catch(() => 0),
         connection.getBalance(wallet.publicKey).catch(() => 0),
+        listUserPositions(program, wallet.publicKey).catch(() => [] as PositionInfo[]),
       ]);
+      const markets = await getMarkets(program, positions.map((p) => p.market));
+      let realized = 0n;
+      for (const p of positions) {
+        const m: MarketInfo | undefined = markets.get(p.market.toBase58());
+        if (!m || m.status !== "settled") continue;
+        const won = computeClaimable(m, p);
+        realized += (won?.amount ?? 0n) - (p.upCost + p.downCost);
+      }
       setUsdc(bal);
       setSol(lamports / 1e9);
+      setPnl(realized);
     } finally {
       setLoading(false);
     }
@@ -73,6 +89,10 @@ export default function PortfolioPage() {
   const address = wallet?.publicKey.toBase58() ?? "";
 
   const openWithdraw = () => {
+    if (!wallet) {
+      void connect();
+      return;
+    }
     setAmount("");
     setError(null);
     setWithdrawDone(false);
@@ -158,60 +178,53 @@ export default function PortfolioPage() {
 
   return (
     <div className="app page pf2">
-      {!wallet ? (
-        <div className="pf2-empty">
-          <b>Connect a wallet to see your portfolio.</b>
-          <span>Your keys stay with your wallet — Kerno never sees them.</span>
-          <button className="btn btn-primary btn-sm" onClick={connect}>
-            <Wallet size={13} /> Connect wallet
+      <div className="pf2-net">
+        <div className="pf2-net-head">
+          <span>Net Worth</span>
+          <ArrowUpRight size={16} />
+        </div>
+        <div className="pf2-net-value">{usd(usdc)}</div>
+        <div className="pf2-net-sub">
+          Last Day PnL{" "}
+          <b className={pnl >= 0n ? "up" : "down"}>
+            {pnl >= 0n ? "+" : "−"}
+            {formatUsdc(pnl >= 0n ? pnl : -pnl)}
+          </b>
+        </div>
+        <div className="pf2-actions">
+          <button
+            className="pf2-btn primary"
+            onClick={() => (wallet ? setDepositOpen(true) : connect())}
+          >
+            <Download size={14} /> Deposit
+          </button>
+          <button className="pf2-btn" onClick={openWithdraw}>
+            <ArrowUpRight size={14} /> Withdraw
           </button>
         </div>
-      ) : (
-        <>
-          <div className="pf2-net">
-            <div className="pf2-net-head">
-              <span>Net Worth</span>
-              <ArrowUpRight size={16} />
-            </div>
-            <div className="pf2-net-value">{usd(usdc)}</div>
-            <div className="pf2-net-sub">
-              Last Day PnL <b className="up">+$0</b>
-            </div>
-            <svg className="pf2-spark" viewBox="0 0 96 36" aria-hidden="true">
-              <path d="M0 30 L12 25 L22 28 L34 13 L45 20 L56 9 L67 17 L79 5 L96 12 L96 36 L0 36 Z" />
-            </svg>
-            <div className="pf2-actions">
-              <button className="pf2-btn primary" onClick={() => setDepositOpen(true)}>
-                <Download size={14} /> Deposit
-              </button>
-              <button className="pf2-btn" onClick={openWithdraw}>
-                <ArrowUpRight size={14} /> Withdraw
-              </button>
-            </div>
-          </div>
+      </div>
 
-          <section className="pf2-assets" aria-label="Assets">
-            <h2>Assets</h2>
-            <div className="pf2-asset">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/usdc.png" alt="" width={26} height={26} />
-              <div>
-                <b>USD Coin</b>
-                <span>USDC</span>
-              </div>
-              <strong>{loading ? "—" : `${usdc.toFixed(2)} USDC`}</strong>
-            </div>
-            <div className="pf2-asset">
-              <span className="pf2-coin">◎</span>
-              <div>
-                <b>Solana</b>
-                <span>SOL</span>
-              </div>
-              <strong>{loading ? "—" : `${sol.toFixed(4)} SOL`}</strong>
-            </div>
-          </section>
-        </>
-      )}
+      <section className="pf2-assets" aria-label="Assets">
+        <h2>Assets</h2>
+        <div className="pf2-asset">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/usdc.png" alt="" width={26} height={26} />
+          <div>
+            <b>USD Coin</b>
+            <span>USDC</span>
+          </div>
+          <strong>{loading ? "—" : `${usdc.toFixed(2)} USDC`}</strong>
+        </div>
+        <div className="pf2-asset">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logos/solana.svg" alt="" width={26} height={26} />
+          <div>
+            <b>Solana</b>
+            <span>SOL</span>
+          </div>
+          <strong>{loading ? "—" : `${sol.toFixed(4)} SOL`}</strong>
+        </div>
+      </section>
 
       {depositOpen && (
         <div className="predict-scrim" onClick={() => setDepositOpen(false)}>

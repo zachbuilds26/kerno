@@ -5389,28 +5389,14 @@ details.dev[open] > summary {
 
 .pf2-net-sub {
   margin-top: 6px;
-  font-family: var(--font-space);
-  font-size: 11px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
   color: var(--muted);
 }
 
 .pf2-net-sub b {
-  font-weight: 500;
-}
-
-.pf2-spark {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 96px;
-  height: 36px;
-  opacity: 0.8;
-}
-
-.pf2-spark path {
-  fill: var(--up-soft);
-  stroke: var(--up);
-  stroke-width: 1.4;
+  font-weight: 700;
 }
 
 .pf2-actions {
@@ -5430,9 +5416,9 @@ details.dev[open] > summary {
   border-radius: 999px;
   background: transparent;
   color: var(--ink);
-  font-family: var(--font-space);
-  font-size: 13px;
-  font-weight: 500;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
   transition: background 0.18s, border-color 0.18s;
 }
@@ -5482,6 +5468,11 @@ details.dev[open] > summary {
   font-size: 16px;
   background: var(--surface-3);
   color: var(--ink);
+  object-fit: contain;
+}
+
+.pf2-asset img[src*="solana"] {
+  padding: 5px;
 }
 
 .pf2-asset > div {
