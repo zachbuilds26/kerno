@@ -45,3 +45,6 @@ next-env.d.ts
 
 data/
 
+
+!frontend/public/wallets/
+!frontend/public/wallets/*.svg
