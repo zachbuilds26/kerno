@@ -3,6 +3,7 @@ export type Activity = {
   type: "deposit" | "withdraw";
   amount: number;
   signature?: string;
+  to?: string;
   at: number;
 };
 

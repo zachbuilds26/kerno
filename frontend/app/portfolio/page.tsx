@@ -176,7 +176,12 @@ export default function PortfolioPage() {
         await new Promise((r) => setTimeout(r, 500));
       }
       if (!ok) throw new Error("Transfer was not confirmed");
-      addActivity({ type: "withdraw", amount: value, signature });
+      addActivity({
+        type: "withdraw",
+        amount: value,
+        signature,
+        to: recipient.trim(),
+      });
       setActivities(getActivities());
       setWithdrawDone(true);
       void load();
@@ -257,7 +262,7 @@ export default function PortfolioPage() {
             </div>
             <div className="pf2-asset">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logos/solana.svg" alt="" width={26} height={26} />
+              <img src="/logos/solana-color.svg" alt="" width={26} height={26} />
               <div>
                 <b>Solana</b>
                 <span>SOL</span>
@@ -286,6 +291,7 @@ export default function PortfolioPage() {
                       dateStyle: "medium",
                       timeStyle: "short",
                     })}
+                    {a.to ? ` · To ${a.to.slice(0, 4)}…${a.to.slice(-4)}` : ""}
                   </span>
                 </div>
                 <strong className={a.type === "deposit" ? "up" : ""}>
