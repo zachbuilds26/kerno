@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Check, X } from "lucide-react";
 import type { ClaimInfo, MarketInfo, PositionInfo } from "@/lib/kerno";
-import { formatShares, formatUsdc } from "@/lib/fpmm";
+import { formatShares, formatUsdc, formatUsdc2 } from "@/lib/fpmm";
 
 export interface PositionRow {
   market: MarketInfo;
@@ -61,7 +61,7 @@ export default function PositionsPanel({
     }
   };
 
-  const amount = target?.claimable ? formatUsdc(target.claimable.amount) : "$0.00";
+  const amount = target?.claimable ? formatUsdc2(target.claimable.amount) : "$0.00";
   const shares = target
     ? formatShares(
         target.position.upShares > 0n

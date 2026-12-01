@@ -26,6 +26,7 @@ function PanelBody({
   market,
   busy,
   insufficient,
+  connected,
 }: {
   side: Side;
   setSide: (s: Side) => void;
@@ -43,6 +44,7 @@ function PanelBody({
   market: { isOpen: boolean } | null;
   busy: boolean;
   insufficient: boolean;
+  connected: boolean;
 }) {
   const open = !!market?.isOpen;
   const payout = quote && open ? (side === "up" ? quote.up : quote.down) : null;
@@ -116,10 +118,14 @@ function PanelBody({
       <button
         type="button"
         className="cta-predict"
-        disabled={busy || !open || insufficient}
+        disabled={busy || !open || insufficient || !connected}
         onClick={onPredict}
       >
-        {insufficient ? "Insufficient balance" : "Predict"}
+        {!connected
+          ? "Connect wallet"
+          : insufficient
+            ? "Insufficient balance"
+            : "Predict"}
       </button>
 
       <div className="order-foot">
@@ -248,6 +254,7 @@ export default function OrderPanel({
       market={market}
       busy={busy}
       insufficient={insufficient}
+      connected={!!user}
     />
   );
 

@@ -17,7 +17,7 @@ import {
   type MarketInfo,
   type PositionInfo,
 } from "@/lib/kerno";
-import { formatUsdc } from "@/lib/fpmm";
+import { formatUsdc, formatUsdc2 } from "@/lib/fpmm";
 
 type Tab = "all" | "results";
 
@@ -243,7 +243,7 @@ export default function RoundDock({
                   <Check size={34} strokeWidth={3} />
                 </span>
                 <b>Claim successful</b>
-                <span>{formatUsdc(claimable?.amount ?? 0n)} is on its way to your wallet.</span>
+                <span>{formatUsdc2(claimable?.amount ?? 0n)} is on its way to your wallet.</span>
                 <button
                   type="button"
                   className="cta-predict"
@@ -255,7 +255,7 @@ export default function RoundDock({
             ) : (
               <div className="cl-confirm">
                 <span className="cl-lead">You won</span>
-                <span className="cl-amount">{formatUsdc(claimable?.amount ?? 0n)}</span>
+                <span className="cl-amount">{formatUsdc2(claimable?.amount ?? 0n)}</span>
                 <p className="cl-copy">Claim to send the payout to your wallet in USDC.</p>
                 {claimError && <div className="ps-error">{claimError}</div>}
                 <button

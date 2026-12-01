@@ -15,6 +15,7 @@ import {
   type ConnectedWallet,
   type WalletOption,
 } from "@/lib/walletConnect";
+import { addActivity } from "@/lib/activity";
 
 type Ctx = {
   wallet: ConnectedWallet | null;
@@ -56,8 +57,11 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({ wallet: address }),
       });
       if (!res.ok) return;
-      const data = (await res.json()) as { firstTime?: boolean };
-      if (data.firstTime) setWelcomeOpen(true);
+      const data = (await res.json()) as { firstTime?: boolean; signature?: string };
+      if (data.firstTime) {
+        setWelcomeOpen(true);
+        addActivity({ type: "deposit", amount: 100, signature: data.signature });
+      }
     } catch {
       /* devnet gift is best-effort — never block connecting */
     }

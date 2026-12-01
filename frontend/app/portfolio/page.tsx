@@ -26,7 +26,8 @@ import {
   type MarketInfo,
   type PositionInfo,
 } from "@/lib/kerno";
-import { formatUsdc } from "@/lib/fpmm";
+import { formatUsdc2 } from "@/lib/fpmm";
+import { addActivity, getActivities, type Activity } from "@/lib/activity";
 
 const usd = (n: number) =>
   `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -38,6 +39,8 @@ export default function PortfolioPage() {
   const [sol, setSol] = useState(0);
   const [pnl, setPnl] = useState(0n);
   const [loading, setLoading] = useState(false);
+  const [tab, setTab] = useState<"assets" | "activities">("assets");
+  const [activities, setActivities] = useState<Activity[]>([]);
   const [depositOpen, setDepositOpen] = useState(false);
   const [copied, setCopied] = useState(false);
   const [withdrawOpen, setWithdrawOpen] = useState(false);
@@ -83,8 +86,8 @@ export default function PortfolioPage() {
   }, [load]);
 
   useEffect(() => {
-    if (wallet && !recipient) setRecipient(wallet.publicKey.toBase58());
-  }, [wallet, recipient]);
+    setActivities(getActivities());
+  }, []);
 
   const address = wallet?.publicKey.toBase58() ?? "";
 
@@ -120,11 +123,17 @@ export default function PortfolioPage() {
       setError("Amount exceeds your USDC balance.");
       return;
     }
+    try {
+      new PublicKey(recipient.trim());
+    } catch {
+      setError("Enter a valid recipient wallet address.");
+      return;
+    }
     setWithdrawing(true);
     setError(null);
     try {
       const source = getAssociatedTokenAddressSync(USDC_MINT, wallet.publicKey);
-      const to = new PublicKey(recipient);
+      const to = new PublicKey(recipient.trim());
       const destination = getAssociatedTokenAddressSync(USDC_MINT, to);
       const ix = [];
       if (!(await connection.getAccountInfo(destination))) {
@@ -167,6 +176,8 @@ export default function PortfolioPage() {
         await new Promise((r) => setTimeout(r, 500));
       }
       if (!ok) throw new Error("Transfer was not confirmed");
+      addActivity({ type: "withdraw", amount: value, signature });
+      setActivities(getActivities());
       setWithdrawDone(true);
       void load();
     } catch (e) {
@@ -181,15 +192,20 @@ export default function PortfolioPage() {
       <div className="pf2-net">
         <div className="pf2-net-head">
           <span>Net Worth</span>
-          <ArrowUpRight size={16} />
         </div>
-        <div className="pf2-net-value">{usd(usdc)}</div>
+        <div className="pf2-net-value">
+          {loading ? <span className="skeleton sk-net" /> : usd(usdc)}
+        </div>
         <div className="pf2-net-sub">
           Last Day PnL{" "}
-          <b className={pnl >= 0n ? "up" : "down"}>
-            {pnl >= 0n ? "+" : "−"}
-            {formatUsdc(pnl >= 0n ? pnl : -pnl)}
-          </b>
+          {loading ? (
+            <span className="skeleton sk-micro" />
+          ) : (
+            <b className={pnl >= 0n ? "up" : "down"}>
+              {pnl >= 0n ? "+" : "−"}
+              {formatUsdc2(pnl >= 0n ? pnl : -pnl)}
+            </b>
+          )}
         </div>
         <div className="pf2-actions">
           <button
@@ -204,26 +220,82 @@ export default function PortfolioPage() {
         </div>
       </div>
 
-      <section className="pf2-assets" aria-label="Assets">
-        <h2>Assets</h2>
-        <div className="pf2-asset">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/usdc.png" alt="" width={26} height={26} />
-          <div>
-            <b>USD Coin</b>
-            <span>USDC</span>
-          </div>
-          <strong>{loading ? "—" : `${usdc.toFixed(2)} USDC`}</strong>
+      <section className="pf2-section">
+        <div className="pf2-tabs" role="tablist" aria-label="Portfolio view">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "assets"}
+            className={tab === "assets" ? "on" : ""}
+            onClick={() => setTab("assets")}
+          >
+            Assets
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "activities"}
+            className={tab === "activities" ? "on" : ""}
+            onClick={() => setTab("activities")}
+          >
+            Activities
+          </button>
         </div>
-        <div className="pf2-asset">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logos/solana.svg" alt="" width={26} height={26} />
-          <div>
-            <b>Solana</b>
-            <span>SOL</span>
+
+        {tab === "assets" ? (
+          <div className="pf2-assets">
+            <div className="pf2-asset">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/usdc.png" alt="" width={26} height={26} />
+              <div>
+                <b>USD Coin</b>
+                <span>USDC</span>
+              </div>
+              <strong>
+                {loading ? <span className="skeleton sk-bal" /> : `${usdc.toFixed(2)} USDC`}
+              </strong>
+            </div>
+            <div className="pf2-asset">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logos/solana.svg" alt="" width={26} height={26} />
+              <div>
+                <b>Solana</b>
+                <span>SOL</span>
+              </div>
+              <strong>
+                {loading ? <span className="skeleton sk-bal" /> : `${sol.toFixed(4)} SOL`}
+              </strong>
+            </div>
           </div>
-          <strong>{loading ? "—" : `${sol.toFixed(4)} SOL`}</strong>
-        </div>
+        ) : activities.length === 0 ? (
+          <div className="pf2-empty small">
+            <b>No activity yet.</b>
+            <span>Your deposits and withdrawals will show up here.</span>
+          </div>
+        ) : (
+          <div className="pf2-assets">
+            {activities.map((a) => (
+              <div className="pf2-asset" key={a.id}>
+                <span className={`pf2-activity-icon ${a.type}`}>
+                  {a.type === "deposit" ? <Download size={14} /> : <ArrowUpRight size={14} />}
+                </span>
+                <div>
+                  <b>{a.type === "deposit" ? "Deposit" : "Withdrawal"}</b>
+                  <span>
+                    {new Date(a.at).toLocaleString("en-GB", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </span>
+                </div>
+                <strong className={a.type === "deposit" ? "up" : ""}>
+                  {a.type === "deposit" ? "+" : "−"}
+                  {formatUsdc2(BigInt(Math.round(a.amount * 1e6)))}
+                </strong>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {depositOpen && (
@@ -274,7 +346,7 @@ export default function PortfolioPage() {
                   <Check size={34} strokeWidth={3} />
                 </span>
                 <b>Withdrawal done</b>
-                <span>{formatUsdc(BigInt(Math.round(Number(amount) * 1e6)))} sent on devnet.</span>
+                <span>{formatUsdc2(BigInt(Math.round(Number(amount) * 1e6)))} sent on devnet.</span>
                 <button type="button" className="cta-predict" onClick={() => setWithdrawOpen(false)}>
                   Done
                 </button>
@@ -300,6 +372,7 @@ export default function PortfolioPage() {
                   <input
                     value={recipient}
                     onChange={(e) => setRecipient(e.target.value)}
+                    placeholder="Recipient wallet address"
                     spellCheck={false}
                     aria-label="Recipient address"
                   />
