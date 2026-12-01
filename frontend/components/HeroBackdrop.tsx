@@ -1,6 +1,6 @@
 "use client";
 
-// Animated vertical light backdrop for the landing hero. Cyan beams rise from
+// Animated vertical light backdrop for the landing hero. Orange beams rise from
 // the bottom on mobile; desktop keeps a quieter glow so the headline stays
 // readable. Everything is drawn on one canvas and cleaned up on unmount.
 import { useEffect, useRef } from "react";
@@ -55,9 +55,9 @@ export default function HeroBackdrop({ variant = "hero" }: { variant?: "hero" | 
         height * 0.98,
         mobile ? width * 0.62 : width * 0.42,
       );
-      glow.addColorStop(0, mobile ? "rgba(33,210,237,0.22)" : "rgba(33,210,237,0.15)");
-      glow.addColorStop(0.5, mobile ? "rgba(33,210,237,0.08)" : "rgba(33,210,237,0.05)");
-      glow.addColorStop(1, "rgba(33,210,237,0)");
+      glow.addColorStop(0, mobile ? "rgba(237,99,50,0.22)" : "rgba(237,99,50,0.15)");
+      glow.addColorStop(0.5, mobile ? "rgba(237,99,50,0.08)" : "rgba(237,99,50,0.05)");
+      glow.addColorStop(1, "rgba(237,99,50,0)");
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, width, height);
 
@@ -74,9 +74,9 @@ export default function HeroBackdrop({ variant = "hero" }: { variant?: "hero" | 
         const boost = Math.exp(-((x - sweep) ** 2) / (2 * 55 * 55));
         const alpha = (card ? 0.3 : mobile ? 0.34 : 0.26) * envelope * flicker * (0.85 + 0.9 * boost);
         const grad = ctx.createLinearGradient(0, top, 0, height);
-        grad.addColorStop(0, "rgba(33,210,237,0)");
-        grad.addColorStop(0.45, `rgba(33,210,237,${alpha * 0.35})`);
-        grad.addColorStop(1, `rgba(33,210,237,${alpha})`);
+        grad.addColorStop(0, "rgba(237,99,50,0)");
+        grad.addColorStop(0.45, `rgba(237,99,50,${alpha * 0.35})`);
+        grad.addColorStop(1, `rgba(237,99,50,${alpha})`);
         ctx.fillStyle = grad;
         ctx.fillRect(x, top, 2, height - top);
       }

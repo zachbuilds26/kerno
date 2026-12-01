@@ -2,7 +2,7 @@
    Kerno — design system
    An editorial trading terminal: warm off-white ink, hairline rules, mono
    microtype, serif italics, and a cream primary button. Dark by default.
-   Brand semantics stay intact: UP = cyan, DOWN = warm red.
+   Brand semantics stay intact: UP = warm orange, DOWN = warm red.
    ========================================================================== */
 
 @font-face {
@@ -50,9 +50,9 @@
 
   --success: #38d996;
 
-  --up: #21d2ed;
-  --up-soft: rgba(33, 210, 237, 0.12);
-  --up-line: rgba(33, 210, 237, 0.32);
+  --up: #ed6332;
+  --up-soft: rgba(237, 99, 50, 0.12);
+  --up-line: rgba(237, 99, 50, 0.32);
   --down: #ff5b47;
   --down-soft: rgba(255, 91, 71, 0.12);
   --down-line: rgba(255, 91, 71, 0.32);
@@ -76,6 +76,17 @@
 
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: rgba(237, 99, 50, 0.35);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--up);
+  outline-offset: 2px;
 }
 
 html {
@@ -143,7 +154,7 @@ select {
 
 ::selection {
   background: var(--up);
-  color: #04161a;
+  color: #1b0b05;
 }
 
 /* ── primitives ─────────────────────────────────────────────────────────── */
@@ -318,7 +329,7 @@ select {
 }
 
 .btn-up:hover:not(:disabled) {
-  background: rgba(33, 210, 237, 0.2);
+  background: rgba(237, 99, 50, 0.2);
   border-color: var(--up);
 }
 
@@ -699,13 +710,13 @@ select {
   background: var(--up);
   border: 0;
   border-radius: 999px;
-  color: #04161a;
+  color: #1b0b05;
   font-weight: 700;
 }
 
 .btn-launch.btn-connect:hover {
-  background: #5be2f4;
-  border-color: #5be2f4;
+  background: #ff8961;
+  border-color: #ff8961;
 }
 
 .burger {
@@ -880,7 +891,7 @@ select {
   right: -160px;
   top: -220px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(33, 210, 237, 0.1), transparent 65%);
+  background: radial-gradient(circle, rgba(237, 99, 50, 0.1), transparent 65%);
   pointer-events: none;
 }
 
@@ -2386,10 +2397,10 @@ select {
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 700;
-  color: #04161a;
+  color: #1b0b05;
   cursor: pointer;
 }
-.cta-predict:hover { background: #5be2f4; }
+.cta-predict:hover { background: #ff8961; }
 .cta-predict:disabled { opacity: 0.55; cursor: default; }
 
 .mobile-trade-bar { display: none; }
@@ -3191,7 +3202,7 @@ details.dev[open] > summary {
   height: 700px;
   border-radius: 50%;
   pointer-events: none;
-  background: radial-gradient(ellipse, rgba(33, 210, 237, 0.09), transparent 62%);
+  background: radial-gradient(ellipse, rgba(237, 99, 50, 0.09), transparent 62%);
 }
 
 .lp-hero-inner {
@@ -3951,7 +3962,7 @@ details.dev[open] > summary {
 .lp-cta {
   padding: 76px 0;
   border-bottom: 1px solid var(--line);
-  background: radial-gradient(ellipse at 20% 50%, rgba(33, 210, 237, 0.1), transparent 60%),
+  background: radial-gradient(ellipse at 20% 50%, rgba(237, 99, 50, 0.1), transparent 60%),
     var(--bg-2);
 }
 
@@ -4056,7 +4067,7 @@ details.dev[open] > summary {
   padding: 14px 16px;
   border: 1px solid var(--line);
   border-radius: var(--r);
-  background: linear-gradient(90deg, rgba(33, 210, 237, 0.06), transparent 70%),
+  background: linear-gradient(90deg, rgba(237, 99, 50, 0.06), transparent 70%),
     var(--surface);
 }
 
@@ -4441,7 +4452,7 @@ details.dev[open] > summary {
   padding: 0 7px;
   border-radius: 999px;
   background: var(--up);
-  color: #04161a;
+  color: #1b0b05;
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -5434,11 +5445,11 @@ details.dev[open] > summary {
 .pf2-btn.primary {
   border-color: var(--up);
   background: var(--up);
-  color: #04161a;
+  color: #1b0b05;
 }
 
 .pf2-btn.primary:hover {
-  background: #5ddced;
+  background: #ff8961;
 }
 
 .pf2-assets {
