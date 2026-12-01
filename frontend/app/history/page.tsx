@@ -242,7 +242,7 @@ export default function HistoryPage() {
             A keeper posts the Pyth open update and creates a market account
             every fifteen minutes.
             <div style={{ marginTop: 14 }}>
-              <Link href="/trade" className="btn btn-primary btn-sm">
+              <Link href="/markets" className="btn btn-primary btn-sm">
                 Open the terminal <ArrowUpRight size={11} />
               </Link>
             </div>
@@ -330,3 +330,4 @@ export default function HistoryPage() {
     </div>
   );
 }
+

@@ -816,8 +816,9 @@ select {
 
 .bottom-nav-inner {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   height: 64px;
+  padding: 0 10px;
 }
 
 .bottom-link {
@@ -5333,5 +5334,361 @@ details.dev[open] > summary {
   font-size: 18px;
   line-height: 1;
   cursor: pointer;
+}
+
+
+/* ── portfolio v2 ─────────────────────────────────────────────────────── */
+:root {
+  --pf-orange: #f4673a;
+}
+
+.pf2 {
+  padding-top: 28px;
+}
+
+.pf2-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.pf2-net,
+.pf2-spot {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line-soft);
+  border-radius: 14px;
+  background: #111113;
+  padding: 16px;
+}
+
+.pf2-net-head,
+.pf2-spot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-space);
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+}
+
+.pf2-net-head svg {
+  color: var(--pf-orange);
+}
+
+.pf2-net-value {
+  margin-top: 10px;
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: #fff;
+}
+
+.pf2-net-sub {
+  margin-top: 6px;
+  font-family: var(--font-space);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.pf2-net-sub b {
+  font-weight: 500;
+}
+
+.pf2-spark {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 96px;
+  height: 36px;
+  opacity: 0.85;
+}
+
+.pf2-spark path {
+  fill: rgba(244, 103, 58, 0.28);
+  stroke: var(--pf-orange);
+  stroke-width: 1.4;
+}
+
+.pf2-mini {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--faint);
+}
+
+.pf2-asset {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.pf2-asset img,
+.pf2-coin {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  font-size: 16px;
+  background: #1a1a1e;
+  color: var(--ink);
+}
+
+.pf2-asset > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.pf2-asset b {
+  display: block;
+  font-family: var(--font-space);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.pf2-asset span {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--faint);
+}
+
+.pf2-asset strong {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.pf2-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.pf2-btn {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-space);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.pf2-btn.primary {
+  border-color: var(--pf-orange);
+  background: var(--pf-orange);
+  color: #160a05;
+}
+
+.pf2-trades {
+  margin-top: 26px;
+}
+
+.pf2-tabbar {
+  border-bottom: 1px solid var(--line);
+}
+
+.pf2-tabbar span {
+  display: inline-block;
+  padding: 0 2px 10px;
+  border-bottom: 2px solid var(--pf-orange);
+  font-family: var(--font-space);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--pf-orange);
+}
+
+.pf2-filters {
+  display: flex;
+  gap: 8px;
+  margin: 14px 0 16px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.pf2-filters button {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #141416;
+  color: var(--muted);
+  font-family: var(--font-space);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.pf2-filters button.on {
+  border-color: var(--pf-orange);
+  background: var(--pf-orange);
+  color: #160a05;
+}
+
+.pf2-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 64px 20px;
+  text-align: center;
+}
+
+.pf2-empty b {
+  font-family: var(--font-space);
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.pf2-empty span {
+  font-family: var(--font-space);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pf2-empty.small {
+  padding: 48px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.pf2-sheet-sub {
+  margin: 0 0 14px;
+  font-family: var(--font-space);
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.pf2-address {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  word-break: break-all;
+}
+
+.pf2-sheet .cta-predict {
+  width: 100%;
+  margin-top: 14px;
+}
+
+.pf2-withdraw {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pf2-withdraw .oc-input-row {
+  margin-top: 2px;
+}
+
+.pf2-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: var(--font-space);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.pf2-field input {
+  height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  outline: none;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+@media (min-width: 768px) {
+  .pf2 {
+    padding-top: 44px;
+  }
+  .pf2-top {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    align-items: stretch;
+  }
+  .pf2-net,
+  .pf2-spot {
+    padding: 22px;
+  }
+  .pf2-net-value {
+    font-size: 38px;
+  }
+  .pf2-actions {
+    max-width: 460px;
+  }
+}
+
+
+.account-wrap {
+  position: relative;
+}
+
+.account-pill {
+  gap: 7px;
+}
+
+.account-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 940;
+  min-width: 180px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #141416;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+.account-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-space);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.account-menu button:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.account-menu button.danger {
+  color: var(--down);
 }
 

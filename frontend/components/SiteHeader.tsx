@@ -1,65 +1,67 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
   ChartNoAxesColumn,
   ChartPie,
-  Menu,
+  ChevronDown,
+  Copy,
   TrendingUp,
   Wallet,
-  X,
 } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import WalletPicker from "@/components/WalletPicker";
 import { shortAddress } from "@/lib/kerno";
 
 const LINKS = [
-  { href: "/trade", label: "Markets", icon: TrendingUp },
+  { href: "/markets", label: "Markets", icon: TrendingUp },
   { href: "/portfolio", label: "Portfolio", icon: ChartPie },
   { href: "/positions", label: "Positions", icon: ChartNoAxesColumn },
 ] as const;
 
 export default function SiteHeader() {
   const pathname = usePathname();
-  const [open, setOpen] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
   const isLanding = pathname === "/";
   const { wallet, disconnect } = useWallet();
 
-  const connectButton = wallet ? (
-    <button
-      type="button"
-      className="btn-launch btn-connect"
-      onClick={disconnect}
-      title="Disconnect wallet"
-    >
-      <Wallet size={13} strokeWidth={2.4} /> {shortAddress(wallet.publicKey.toBase58(), 4, 4)}
-    </button>
-  ) : (
-    <button
-      type="button"
-      className="btn-launch btn-connect"
-      onClick={() => setPickerOpen(true)}
-    >
-      <Wallet size={13} strokeWidth={2.4} /> Connect
-    </button>
-  );
-
   useEffect(() => {
-    setOpen(false);
+    setAccountOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+    if (!accountOpen) return;
+    const onDoc = (e: MouseEvent) => {
+      if (!accountRef.current?.contains(e.target as Node)) setAccountOpen(false);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAccountOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [accountOpen]);
+
+  const address = wallet?.publicKey.toBase58() ?? "";
+  const copyAddress = async () => {
+    try {
+      await navigator.clipboard.writeText(address);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    } catch {
+      /* clipboard may be blocked in an insecure context */
+    }
+    setAccountOpen(false);
+  };
 
   const isActive = (href: string) =>
     pathname === href || (href !== "/" && pathname.startsWith(href + "/"));
@@ -79,7 +81,6 @@ export default function SiteHeader() {
             />
           </Link>
 
-          {/* App navigation only — the landing page is a clean entry point. */}
           {!isLanding && (
             <nav className="nav-links" aria-label="Primary">
               {LINKS.map((l) => (
@@ -95,104 +96,52 @@ export default function SiteHeader() {
           )}
 
           <div className="header-right">
-              {isLanding ? (
-                <Link href="/trade" className="btn-launch">
-                  Launch app <ArrowUpRight size={13} strokeWidth={2.5} />
-                </Link>
-              ) : (
-                connectButton
-              )}
-
-              {!isLanding && (
+            {isLanding ? (
+              <Link href="/markets" className="btn-launch">
+                Launch app <ArrowUpRight size={13} strokeWidth={2.5} />
+              </Link>
+            ) : wallet ? (
+              <div className="account-wrap" ref={accountRef}>
                 <button
                   type="button"
-                  className="burger"
-                  aria-label="Open menu"
-                  aria-expanded={open}
-                  aria-controls="mobile-nav"
-                  onClick={() => setOpen(true)}
+                  className="btn-launch btn-connect account-pill"
+                  aria-expanded={accountOpen}
+                  onClick={() => setAccountOpen((v) => !v)}
                 >
-                  <Menu size={20} />
+                  {shortAddress(address, 4, 4)}
+                  <ChevronDown size={13} strokeWidth={2.4} />
                 </button>
-              )}
-            </div>
+                {accountOpen && (
+                  <div className="account-menu" role="menu">
+                    <button type="button" role="menuitem" onClick={copyAddress}>
+                      <Copy size={14} /> {copied ? "Copied" : "Copy address"}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="danger"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        void disconnect();
+                      }}
+                    >
+                      <Wallet size={14} /> Disconnect
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="btn-launch btn-connect"
+                onClick={() => setPickerOpen(true)}
+              >
+                <Wallet size={13} strokeWidth={2.4} /> Connect
+              </button>
+            )}
+          </div>
         </div>
       </header>
-
-      <div
-        className={`drawer-scrim${open ? " open" : ""}`}
-        onClick={() => setOpen(false)}
-        aria-hidden="true"
-      />
-      <aside
-        id="mobile-nav"
-        className={`drawer${open ? " open" : ""}`}
-        aria-hidden={!open}
-      >
-        <div className="drawer-top">
-          <Link href="/" className="brand" aria-label="Kerno home">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/kerno-header.png"
-              alt="Kerno"
-              width={101}
-              height={26}
-              style={{ display: "block", height: 26, width: "auto", filter: "brightness(1.35)" }}
-            />
-          </Link>
-          <button
-            type="button"
-            className="burger"
-            aria-label="Close menu"
-            onClick={() => setOpen(false)}
-            style={{ display: "inline-flex" }}
-          >
-            <X size={18} />
-          </button>
-        </div>
-
-        {LINKS.map((l) => {
-          const Icon = l.icon;
-          return (
-            <Link
-              key={l.href}
-              href={l.href}
-              className={`drawer-link${isActive(l.href) ? " active" : ""}`}
-              onClick={() => setOpen(false)}
-            >
-              <Icon size={17} strokeWidth={2.4} fill="currentColor" fillOpacity={0.18} />
-              {l.label}
-              <ArrowUpRight className="arr" size={14} strokeWidth={2.2} />
-            </Link>
-          );
-        })}
-
-        <div className="drawer-foot">
-          <div
-            className="btn-primary"
-            style={{
-              display: "flex",
-              justifyContent: "center",
-              alignItems: "center",
-              gap: 8,
-              height: 44,
-              cursor: "pointer",
-            }}
-            onClick={() => {
-              if (wallet) disconnect();
-              else {
-                setOpen(false);
-                setPickerOpen(true);
-              }
-            }}
-          >
-            <Wallet size={14} /> {wallet ? "Disconnect" : "Connect"}
-          </div>
-          <p className="mini">
-            Devnet preview · gas sponsored · USDC only. Not financial advice.
-          </p>
-        </div>
-      </aside>
 
       <WalletPicker open={pickerOpen} onClose={() => setPickerOpen(false)} />
     </>

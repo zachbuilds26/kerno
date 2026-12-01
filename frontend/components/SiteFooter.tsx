@@ -10,7 +10,7 @@ const COLS = [
     idx: "01",
     title: "Product",
     links: [
-      ["Markets", "/trade"],
+      ["Markets", "/markets"],
       ["Portfolio", "/portfolio"],
       ["Positions", "/positions"],
     ],
@@ -92,3 +92,4 @@ export default function SiteFooter() {
     </footer>
   );
 }
+

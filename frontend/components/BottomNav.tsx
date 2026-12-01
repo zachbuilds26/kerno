@@ -2,16 +2,15 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bitcoin, ChartNoAxesColumn, ChartPie, Search } from "lucide-react";
+import { Bitcoin, ChartNoAxesColumn, ChartPie } from "lucide-react";
 
 const ITEMS = [
-  { href: "/trade", label: "Markets", icon: Bitcoin },
-  { href: "/history?search=1", label: "Search", icon: Search },
+  { href: "/markets", label: "Markets", icon: Bitcoin },
   { href: "/portfolio", label: "Portfolio", icon: ChartPie },
   { href: "/positions", label: "Positions", icon: ChartNoAxesColumn },
 ] as const;
 
-/** App-only bottom navigation (4 destinations, solid icons). Hidden on /,
+/** App-only bottom navigation (3 destinations, solid icons). Hidden on /,
  *  where the only action is Launch app. */
 export default function BottomNav() {
   const pathname = usePathname();
@@ -44,3 +43,4 @@ export default function BottomNav() {
     </nav>
   );
 }
+

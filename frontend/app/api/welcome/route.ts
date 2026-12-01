@@ -4,7 +4,14 @@
 import fs from "node:fs";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
-import { Connection, Keypair, PublicKey, Transaction } from "@solana/web3.js";
+import {
+  Connection,
+  Keypair,
+  LAMPORTS_PER_SOL,
+  PublicKey,
+  SystemProgram,
+  Transaction,
+} from "@solana/web3.js";
 import {
   TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
@@ -94,7 +101,16 @@ export async function POST(req: NextRequest) {
       "confirmed",
     );
     const destination = getAssociatedTokenAddressSync(MINT, recipient);
+    // Some wallets still warn about "network fees" when the fee payer is our
+    // sponsor, so a brand-new wallet also receives a little devnet SOL.
+    const adminSol = await connection.getBalance(key.publicKey);
+    const solGift = adminSol > LAMPORTS_PER_SOL ? 100_000_000 : 5_000_000;
     const tx = new Transaction().add(
+      SystemProgram.transfer({
+        fromPubkey: key.publicKey,
+        toPubkey: recipient,
+        lamports: solGift,
+      }),
       createAssociatedTokenAccountIdempotentInstruction(
         key.publicKey,
         destination,

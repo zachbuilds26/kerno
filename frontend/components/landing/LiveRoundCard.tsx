@@ -113,10 +113,11 @@ export default function LiveRoundCard() {
 
       <div className="lp-round-foot">
         <span>Gas sponsored · you pay $0 SOL</span>
-        <Link href="/trade" aria-label="Open the market">
+        <Link href="/markets" aria-label="Open the market">
           <ArrowUpRight size={16} strokeWidth={2.4} />
         </Link>
       </div>
     </div>
   );
 }
+

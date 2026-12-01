@@ -27,10 +27,10 @@ export default function HomePage() {
         </p>
 
         <div className="hero-actions">
-          <Link href="/trade" className="hero-btn primary">
+          <Link href="/markets" className="hero-btn primary">
             Launch App
           </Link>
-          <Link href="/trade" className="hero-btn secondary">
+          <Link href="/markets" className="hero-btn secondary">
             View Docs
           </Link>
         </div>
@@ -41,3 +41,4 @@ export default function HomePage() {
     </>
   );
 }
+

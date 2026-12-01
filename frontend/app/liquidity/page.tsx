@@ -124,7 +124,7 @@ export default function LiquidityPage() {
             half of the 1% fee — 50 basis points on every trade.
           </p>
         </div>
-        <Link href="/trade" className="btn btn-primary btn-sm">
+        <Link href="/markets" className="btn btn-primary btn-sm">
           Back to markets <ArrowUpRight size={12} />
         </Link>
       </div>
@@ -239,3 +239,4 @@ export default function LiquidityPage() {
     </div>
   );
 }
+
