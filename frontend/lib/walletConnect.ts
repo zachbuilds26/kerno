@@ -1,4 +1,4 @@
-// Minimal injected-wallet support (Phantom, Solflare, Backpack). No wallet
+// Minimal injected-wallet support (Phantom, Solflare, Backpack, Magic Eden). No wallet
 // adapter dependencies — we only need connect, publicKey and tx signing.
 import { PublicKey } from "@solana/web3.js";
 
@@ -22,8 +22,8 @@ declare global {
     solana?: WalletProvider;
     solflare?: WalletProvider;
     backpack?: WalletProvider;
-    okxwallet?: { solana?: WalletProvider } & WalletProvider;
-    okx?: { solana?: WalletProvider } & WalletProvider;
+    magicEden?: { solana?: WalletProvider } & WalletProvider;
+    magicEdenWallet?: { solana?: WalletProvider } & WalletProvider;
   }
 }
 
@@ -48,8 +48,9 @@ export function getProvider(): WalletProvider | null {
     window.solana ??
     window.solflare ??
     window.backpack ??
-    window.okxwallet?.solana ??
-    window.okx?.solana ??
+    window.magicEden?.solana ??
+    window.magicEden ??
+    window.magicEdenWallet?.solana ??
     null
   );
 }
@@ -72,7 +73,11 @@ export function listWallets(): WalletOption[] {
   push("phantom", "Phantom", window.solana?.isPhantom ? window.solana : null);
   push("solflare", "Solflare", window.solflare);
   push("backpack", "Backpack", window.backpack);
-  push("okx", "OKX Wallet", window.okxwallet?.solana ?? window.okx?.solana);
+  push(
+    "magic-eden",
+    "Magic Eden",
+    window.magicEden?.solana ?? window.magicEden ?? window.magicEdenWallet?.solana,
+  );
   push("solana", "Solana Wallet", window.solana);
   return out;
 }

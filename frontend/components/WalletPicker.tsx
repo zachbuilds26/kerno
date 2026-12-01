@@ -9,7 +9,7 @@ const WALLETS = [
   { id: "phantom", name: "Phantom", logo: "/wallets/phantom.svg" },
   { id: "solflare", name: "Solflare", logo: "/wallets/solflare.svg" },
   { id: "backpack", name: "Backpack", logo: "/wallets/backpack.svg" },
-  { id: "okx", name: "OKX Wallet", logo: "/wallets/okx.svg" },
+  { id: "magic-eden", name: "Magic Eden", logo: "/wallets/magic-eden.svg" },
 ];
 
 /** Wallet chooser — bottom sheet on mobile, centred card on desktop. */

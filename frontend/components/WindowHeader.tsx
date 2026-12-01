@@ -44,12 +44,8 @@ export default function WindowHeader({
           Window {info.windowId.toString()}
         </div>
 
-        <h1 className="market-question">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/btc-mark.svg" alt="" width={28} height={28} />
-          <span>
-            Bitcoin <em>{question}</em>
-          </span>
+        <h1>
+          Bitcoin <em>{question}</em>
         </h1>
 
         <div className="head-meta">

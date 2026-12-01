@@ -98,7 +98,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
 
   const connect = useCallback(async () => {
     if (!getProvider()) {
-      window.alert("Install Phantom, Solflare or Backpack to connect a wallet on devnet.");
+      window.alert("Install Phantom, Solflare, Backpack or Magic Eden to connect a wallet on devnet.");
       return;
     }
     setConnecting(true);

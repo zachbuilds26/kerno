@@ -1726,21 +1726,6 @@ select {
   font-weight: 700;
 }
 
-.market-question {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.market-question img {
-  display: block;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-}
-
 .market-net {
   text-align: right;
   font-family: var(--font-mono);
@@ -5315,4 +5300,38 @@ details.dev[open] > summary {
   cursor: pointer;
 }
 .dock-claim:disabled { opacity: 0.5; cursor: default; }
+
+
+.hist-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  margin-bottom: 18px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--faint);
+}
+.hist-search-wrap:focus-within { border-color: var(--up-line); }
+.hist-search {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-space);
+  font-size: 13px;
+}
+.hist-search::placeholder { color: var(--faint); }
+.hist-search-wrap button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
 

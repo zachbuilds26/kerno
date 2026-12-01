@@ -1,9 +1,9 @@
 "use client";
 
 // History — recent windows, their open/close prices and how each settled.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, History, RefreshCw } from "lucide-react";
+import { ArrowUpRight, History, RefreshCw, Search } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import {
   computeClaimable,
@@ -41,6 +41,9 @@ export default function HistoryPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [query, setQuery] = useState("");
+  const [found, setFound] = useState<Row | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -82,6 +85,65 @@ export default function HistoryPage() {
     };
   }, [program, user, refresh]);
 
+  // The mobile nav Search tab deep-links here with ?search=1.
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("search") === "1"
+    ) {
+      const t = setTimeout(() => searchRef.current?.focus(), 300);
+      return () => clearTimeout(t);
+    }
+  }, []);
+
+  // A full round number (or its last six digits) can be looked up directly.
+  useEffect(() => {
+    const q = query.trim();
+    if (!/^\d{6,7}$/.test(q)) {
+      setFound(null);
+      return;
+    }
+    let cancelled = false;
+    const t = setTimeout(async () => {
+      try {
+        const current = windowIdNow().toString();
+        const id = BigInt(q.length === 7 ? q : current.slice(0, current.length - 6) + q);
+        const market = await getMarket(program, marketPda(id)).catch(() => null);
+        if (!market || cancelled) return;
+        const position = user
+          ? await getPosition(program, market.market, user.publicKey).catch(() => null)
+          : null;
+        if (!cancelled) {
+          setFound({
+            market,
+            position,
+            claimable: position ? computeClaimable(market, position) : null,
+          });
+        }
+      } catch {
+        /* keep the recent list if the lookup fails */
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [query, program, user]);
+
+  const display = useMemo(() => {
+    const merged = found
+      ? [found, ...rows.filter((r) => r.market.windowId !== found.market.windowId)]
+      : rows;
+    const q = query.trim().toLowerCase();
+    if (!q || /^\d{6,7}$/.test(q)) return merged;
+    return merged.filter(
+      (r) =>
+        r.market.windowId.toString().includes(q) ||
+        stamp(r.market.windowEnd).includes(q) ||
+        r.market.outcome.includes(q),
+    );
+  }, [rows, found, query]);
+
   const settled = rows.filter((r) => r.market.status === "settled").length;
   const upWins = rows.filter((r) => r.market.outcome === "up").length;
   const downWins = rows.filter((r) => r.market.outcome === "down").length;
@@ -106,6 +168,23 @@ export default function HistoryPage() {
         >
           <RefreshCw size={12} className={loading ? "spin" : ""} /> Refresh
         </button>
+      </div>
+
+      <div className="hist-search-wrap">
+        <Search size={14} aria-hidden="true" />
+        <input
+          ref={searchRef}
+          className="hist-search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search a round number or time (e.g. 1995715 or 16:30)"
+          aria-label="Search past rounds"
+        />
+        {query && (
+          <button type="button" aria-label="Clear search" onClick={() => setQuery("")}>
+            ×
+          </button>
+        )}
       </div>
 
       <div className="sum-grid">
@@ -157,7 +236,7 @@ export default function HistoryPage() {
         </div>
         {loading ? (
           <div className="loading">reading market accounts…</div>
-        ) : rows.length === 0 ? (
+        ) : display.length === 0 ? (
           <div className="empty">
             <b>No windows opened yet.</b>
             A keeper posts the Pyth open update and creates a market account
@@ -184,7 +263,7 @@ export default function HistoryPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ market: m, position, claimable }) => {
+                {display.map(({ market: m, position, claimable }) => {
                   const result =
                     m.outcome === "up"
                       ? "Up wins"
