@@ -5750,3 +5750,41 @@ details.dev[open] > summary {
   border-radius: 12px;
 }
 
+
+.dock-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.dock-pager button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-space);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.dock-pager button:hover:not(:disabled) {
+  border-color: var(--up-line);
+  color: var(--up);
+}
+
+.dock-pager button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.dock-pager span {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--faint);
+}
+

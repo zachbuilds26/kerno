@@ -353,11 +353,22 @@ async function main() {
           .instruction();
 
       for (let attempt = 1; ; attempt++) {
+        // The read above can miss an account during RPC throttling. Re-check
+        // before each attempt so a successful-but-lagged open isn't retried.
+        const existing = await accounts.market.fetch(marketPda(W)).catch(() => null);
+        if (existing) {
+          log("open_window already open", `window=${W}`);
+          break;
+        }
         try {
           const sig = await crankWithPyth(connection, cranked, openIx);
           log("open_window", `window=${W} sig=${sig.slice(0, 12)}…`);
           break;
         } catch (e) {
+          if (/already in use/i.test(errMsg(e))) {
+            log("open_window already open", `window=${W} (rpc lag)`);
+            break;
+          }
           if (attempt >= 3) {
             log("open_window FAILED", `window=${W}: ${errMsg(e)}`);
             break;

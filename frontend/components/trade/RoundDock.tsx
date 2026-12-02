@@ -69,7 +69,9 @@ export default function RoundDock({
   busy: boolean;
 }) {
   const { program } = useMemo(() => createClient(), []);
+  const CALL_PAGE_SIZE = 6;
   const [tab, setTab] = useState<Tab>("all");
+  const [callPage, setCallPage] = useState(0);
   const [calls, setCalls] = useState<PositionInfo[]>([]);
   const [recent, setRecent] = useState<MarketInfo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -123,6 +125,19 @@ export default function RoundDock({
     [recent],
   );
 
+  const sortedCalls = useMemo(
+    () =>
+      calls
+        .slice()
+        .sort((a, b) => (b.upCost + b.downCost > a.upCost + a.downCost ? 1 : -1)),
+    [calls],
+  );
+  const callPages = Math.max(1, Math.ceil(sortedCalls.length / CALL_PAGE_SIZE));
+
+  useEffect(() => {
+    if (callPage >= callPages) setCallPage(0);
+  }, [callPage, callPages]);
+
   return (
     <div className="dock">
       <div className="dock-tabs" role="tablist" aria-label="Round data">
@@ -167,12 +182,34 @@ export default function RoundDock({
         {!loading && tab === "all" && (
           <>
             {calls.length === 0 ? null : (
-              calls
-                .slice()
-                .sort((a, b) => (b.upCost + b.downCost > a.upCost + a.downCost ? 1 : -1))
-                .map((p, i) => (
-                  <CallRow key={p.user.toBase58() + i} position={p} />
-                ))
+              <>
+                {sortedCalls
+                  .slice(callPage * CALL_PAGE_SIZE, (callPage + 1) * CALL_PAGE_SIZE)
+                  .map((p, i) => (
+                    <CallRow key={p.user.toBase58() + i} position={p} />
+                  ))}
+                {callPages > 1 && (
+                  <div className="dock-pager">
+                    <button
+                      type="button"
+                      disabled={callPage === 0}
+                      onClick={() => setCallPage((p) => Math.max(0, p - 1))}
+                    >
+                      Previous
+                    </button>
+                    <span>
+                      {callPage + 1} / {callPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={callPage >= callPages - 1}
+                      onClick={() => setCallPage((p) => Math.min(callPages - 1, p + 1))}
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </>
         )}
