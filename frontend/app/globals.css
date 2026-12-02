@@ -5250,8 +5250,9 @@ details.dev[open] > summary {
 
 .cl-copy {
   margin: 12px 0 18px;
-  font-family: var(--font-space);
+  font-family: var(--font-sans);
   font-size: 13px;
+  font-weight: 500;
   line-height: 1.5;
   color: var(--muted);
 }

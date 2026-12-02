@@ -179,7 +179,10 @@ export default function PositionsPanel({
                 <span className="cl-sub">
                   {shares} winning shares · BTC {win(target.market)} UTC
                 </span>
-                <p className="cl-copy">Claim to send the payout to your wallet in USDC.</p>
+                <p className="cl-copy">
+                  Click the claim button below to redeem your payout and send it
+                  to your wallet.
+                </p>
                 {error && <div className="ps-error">{error}</div>}
                 <button
                   type="button"

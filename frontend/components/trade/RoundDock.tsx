@@ -256,7 +256,10 @@ export default function RoundDock({
               <div className="cl-confirm">
                 <span className="cl-lead">You won</span>
                 <span className="cl-amount">{formatUsdc2(claimable?.amount ?? 0n)}</span>
-                <p className="cl-copy">Claim to send the payout to your wallet in USDC.</p>
+                <p className="cl-copy">
+                  Click the claim button below to redeem your payout and send it
+                  to your wallet.
+                </p>
                 {claimError && <div className="ps-error">{claimError}</div>}
                 <button
                   type="button"
