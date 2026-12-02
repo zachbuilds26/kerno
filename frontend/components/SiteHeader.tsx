@@ -72,8 +72,7 @@ export default function SiteHeader() {
       <header className={`site-header${isLanding ? " is-landing" : ""}`}>
         <div className="shell header-inner">
           <Link href="/" className="brand" aria-label="Kerno home">
-            <BrandMark size={26} />
-            <span className="header-wordmark">kerno</span>
+            <BrandMark size={30} />
           </Link>
 
           {!isLanding && (
