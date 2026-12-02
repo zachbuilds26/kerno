@@ -73,11 +73,11 @@ export default function SiteHeader() {
           <Link href="/" className="brand" aria-label="Kerno home">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/kerno-header.png"
+              src="/kerno-header-orange.png"
               alt="Kerno"
-              width={101}
+              width={104}
               height={26}
-              style={{ display: "block", height: 26, width: "auto", filter: "brightness(1.35)" }}
+              style={{ display: "block", height: 26, width: "auto" }}
             />
           </Link>
 
