@@ -71,6 +71,8 @@ export default function PortfolioPage() {
       for (const p of positions) {
         const m: MarketInfo | undefined = markets.get(p.market.toBase58());
         if (!m || m.status !== "settled") continue;
+        // Only rounds that closed in the last 24 hours count toward "Last Day".
+        if (m.windowEnd * 1000 < Date.now() - 86_400_000) continue;
         const won = computeClaimable(m, p);
         realized += (won?.amount ?? 0n) - (p.upCost + p.downCost);
       }
