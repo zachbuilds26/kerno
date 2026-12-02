@@ -31,6 +31,13 @@ import OrderPanel from "@/components/OrderPanel";
 import RoundDock from "@/components/trade/RoundDock";
 import Odometer from "@/components/Odometer";
 
+// /markets/btc-15min-window-<id> opens that specific round directly.
+function windowIdFromUrl(): bigint {
+  if (typeof window === "undefined") return windowIdNow();
+  const match = window.location.pathname.match(/btc-15min-window-(\d+)/);
+  return match ? BigInt(match[1]) : windowIdNow();
+}
+
 export default function TradePage() {
   const { connection, program } = useMemo(() => createClient(), []);
   const { wallet, connect } = useWallet();
@@ -73,7 +80,7 @@ export default function TradePage() {
   const user = wallet;
 
   const load = useCallback(async () => {
-    const m = marketPda(windowIdNow());
+    const m = marketPda(windowIdFromUrl());
     const [marketInfo, poolInfo, positionInfo] = await Promise.all([
       getMarket(program, m),
       getPoolInfo(program, m),

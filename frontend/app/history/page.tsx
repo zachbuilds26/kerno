@@ -275,7 +275,13 @@ export default function HistoryPage() {
                     : 0n;
                   return (
                     <tr key={m.windowId.toString()}>
-                      <td className="strong mono-dim">{m.windowId.toString().slice(-8)}</td>
+                      <td className="strong mono-dim">
+                        <Link
+                          href={`/markets/btc-15min-window-${m.windowId.toString()}`}
+                        >
+                          {m.windowId.toString().slice(-8)}
+                        </Link>
+                      </td>
                       <td>{stamp(m.windowEnd)} UTC</td>
                       <td>
                         <span

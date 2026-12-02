@@ -19,7 +19,6 @@ const COLS = [
     idx: "02",
     title: "Protocol",
     links: [
-      ["Liquidity", "/liquidity"],
       ["Round history", "/history"],
       ["How it works", "/#how"],
       ["Program", "https://explorer.solana.com/address/9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m?cluster=devnet"],
