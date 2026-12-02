@@ -130,7 +130,11 @@ export async function POST(req: NextRequest) {
     ledger[recipient.toBase58()] = signature;
     fs.mkdirSync(path.dirname(LEDGER), { recursive: true });
     fs.writeFileSync(LEDGER, JSON.stringify(ledger, null, 2));
-    return json({ firstTime: true, signature });
+    return json({
+      firstTime: true,
+      signature,
+      from: key.publicKey.toBase58(),
+    });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : "welcome gift unavailable" }, 500);
   }

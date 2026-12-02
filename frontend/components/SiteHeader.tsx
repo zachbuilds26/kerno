@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ArrowUpRight,
   ChartNoAxesColumn,
   ChartPie,
   ChevronDown,
+  CircleArrowUpLeftExit,
   Copy,
   TrendingUp,
   Wallet,
@@ -68,7 +68,7 @@ export default function SiteHeader() {
 
   return (
     <>
-      <header className="site-header">
+      <header className={`site-header${isLanding ? " is-landing" : ""}`}>
         <div className="shell header-inner">
           <Link href="/" className="brand" aria-label="Kerno home">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -95,12 +95,9 @@ export default function SiteHeader() {
             </nav>
           )}
 
+          {!isLanding && (
           <div className="header-right">
-            {isLanding ? (
-              <Link href="/markets" className="btn-launch">
-                Launch app <ArrowUpRight size={13} strokeWidth={2.5} />
-              </Link>
-            ) : wallet ? (
+            {wallet ? (
               <div className="account-wrap" ref={accountRef}>
                 <button
                   type="button"
@@ -125,7 +122,7 @@ export default function SiteHeader() {
                         void disconnect();
                       }}
                     >
-                      <Wallet size={14} /> Disconnect
+                      <CircleArrowUpLeftExit size={14} /> Disconnect
                     </button>
                   </div>
                 )}
@@ -140,6 +137,7 @@ export default function SiteHeader() {
               </button>
             )}
           </div>
+          )}
         </div>
       </header>
 

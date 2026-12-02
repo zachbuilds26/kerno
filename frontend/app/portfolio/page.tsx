@@ -305,6 +305,7 @@ export default function PortfolioPage() {
                       timeStyle: "short",
                     })}
                     {a.to ? ` · To ${a.to.slice(0, 4)}…${a.to.slice(-4)}` : ""}
+                    {a.from ? ` · From ${a.from.slice(0, 4)}…${a.from.slice(-4)}` : ""}
                   </span>
                 </div>
                 <strong

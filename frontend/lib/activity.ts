@@ -5,6 +5,7 @@ export type Activity = {
   side?: "up" | "down";
   signature?: string;
   to?: string;
+  from?: string;
   at: number;
 };
 

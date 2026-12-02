@@ -60,11 +60,20 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         body: JSON.stringify({ wallet: address }),
       });
       if (!res.ok) return;
-      const data = (await res.json()) as { firstTime?: boolean; signature?: string };
+      const data = (await res.json()) as {
+        firstTime?: boolean;
+        signature?: string;
+        from?: string;
+      };
       if (data.firstTime) {
         setWelcomeOpen(true);
         setWelcomeVersion((v) => v + 1);
-        addActivity({ type: "deposit", amount: 100, signature: data.signature });
+        addActivity({
+          type: "deposit",
+          amount: 100,
+          signature: data.signature,
+          from: data.from,
+        });
       }
     } catch {
       /* devnet gift is best-effort — never block connecting */

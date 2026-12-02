@@ -617,6 +617,20 @@ select {
   justify-self: end;
 }
 
+.site-header.is-landing {
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+  background: linear-gradient(
+    180deg,
+    rgba(237, 99, 50, 0.07),
+    rgba(20, 20, 22, 0.88)
+  );
+}
+
+.site-header.is-landing .header-inner > .brand {
+  grid-column: 2;
+  justify-self: center;
+}
+
 .brand {
   display: inline-flex;
   align-items: center;
@@ -4192,6 +4206,13 @@ details.dev[open] > summary {
   .header-inner {
     grid-template-columns: 1fr auto;
   }
+  .site-header.is-landing .header-inner {
+    grid-template-columns: 1fr;
+  }
+  .site-header.is-landing .header-inner > .brand {
+    grid-column: 1;
+    justify-self: center;
+  }
   .nav-links {
     display: none;
   }
@@ -4598,8 +4619,8 @@ details.dev[open] > summary {
 .logo-group {
   display: flex;
   align-items: center;
-  gap: 64px;
-  padding-right: 64px;
+  gap: 72px;
+  padding-right: 72px;
 }
 
 /* Desktop rows are static; only the duplicate copy exists for mobile loops. */
@@ -4615,7 +4636,7 @@ details.dev[open] > summary {
 }
 
 .logo-item img {
-  height: 22px;
+  height: 26px;
   width: auto;
   object-fit: contain;
   filter: brightness(0) invert(1);
@@ -4624,7 +4645,7 @@ details.dev[open] > summary {
 
 .logo-item span {
   font-family: var(--font-space);
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ink);
