@@ -24,6 +24,7 @@ import {
   type PositionInfo,
 } from "@/lib/kerno";
 import { indicativeQuote, quoteFpmm, type Side } from "@/lib/fpmm";
+import { addActivity } from "@/lib/activity";
 import WindowHeader from "@/components/WindowHeader";
 import PriceChart from "@/components/PriceChart";
 import OrderPanel from "@/components/OrderPanel";
@@ -153,6 +154,12 @@ export default function TradePage() {
         onSent,
       );
       setNotice({ kind: "ok", text: `Bought $${value.toFixed(2)} of ${side.toUpperCase()} · ${sig.slice(0, 8)}…` });
+      addActivity({
+        type: "prediction",
+        amount: value,
+        side,
+        signature: sig,
+      });
       // Refresh in the background — the success state should not wait on RPC.
       void load();
       return true;

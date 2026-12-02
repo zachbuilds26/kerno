@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
+  Bitcoin,
   Check,
   Copy,
   Download,
@@ -34,7 +35,7 @@ const usd = (n: number) =>
 
 export default function PortfolioPage() {
   const { connection } = useMemo(() => createClient(), []);
-  const { wallet, connect } = useWallet();
+  const { wallet, connect, welcomeVersion } = useWallet();
   const [usdc, setUsdc] = useState(0);
   const [sol, setSol] = useState(0);
   const [pnl, setPnl] = useState(0n);
@@ -79,7 +80,7 @@ export default function PortfolioPage() {
     } finally {
       setLoading(false);
     }
-  }, [connection, wallet]);
+  }, [connection, wallet, welcomeVersion]);
 
   useEffect(() => {
     void load();
@@ -87,7 +88,7 @@ export default function PortfolioPage() {
 
   useEffect(() => {
     setActivities(getActivities());
-  }, []);
+  }, [welcomeVersion]);
 
   const address = wallet?.publicKey.toBase58() ?? "";
 
@@ -282,10 +283,22 @@ export default function PortfolioPage() {
             {activities.map((a) => (
               <div className="pf2-asset" key={a.id}>
                 <span className={`pf2-activity-icon ${a.type}`}>
-                  {a.type === "deposit" ? <Download size={14} /> : <ArrowUpRight size={14} />}
+                  {a.type === "deposit" ? (
+                    <Download size={14} />
+                  ) : a.type === "prediction" ? (
+                    <Bitcoin size={14} />
+                  ) : (
+                    <ArrowUpRight size={14} />
+                  )}
                 </span>
                 <div>
-                  <b>{a.type === "deposit" ? "Deposit" : "Withdrawal"}</b>
+                  <b>
+                    {a.type === "deposit"
+                      ? "Deposit"
+                      : a.type === "prediction"
+                        ? `Prediction · ${a.side === "down" ? "Lower" : "Higher"}`
+                        : "Withdrawal"}
+                  </b>
                   <span>
                     {new Date(a.at).toLocaleString("en-GB", {
                       dateStyle: "medium",
@@ -294,7 +307,11 @@ export default function PortfolioPage() {
                     {a.to ? ` · To ${a.to.slice(0, 4)}…${a.to.slice(-4)}` : ""}
                   </span>
                 </div>
-                <strong className={a.type === "deposit" ? "up" : ""}>
+                <strong
+                  className={
+                    a.type === "deposit" ? "up" : a.type === "prediction" ? "down" : ""
+                  }
+                >
                   {a.type === "deposit" ? "+" : "−"}
                   {formatUsdc2(BigInt(Math.round(a.amount * 1e6)))}
                 </strong>

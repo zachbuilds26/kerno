@@ -135,7 +135,7 @@ function PanelBody({
         </div>
         <div className="row">
           <span>Network gas</span>
-          <b className="up">$0.00 · on Kerno</b>
+          <b className="muted">~0.000015 SOL</b>
         </div>
         <div className="row">
           <span>Max payout</span>
@@ -354,7 +354,7 @@ export default function OrderPanel({
                 </div>
                 <div className="ps-row">
                   <span>Network gas</span>
-                  <b className="up">$0.00 · on Kerno</b>
+                  <b className="muted">~0.000015 SOL</b>
                 </div>
                 {orderError && <div className="ps-error">{orderError}</div>}
                 <button

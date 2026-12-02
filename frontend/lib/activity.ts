@@ -1,7 +1,8 @@
 export type Activity = {
   id: string;
-  type: "deposit" | "withdraw";
+  type: "deposit" | "withdraw" | "prediction";
   amount: number;
+  side?: "up" | "down";
   signature?: string;
   to?: string;
   at: number;

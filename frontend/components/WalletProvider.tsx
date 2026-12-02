@@ -26,6 +26,7 @@ type Ctx = {
   connectWith: (id: string) => Promise<void>;
   disconnect: () => Promise<void>;
   welcomeOpen: boolean;
+  welcomeVersion: number;
   closeWelcome: () => void;
 };
 
@@ -38,6 +39,7 @@ const WalletContext = createContext<Ctx>({
   connectWith: async () => {},
   disconnect: async () => {},
   welcomeOpen: false,
+  welcomeVersion: 0,
   closeWelcome: () => {},
 });
 
@@ -47,6 +49,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
   const [available, setAvailable] = useState(false);
   const [wallets, setWallets] = useState<WalletOption[]>([]);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [welcomeVersion, setWelcomeVersion] = useState(0);
 
   // One-time $100 devnet USDC gift, minted server-side on first connect.
   const maybeWelcome = useCallback(async (address: string) => {
@@ -60,6 +63,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       const data = (await res.json()) as { firstTime?: boolean; signature?: string };
       if (data.firstTime) {
         setWelcomeOpen(true);
+        setWelcomeVersion((v) => v + 1);
         addActivity({ type: "deposit", amount: 100, signature: data.signature });
       }
     } catch {
@@ -157,6 +161,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       connectWith,
       disconnect,
       welcomeOpen,
+      welcomeVersion,
       closeWelcome,
     }),
     [
@@ -168,6 +173,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       connectWith,
       disconnect,
       welcomeOpen,
+      welcomeVersion,
       closeWelcome,
     ],
   );
