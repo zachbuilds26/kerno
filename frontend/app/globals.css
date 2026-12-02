@@ -4394,10 +4394,25 @@ details.dev[open] > summary {
 /* ── new landing hero ─────────────────────────────────────────────────── */
 .landing-hero {
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-height: calc(100vh - 64px);
   overflow: hidden;
   background: #0d0d0f;
 }
+
+.hero-powered {
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+}
+
+.hero-powered .powered {
+  gap: 22px;
+  padding: 0 20px 52px;
+  background: transparent;
+}
+
 
 .hero-backdrop {
   position: absolute;
@@ -4425,7 +4440,7 @@ details.dev[open] > summary {
   align-items: center;
   text-align: center;
   gap: 0;
-  padding: 84px 20px 120px;
+  padding: 84px 20px 48px;
 }
 
 .hero-badge {
@@ -4515,7 +4530,11 @@ details.dev[open] > summary {
 
 @media (max-width: 767px) {
   .hero-inner {
-    padding: 60px 18px 80px;
+    padding: 60px 18px 44px;
+  }
+  .hero-powered .powered {
+    gap: 20px;
+    padding: 0 18px 40px;
   }
   .hero-title {
     margin-top: 14px;
