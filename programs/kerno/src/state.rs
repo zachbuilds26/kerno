@@ -36,10 +36,10 @@ pub const MAX_PRICE_AGE_SECONDS: u64 = 30;
 pub const DEFAULT_TRADE_CUTOFF_SECS: u16 = 45;
 /// Default extra fee (bps of the base fee) a fill pays at the end of the
 /// window (+5%): LPs are compensated for late flow.
-pub const DEFAULT_FEE_RAMP_BPS: u16 = 500;
+pub const DEFAULT_FEE_RAMP_BPS: u16 = 0;
 /// Default ramp duration in seconds (the fee ramps from the base to the
 /// full `fee_ramp_bps` over the last this many seconds of the window).
-pub const DEFAULT_FEE_RAMP_WINDOW_SECS: u16 = 180;
+pub const DEFAULT_FEE_RAMP_WINDOW_SECS: u16 = 0;
 
 /// Seed prefixes.
 pub const CONFIG_SEED: &[u8] = b"config";

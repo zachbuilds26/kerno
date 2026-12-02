@@ -61,7 +61,7 @@ const WINDOW_SECS = 900;
 const LOOKBACK = 3;
 // Each 15-minute round has its own pool, so every new window gets seeded.
 // Devnet USDC is minted by the keeper (it holds mint authority).
-const SEED_USDC = 4_000_000_000_000n; // 4,000,000 USDC, 6 decimals
+const SEED_USDC = 2_000_000_000n; // 2,000 USDC, 6 decimals
 
 const keeper = (process.env.KEEPER_KEYPAIR ?? "~/.config/solana/id.json") as string;
 const intervalSecs = Number(process.env.KEEPER_INTERVAL ?? 10);

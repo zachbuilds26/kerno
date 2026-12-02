@@ -650,6 +650,19 @@ select {
   filter: brightness(1.25) contrast(1.15);
 }
 
+.site-header .brand-logo {
+  filter: none;
+}
+
+.header-wordmark {
+  font-family: var(--font-sans);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: #fff;
+}
+
 .nav {
   display: flex;
   align-items: center;
@@ -2299,14 +2312,14 @@ select {
   color: var(--faint);
   cursor: pointer;
 }
-.oc-tabs button.on { color: var(--ink); border-bottom: 2px solid var(--up); }
+.oc-tabs button.on { color: var(--ink); border-bottom: 2px solid #2ecf87; }
 .oc-tabs button small {
   margin-left: 5px;
   font-family: var(--font-mono);
   font-size: 10px;
   color: var(--faint);
 }
-.oc-tabs button.on small { color: var(--up); }
+.oc-tabs button.on small { color: #2ecf87; }
 .oc-tabs button.down.on { border-bottom-color: var(--down); }
 .oc-tabs button.down.on small { color: var(--down); }
 .oc-tabs button:disabled,

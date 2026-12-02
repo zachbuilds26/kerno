@@ -31,8 +31,8 @@ const ITEMS = [
   },
   {
     q: "Can I leave a position early?",
-    a: "Yes. Selling before the close returns the live curve value of your shares, minus the same 1% fill fee. There is no lock-up and no penalty beyond the fee. In the final seconds the policy applies a small late-window fee ramp to protect the pool from stale-price sniping.",
-    tags: ["Cash out", "Late-window fee"],
+    a: "Yes. Selling before the close returns the live curve value of your shares, minus the same 1% fill fee. There is no lock-up and no penalty beyond the fee. Buys stop 45 seconds before settlement.",
+    tags: ["Cash out", "1% fee"],
   },
 ];
 

@@ -19,7 +19,6 @@ const COLS = [
     idx: "02",
     title: "Protocol",
     links: [
-      ["Round history", "/history"],
       ["How it works", "/#how"],
       ["Program", "https://explorer.solana.com/address/9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m?cluster=devnet"],
     ],
@@ -30,7 +29,6 @@ const COLS = [
     links: [
       ["Pyth BTC/USD", "https://pyth.network/price-feeds/crypto-btc-usd"],
       ["Solana devnet", "https://explorer.solana.com/?cluster=devnet"],
-      ["Status", "/history"],
     ],
   },
 ] as const;

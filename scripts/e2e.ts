@@ -334,7 +334,7 @@ async function main() {
   {
     try {
       const sig = await program.methods
-        .setPolicy(45, 500, 180)
+        .setPolicy(45, 0, 0)
         .accountsStrict({
           authority: admin.publicKey,
           config: configPda,
@@ -343,7 +343,7 @@ async function main() {
         })
         .signers([admin])
         .rpc();
-      log("set_policy", `cutoff=45s ramp=+500bps/180s sig=${sig.slice(0, 16)}…`);
+      log("set_policy", `cutoff=45s no late fee sig=${sig.slice(0, 16)}…`);
     } catch (e) {
       fail("set_policy", e);
     }
