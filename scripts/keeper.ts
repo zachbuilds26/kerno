@@ -33,7 +33,6 @@ import {
   SystemProgram,
   Transaction,
   TransactionInstruction,
-  sendAndConfirmTransaction,
 } from "@solana/web3.js";
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
@@ -119,10 +118,71 @@ function treasuryPda(): PublicKey {
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Confirm over HTTP instead of WebSocket. OrbitFlare's WSS endpoint answers
+ * 429 under load, and web3.js emits that error asynchronously in a way that
+ * can take the whole process down. `getSignatureStatuses` is a plain RPC call,
+ * so it survives the same throttling that the HTTP endpoint handles fine.
+ */
+async function confirmHttp(
+  connection: Connection,
+  signature: string,
+  timeoutMs = 90_000,
+): Promise<void> {
+  const start = Date.now();
+  let lastErr: unknown = null;
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const { value } = await connection.getSignatureStatuses([signature], {
+        searchTransactionHistory: false,
+      });
+      const status = value[0];
+      if (status?.err) {
+        throw new Error(`transaction failed: ${JSON.stringify(status.err)}`);
+      }
+      if (
+        status?.confirmationStatus === "confirmed" ||
+        status?.confirmationStatus === "finalized"
+      ) {
+        return;
+      }
+    } catch (e) {
+      // A program error is final; a transport error is worth retrying.
+      if (e instanceof Error && e.message.startsWith("transaction failed")) throw e;
+      lastErr = e;
+    }
+    await sleep(700);
+  }
+  throw new Error(
+    `confirmation timeout for ${signature}${lastErr ? ` (${errMsg(lastErr)})` : ""}`,
+  );
+}
+
+/** Sign, send, and confirm a legacy transaction without opening a socket. */
+async function sendAndConfirmHttp(
+  connection: Connection,
+  tx: Transaction,
+  signers: Keypair[],
+): Promise<string> {
+  const { blockhash } = await connection.getLatestBlockhash("confirmed");
+  tx.recentBlockhash = blockhash;
+  tx.feePayer = signers[0].publicKey;
+  tx.sign(...signers);
+  const signature = await connection.sendRawTransaction(tx.serialize(), {
+    maxRetries: 3,
+  });
+  await confirmHttp(connection, signature);
+  return signature;
+}
+
 const log = (step: string, detail = "") =>
   console.log(
     `[${new Date().toISOString().slice(11, 19)}] ${step}${detail ? ` — ${detail}` : ""}`,
   );
+
+/** Abort any request that stalls, so one dead connection can't freeze a pass. */
+const TIMEOUT_MS = 30_000;
 
 async function fetchBtcVaa(): Promise<string> {
   try {
@@ -130,7 +190,7 @@ async function fetchBtcVaa(): Promise<string> {
     if (key) {
       const r = await fetch(
         `https://hermes.pyth.network/v2/updates/price/latest?ids[]=0x${FEED_ID}&encoding=base64&parsed=false`,
-        { headers: { Authorization: `Bearer ${key}` } },
+        { headers: { Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(TIMEOUT_MS) },
       );
       if (r.ok) {
         const data: any = await r.json();
@@ -145,6 +205,7 @@ async function fetchBtcVaa(): Promise<string> {
   }
   const res = await fetch(
     `https://hermes.pyth.network/v2/updates/price/latest?ids[]=${FEED_ID}&encoding=base64&parsed=false`,
+    { signal: AbortSignal.timeout(TIMEOUT_MS) },
   );
   if (!res.ok) throw new Error(`hermes http ${res.status}`);
   const data: any = await res.json();
@@ -176,8 +237,7 @@ async function crankWithPyth(
   for (const { tx, signers } of txs) {
     tx.sign([signer, ...signers]);
     lastSig = await connection.sendRawTransaction(tx.serialize());
-    const bh = await connection.getLatestBlockhash("confirmed");
-    await connection.confirmTransaction({ signature: lastSig, ...bh }, "confirmed");
+    await confirmHttp(connection, lastSig);
   }
   return lastSig;
 }
@@ -188,7 +248,7 @@ function statusOf(m: any): string {
   return (s ?? "").toString().toLowerCase();
 }
 
-/** Seed an open window with 4M devnet USDC so the FPMM has a real reserve. */
+/** Seed an open window with $2k devnet USDC so the FPMM has a real reserve. */
 async function seedOpenPool(
   program: any,
   connection: Connection,
@@ -212,7 +272,7 @@ async function seedOpenPool(
       kp.publicKey,
       need - have,
     );
-    const sig = await sendAndConfirmTransaction(
+    const sig = await sendAndConfirmHttp(
       connection,
       new Transaction().add(ix),
       [kp],
@@ -236,7 +296,7 @@ async function seedOpenPool(
       systemProgram: SystemProgram.programId,
     })
     .transaction();
-  const sig = await sendAndConfirmTransaction(connection, tx, [kp]);
+  const sig = await sendAndConfirmHttp(connection, tx, [kp]);
   log(
     "seed_liquidity",
     `window=${windowId} amount=${Number(need) / 1e6} sig=${sig.slice(0, 12)}…`,
@@ -245,7 +305,14 @@ async function seedOpenPool(
 
 async function main() {
   const cranked = loadKeypair(keeper);
-  const connection = new Connection(RPC_URL, "confirmed");
+  // Bound every RPC request: a stalled socket must fail fast and let the next
+  // pass retry instead of freezing the keeper for minutes.
+  const rpcFetch: typeof fetch = (input, init) =>
+    fetch(input, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const connection = new Connection(RPC_URL, {
+    commitment: "confirmed",
+    fetch: rpcFetch,
+  });
   const idlPath = existsSync("./target/idl/kerno.json")
     ? resolve("./target/idl/kerno.json")
     : resolve("./idl/kerno.json");
@@ -289,7 +356,10 @@ async function main() {
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
 
-  while (!shouldStop) {
+  // One full crank pass. Kept separate so a single failed pass (RPC blip,
+  // aborted fetch, program error) is logged and retried instead of killing
+  // the keeper.
+  const runPass = async (): Promise<void> => {
     const now = Math.floor(Date.now() / 1000);
     const W = windowIdNow();
 
@@ -385,7 +455,14 @@ async function main() {
     } catch (e) {
       log("seed_liquidity FAILED", `window=${W}: ${errMsg(e)}`);
     }
+  };
 
+  while (!shouldStop) {
+    try {
+      await runPass();
+    } catch (e) {
+      log("pass failed", errMsg(e));
+    }
     if (once) {
       log("once", "pass complete — exiting");
       return;

@@ -13,6 +13,7 @@ import { PriceServiceConnection } from "@pythnetwork/price-service-client";
 import * as anchor from "@coral-xyz/anchor";
 import {
   configPda,
+  confirmSignature,
   marketPda,
   poolPda,
   poolVaultPda,
@@ -109,11 +110,7 @@ export async function crankWithPyth(
   for (const { tx, signers } of txs) {
     tx.sign([signer, ...signers]);
     lastSig = await connection.sendRawTransaction(tx.serialize());
-    const bh = await connection.getLatestBlockhash("confirmed");
-    await connection.confirmTransaction(
-      { signature: lastSig, ...bh },
-      "confirmed",
-    );
+    await confirmSignature(connection, lastSig);
   }
   return lastSig;
 }

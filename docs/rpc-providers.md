@@ -13,6 +13,23 @@ a fallback for read-only poking.
 - No Pyth service: OrbitFlare does **not** serve Hermes VAAs, so
   `scripts/e2e.ts` still needs `PYTH_API_KEY` (or a `KERNO_TEST_VAA` file).
   The free Hermes endpoint is API-key-gated.
+- **WebSocket endpoint is rate-limited.** Its WSS handshake answers `429`
+  under load, and `@solana/web3.js` emits that error asynchronously (outside a
+  normal `try/catch`). The keeper and all client confirmation paths therefore
+  confirm over **HTTP polling** (`getSignatureStatuses`) and never open a
+  socket. Don't reintroduce `confirmTransaction` / `sendAndConfirmTransaction`.
+
+## Helius (hackathon Developer plan)
+
+The hackathon includes one month of Helius Developer, which is a good backup or
+primary if OrbitFlare's free tier is tight:
+
+- Claim: <https://dashboard.helius.dev/signup>
+- Devnet endpoint: `https://devnet.helius-rpc.com/?api-key=<KEY>`
+- Set `RPC_URL` (keeper / scripts) and `NEXT_PUBLIC_RPC_URL` (frontend), then
+  rebuild — `NEXT_PUBLIC_*` is inlined at build time.
+
+Both providers work with the HTTP-only confirmation path.
 
 ### Where the key lives
 
@@ -24,6 +41,7 @@ Never commit it. The key is read from the environment in every entry point:
 | `frontend/` (browser) | `NEXT_PUBLIC_RPC_URL` | `.env.local` or the shell env at `npm run build` / `npm run dev` |
 | Solana CLI | — | `solana config set --url "https://devnet.rpc.orbitflare.com?api_key=..."` |
 | keeper | `RPC_URL` | same as e2e |
+| keeper supervisor | — | `npx tsx scripts/keeper-supervisor.ts` restarts the keeper if it exits |
 
 Defaults to `https://api.devnet.solana.com` when unset, so a fresh clone still
 runs — just slower and flakier.

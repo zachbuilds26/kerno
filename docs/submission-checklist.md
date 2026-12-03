@@ -3,10 +3,11 @@
 Deadline: **Dec 8, 2026, 4:00pm ET** · Submit early, never day-of.
 
 ## Before submitting
-- [ ] Backend S3 gate passed: tests green, audit notes written, code freeze
+- [x] Backend gate passed: 32/32 Rust tests, audit notes written
+- [x] Live devnet e2e verified: buy → keeper settle → claim (see README)
 - [ ] App page deployed (Vercel or similar), bet + claim works on desktop AND mobile
 - [ ] Landing page published with the app deployment, responsive at 390 / 1440
-- [ ] Keeper running — windows open/settle automatically
+- [x] Keeper running — windows open/settle automatically (supervised, HTTP-only confirmations)
 - [ ] Demo wallet batch funded (USDC + a bit of devnet SOL for sponsor)
 
 ## Submission form

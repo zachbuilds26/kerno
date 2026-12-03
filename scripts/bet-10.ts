@@ -7,7 +7,6 @@ import {
   LAMPORTS_PER_SOL,
   SystemProgram,
   Transaction,
-  sendAndConfirmTransaction,
 } from "@solana/web3.js";
 import {
   createAssociatedTokenAccountIdempotentInstruction,
@@ -16,6 +15,7 @@ import {
 } from "@solana/spl-token";
 import {
   buy,
+  confirmSignature,
   countdownToWindowEnd,
   createClient,
   getMarket,
@@ -35,7 +35,8 @@ function load(path: string): Keypair {
 }
 
 async function main() {
-  const admin = load(`${process.env.HOME}/.config/solana/id.json`);
+  const home = process.env.HOME ?? process.env.USERPROFILE ?? "";
+  const admin = load(`${home}/.config/solana/id.json`);
   // The sponsor keypair is empty on devnet, so the admin funds this test run.
   const sponsor = admin;
   const { connection, program } = createClient(admin as any);
@@ -74,7 +75,12 @@ async function main() {
         lamports: 0.01 * LAMPORTS_PER_SOL,
       }),
     );
-    await sendAndConfirmTransaction(connection, fundTx, [admin, sponsor]);
+    const { blockhash } = await connection.getLatestBlockhash("confirmed");
+    fundTx.feePayer = sponsor.publicKey;
+    fundTx.recentBlockhash = blockhash;
+    fundTx.sign(admin, sponsor);
+    const fundSig = await connection.sendRawTransaction(fundTx.serialize());
+    await confirmSignature(connection, fundSig);
 
     const sig = await buy(
       program,

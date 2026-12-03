@@ -37,9 +37,6 @@ Thumbs.db
 npm-debug.log*
 yarn-debug.log*
 
-# Framer / misc
-.framer/
-
 # Next generated
 next-env.d.ts
 

@@ -40,7 +40,6 @@ import {
   SystemProgram,
   Transaction,
   TransactionInstruction,
-  sendAndConfirmTransaction,
 } from "@solana/web3.js";
 import {
   TOKEN_PROGRAM_ID,
@@ -192,13 +191,52 @@ async function crankWithPyth(
   for (const { tx, signers } of txs) {
     tx.sign([signer, ...signers]);
     lastSig = await connection.sendRawTransaction(tx.serialize());
-    const bh = await connection.getLatestBlockhash("confirmed");
-    await connection.confirmTransaction(
-      { signature: lastSig, ...bh },
-      "confirmed",
-    );
+    await confirmHttp(connection, lastSig);
   }
   return lastSig;
+}
+
+/** Confirm over HTTP (no WebSocket); the RPC's WSS endpoint rate-limits. */
+async function confirmHttp(
+  connection: Connection,
+  signature: string,
+  timeoutMs = 90_000,
+): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const { value } = await connection
+      .getSignatureStatuses([signature], { searchTransactionHistory: false })
+      .catch(() => ({ value: [null] }));
+    const status = value[0];
+    if (status?.err) {
+      throw new Error(`transaction failed: ${JSON.stringify(status.err)}`);
+    }
+    if (
+      status?.confirmationStatus === "confirmed" ||
+      status?.confirmationStatus === "finalized"
+    ) {
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  throw new Error(`confirmation timeout for ${signature}`);
+}
+
+async function sendAndConfirmHttp(
+  connection: Connection,
+  tx: Transaction,
+  feePayer: PublicKey,
+  signers: Keypair[],
+): Promise<string> {
+  const { blockhash } = await connection.getLatestBlockhash("confirmed");
+  tx.feePayer = feePayer;
+  tx.recentBlockhash = blockhash;
+  tx.sign(...signers);
+  const signature = await connection.sendRawTransaction(tx.serialize(), {
+    maxRetries: 3,
+  });
+  await confirmHttp(connection, signature);
+  return signature;
 }
 
 /** Create the owner's USDC ATA if missing (payer may be someone else). */
@@ -216,7 +254,7 @@ async function ensureUsdcAta(
     USDC_MINT,
   );
   const tx = new Transaction().add(ix);
-  await sendAndConfirmTransaction(connection, tx, [payer]);
+  await sendAndConfirmHttp(connection, tx, payer.publicKey, [payer]);
   log("created USDC ATA", owner.publicKey.toBase58().slice(0, 8) + "…");
   return ata;
 }
@@ -369,11 +407,12 @@ async function main() {
       (await connection.getTokenAccountBalance(adminAta)).value.amount,
     );
     if (top > 0 && adminBal >= top) {
-      const sig = await sendAndConfirmTransaction(
+      const sig = await sendAndConfirmHttp(
         connection,
         new Transaction().add(
           createTransferInstruction(adminAta, bonusVaultPda, admin.publicKey, top),
         ),
+        admin.publicKey,
         [admin],
       );
       log("funded bonus vault", `+${top / 1e6} USDC sig=${sig.slice(0, 16)}…`);
@@ -655,8 +694,12 @@ async function main() {
         systemProgram: SystemProgram.programId,
       })
       .transaction();
-    sponsored.feePayer = admin.publicKey;
-    const sig = await sendAndConfirmTransaction(connection, sponsored, [demo, admin]);
+    const sig = await sendAndConfirmHttp(
+      connection,
+      sponsored,
+      admin.publicKey,
+      [demo, admin],
+    );
     log("gas sponsorship", `demo signs, admin fee-pays: sig=${sig.slice(0, 16)}…`);
   }
 

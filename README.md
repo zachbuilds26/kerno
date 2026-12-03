@@ -71,14 +71,27 @@ See [`docs/audit-notes.md`](docs/audit-notes.md) for the threat model and audit 
 anchor build && anchor test
 npx tsx --env-file=.env scripts/e2e.ts     # full lifecycle on devnet
 
-# Ops
-npx tsx --env-file=.env scripts/keeper.ts  # opens/seeds/settles windows on the clock
+# Ops (supervisor restarts the keeper if the RPC drops it)
+npx tsx scripts/keeper-supervisor.ts
+npx tsx --env-file=.env scripts/verify-live.ts  # live buy → settle → claim check
 
 # App
 cd frontend && npm install && npm run dev
 ```
 
 Config lives in `.env` — see [`.env.example`](.env.example).
+
+### Verified end to end
+
+- `cargo test` — **32/32** unit tests pass (fee ramp, payout math, state guards).
+- Frontend — `tsc --noEmit` and `next build` are clean.
+- Devnet, live round `1995873` — `scripts/verify-live.ts` bought both sides with the sponsored demo wallet, waited for the keeper to settle, then claimed the winning side and asserted the USDC balance increased:
+
+  | step | result |
+  | --- | --- |
+  | buys | Higher $1 `41Xu4hFE…`, Lower $1 `5nZSxcqy…` |
+  | settlement | `down` at $56,047 |
+  | claim | 2.000499 USDC · [`oonqkhQt…`](https://explorer.solana.com/tx/oonqkhQtkz98rG171QboiCDJ1ZsGRJt6BLMP8pHmuYsEPSDb8FQeYCW5Tet34o4EZWnkxy2J4ronhqizN151v7x?cluster=devnet) |
 
 ## License
 

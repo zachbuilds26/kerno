@@ -6,7 +6,6 @@ import {
   PublicKey,
   SystemProgram,
   Transaction,
-  sendAndConfirmTransaction,
 } from "@solana/web3.js";
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
@@ -548,8 +547,7 @@ export async function ensureUsdcAta(
     USDC_MINT,
   );
   const tx = new Transaction().add(ix);
-  tx.feePayer = sponsor.publicKey;
-  await sendAndConfirmTransaction(connection, tx, [sponsor]);
+  await sendAndConfirmKeypair(connection, tx, sponsor.publicKey, [sponsor]);
   return ata;
 }
 
@@ -587,10 +585,9 @@ export function computeClaimable(
 // ── transaction submission ─────────────────────────────────────────────
 //
 // Scripts pass real Keypairs; the browser passes an injected wallet, which has
-// `signTransaction` but no `sign`. `sendAndConfirmTransaction` only accepts
-// Keypairs, so browser writes would always fail. `submitTx` handles both —
-// and, in the browser, asks our server to co-sign as fee payer so the user
-// never needs SOL.
+// `signTransaction` but no `sign`. A single helper can't cover both, so
+// `submitTx` handles the two paths separately — and, in the browser, asks our
+// server to co-sign as fee payer so the user never needs SOL.
 type SponsorResponse = {
   publicKey?: string;
   transaction?: string;
@@ -624,8 +621,9 @@ async function submitTx(
 ): Promise<string> {
   // Node scripts (and tests) keep the original Keypair path.
   if (isKeypair(user)) {
-    const signers = sponsor ? [user, sponsor] : [user];
-    return sendAndConfirmTransaction(connection, tx, signers);
+    const feePayer = sponsor?.publicKey ?? user.publicKey;
+    const signers = sponsor ? [sponsor, user] : [user];
+    return sendAndConfirmKeypair(connection, tx, feePayer, signers);
   }
   if (!user.signTransaction) {
     throw new Error("Connected wallet cannot sign transactions");
@@ -716,20 +714,49 @@ async function sendWalletTransaction(
  * which is unavailable through our same-origin /api/rpc proxy, and devnet's
  * `lastValidBlockHeight` can lag far behind its slot.
  */
-async function confirmSignature(connection: Connection, signature: string): Promise<void> {
-  for (let i = 0; i < 40; i++) {
-    const statuses = await connection.getSignatureStatuses([signature]);
-    const status = statuses.value[0];
-    if (status?.err) throw new Error(`Transaction failed: ${JSON.stringify(status.err)}`);
-    if (
-      status?.confirmationStatus === "confirmed" ||
-      status?.confirmationStatus === "finalized"
-    ) {
-      return;
+export async function confirmSignature(
+  connection: Connection,
+  signature: string,
+): Promise<void> {
+  // 60 × 500ms = 30s. Devnet normally confirms in 1–2s; the extra headroom
+  // covers a slow leader or a brief RPC hiccup. Read errors are transient and
+  // must not abort the poll.
+  for (let i = 0; i < 60; i++) {
+    try {
+      const statuses = await connection.getSignatureStatuses([signature], {
+        searchTransactionHistory: true,
+      });
+      const status = statuses.value[0];
+      if (status?.err) throw new Error(`Transaction failed: ${JSON.stringify(status.err)}`);
+      if (
+        status?.confirmationStatus === "confirmed" ||
+        status?.confirmationStatus === "finalized"
+      ) {
+        return;
+      }
+    } catch (e) {
+      // A program error is final; anything else is worth another poll.
+      if (e instanceof Error && e.message.startsWith("Transaction failed")) throw e;
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   throw new Error("Transaction was not confirmed — check the explorer for its status");
+}
+
+/** Sign/send/confirm a Keypair transaction over HTTP only. */
+async function sendAndConfirmKeypair(
+  connection: Connection,
+  tx: Transaction,
+  feePayer: PublicKey,
+  signers: Keypair[],
+): Promise<string> {
+  const { blockhash } = await connection.getLatestBlockhash("confirmed");
+  tx.feePayer = feePayer;
+  tx.recentBlockhash = blockhash;
+  tx.sign(...signers);
+  const signature = await connection.sendRawTransaction(tx.serialize());
+  await confirmSignature(connection, signature);
+  return signature;
 }
 
 // ── tx builders ─────────────────────────────────────────────────────────
