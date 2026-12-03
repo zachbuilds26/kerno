@@ -40,8 +40,7 @@
   `lib/crank.ts` (a `NEXT_PUBLIC_*` var would ship the key to the browser).
 - **Wallet:** connection errors now surface instead of being swallowed as
   "no wallet installed"; accountChanged/disconnect listeners are cleaned up.
-- **UX:** `/liquidity` and `/history` no longer ask users to paste a private
-  key — both use `useWallet()`; `UserKeypairField` is now unused by pages.
+- **UX:** all pages use `useWallet()`; `UserKeypairField` is unused.
   Round dock no longer flashes "reading the round…" on every 15s refresh.
   Price direction is now state (not a ref mutated during render), a zero
   oracle price no longer paints the live price green, and insufficient
@@ -50,11 +49,11 @@
 ## Current state (2026-11-23)
 
 - **Frontend rebuilt** in the Kerno terminal visual language: landing at `/`,
-  header **Launch App** → `/trade` (chart · order card · round dock), plus
-  `/leaderboard`, `/portfolio`, `/positions` with lucide icons and a mobile
-  bottom nav. Hand-written CSS design system in `frontend/app/globals.css`
-  (no Tailwind). The legacy `/landing` route now redirects to `/`;
-  `/liquidity` and `/history` were restyled to match.
+  `/markets` (chart · order card · round dock), plus `/portfolio` and
+  `/positions` with lucide icons and a three-item mobile bottom nav.
+  Hand-written CSS design system in `frontend/app/globals.css` (no Tailwind).
+  The legacy `/landing` route redirects to `/`; `/trade` redirects to
+  `/markets`.
 - `lucide-react` 1.78.0, `btc.png` / `usdc.png` in `frontend/public/`.
   `npm run build` is green; all routes were smoke-tested at 1440px and 390px
   with no horizontal overflow.

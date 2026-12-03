@@ -131,7 +131,7 @@ described). On Kerno that turns into a *large* profit paid by the LP pool
 | Mechanism | Value | Location |
 |---|---|---|
 | Trading cutoff | buys rejected for `window_end - now <= 45s` (`TradingClosed`) | `buy` / `buy_with_bonus` (`Policy::accepting_trades`) |
-| Fee ramp | +5% extra (base 1% → 6%) over the final 180s; `lp`/`treasury` scale with the effective fee; `lp + treasury == fee_total` by construction | `Policy::effective_fee_bps`, `apply_fill` |
+| Fee ramp | implemented but **disabled** (`fee_ramp_bps = 0`, span `0`), so every fill pays a flat 1%; if enabled, `lp`/`treasury` scale with the effective fee and `lp + treasury == fee_total` | `Policy::effective_fee_bps`, `apply_fill` |
 | `set_policy` | admin: create/update cutoff + ramp (`InvalidCutoff` / `InvalidFeeSplit`) | new instruction; emits `PolicySet` |
 | Errors | `TradingClosed`, `InvalidCutoff`, `PolicySet` event | `errors.rs`, `events.rs` |
 
@@ -142,7 +142,7 @@ described). On Kerno that turns into a *large* profit paid by the LP pool
 Agave 4.x toolchain), so the PDA approach keeps `Config`'s deployed layout —
 nothing to migrate, nothing to re-deploy.
 
-Reference: Paradigm's pm-AMM (dynamic fees at expiry to compensate LPs).
+Design note: dynamic fees near expiry compensate LPs for late adverse selection.
 Full write-up, residual risks, and tests: `docs/trading-window-policy.md`.
 
 ### 4.7 (2026-11-21) S2 — late-window economics: cutoff + fee ramp + sell/remove_liquidity/collect_fees
@@ -152,7 +152,7 @@ Shipped with the S2 build (`d710a25`):
 | Mechanism | Value | Location |
 |---|---|---|
 | Trading cutoff | buys rejected for `window_end - now <= 45s` (`TradingClosed`) — applies to `buy` and `buy_with_bonus`; settling unaffected | `Policy::accepting_trades` |
-| Fee ramp | +5% extra (base 1% → 6%) over the final 180s; `lp`/`treasury` scale with the effective fee; `lp + treasury == fee_total` by construction | `Policy::effective_fee_bps`, `apply_fill` |
+| Fee ramp | implemented but **disabled** (`fee_ramp_bps = 0`, span `0`), so every fill pays a flat 1%; if enabled, `lp`/`treasury` scale with the effective fee and `lp + treasury == fee_total` | `Policy::effective_fee_bps`, `apply_fill` |
 | `sell(side, shares)` | user sells shares at the FPMM marginal price (`sell_out`); pool gains `out` USDC, user loses the shares (`Sold` event) | `sell.rs` |
 | `remove_liquidity(amount)` | LP withdraws USDC; guard: `reserve_after >= max(winner_shares, paid_out)` (`InsufficientLiquidity`) — keeps the outstanding-payout obligation covered | `remove_liquidity.rs` |
 | `collect_fees()` | admin flushes `pool.pending_treasury_fees` to the Treasury vault via the shared `sweep_cap`; on Push the slice stays in the pool | `collect_fees.rs` |

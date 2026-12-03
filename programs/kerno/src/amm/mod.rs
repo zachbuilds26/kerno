@@ -1,14 +1,13 @@
-//! AMM adapter layer (BUILD_PLAN §4.4).
+//! AMM layer (BUILD_PLAN §4.4).
 //!
 //! ```text
 //! amm/
 //! ├── mod.rs      → trait Amm { quote(); swap(); add(); remove(); }
-//! ├── fpmm.rs     → fixed-product binary AMM (P0, used now)
-//! └── pm_amm.rs   → PREDICTSpark pm-AMM adapter (P1, unlocks $1K bounty)
+//! └── fpmm.rs     → fixed-product binary AMM (the pricing engine)
 //! ```
 //!
-//! The program talks to this trait only, so swapping FPMM for the
-//! pm-AMM CPI adapter is a module change, not a state-machine change.
+//! The program talks to this trait only, so the pricing curve can be
+//! replaced as a module change, not a state-machine change.
 
 pub mod fpmm;
 
@@ -53,7 +52,7 @@ pub struct QuoteParams {
     pub amount_in: u64,
 }
 
-/// Binary-outcome AMM. P0: [`fpmm::Fpmm`]. P1: pm-AMM CPI adapter.
+/// Binary-outcome AMM. Implemented by [`fpmm::Fpmm`].
 pub trait Amm {
     /// Shares out for `amount_in` on `side`, or an error if the fill
     /// would break the pool's solvency invariant.

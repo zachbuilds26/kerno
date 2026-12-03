@@ -3,7 +3,7 @@
 > **BTC settles every 15 minutes. Now you can prove it.**
 > A self-custodial 15-minute BTC up/down prediction market on Solana.
 
-[Live app](#) · [Landing](#) · [Pitch video](#) · [Tech video](#)
+Submission links (live demo and videos) are added on the hackathon form before the deadline.
 
 ## The problem
 
@@ -12,7 +12,7 @@ Traditional 15-minute binary options run on custody and trust: the house holds y
 ## How Kerno works
 
 1. **Pick a window** — markets run every 15 minutes, 96 times a day, aligned to the clock (`:00 / :15 / :30 / :45` UTC)
-2. **Choose UP or DOWN** — buy shares with USDC, priced by pm-AMM
+2. **Choose UP or DOWN** — buy shares with USDC, priced by Kerno's fixed-product AMM
 3. **Claim $1/share** — settlement compares **Pyth's on-chain verified** BTC price at window open vs. close. No house, no oracle trust, no discretion
 
 - `close > open` → **UP** wins · `close < open` → **DOWN** wins · equal → **PUSH** (full refund)
@@ -30,7 +30,7 @@ Traditional 15-minute binary options run on custody and trust: the house holds y
 
 - **1% fee on every fill** → **0.5% to LPs** (stays in pool) + **0.5% to Treasury**
 - Treasury also funds gas sponsorship for users
-- LPs earn swap fees + the 50bps fill slice; risk profile shaped by pm-AMM's uniform-liquidity design
+- LPs earn swap fees + the 50bps fill slice; risk profile shaped by the fixed-product curve
 
 ## Architecture
 
@@ -43,16 +43,22 @@ Treasury    = [ "treasury", config ]
 State: Uninitialized → Open/Trading → Settled(Up|Down|Push) → Claimed
 ```
 
-- **Crankevents** are permissionless — anyone can open/settle a window (keeper does it automatically)
-- All state changes emit events → indexer feeds the history/leaderboard UI
+- **Cranks** are permissionless — anyone can open/settle a window (the keeper does it automatically)
+- All state changes emit events; the UI reads market and position accounts directly from devnet
+
+## App routes
+
+- `/markets` — live 15-minute window, chart, Higher/Lower panel, round results
+- `/portfolio` — net worth, assets, activity, 24h PnL
+- `/positions` — open positions, settled winners, claim
 
 ## Tech stack
 
 - **Program:** Anchor (Rust) · **Oracle:** Pyth pull oracle (BTC/USD) · **Collateral:** USDC (devnet)
-- **AMM:** PREDICTSpark pm-AMM (Paradigm's uniform AMM) · FPMM fallback
-- **App:** Next.js + Tailwind + wallet-adapter + lightweight-charts
-- **Ops:** keeper (window cranks) · indexer (event → SQLite)
-- **Design:** Verity template (Framer) — Onest / Inter / Fragment Mono
+- **AMM:** custom fixed-product AMM (Rust + TypeScript quote parity, checked math and solvency cap)
+- **App:** Next.js App Router · injected Solana wallets (Phantom, Solflare, Backpack, Magic Eden) · lightweight-charts
+- **Ops:** keeper (window cranks and seeding) · Pyth pull oracle
+- **Design:** custom dark editorial UI — self-hosted Fraunces + Space Grotesk
 
 ## Security
 
@@ -63,17 +69,16 @@ See [`docs/audit-notes.md`](docs/audit-notes.md) for the threat model and audit 
 ```bash
 # Backend
 anchor build && anchor test
-scripts/e2e.ts            # full lifecycle on devnet
+npx tsx --env-file=.env scripts/e2e.ts     # full lifecycle on devnet
 
 # Ops
-scripts/keeper.ts         # opens/settles windows on the clock
-scripts/indexer.ts        # events → SQLite for history UI
+npx tsx --env-file=.env scripts/keeper.ts  # opens/seeds/settles windows on the clock
 
 # App
-cd app && pnpm dev
+cd frontend && npm install && npm run dev
 ```
 
-Config lives in `.env.local` — see [`.env.example`](.env.example).
+Config lives in `.env` — see [`.env.example`](.env.example).
 
 ## License
 

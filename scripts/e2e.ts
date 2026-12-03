@@ -304,7 +304,7 @@ async function main() {
           lpBps,
           treasuryBps,
           Array.from(feedIdBuf),
-          PublicKey.default, // pm-AMM wired in S2
+          PublicKey.default, // reserved slot
           false,              // gas sponsorship: client-side (see docs/sponsorship.md); set true in the S3 wire-up
           new anchor.BN(BONUS_AMOUNT),
         )

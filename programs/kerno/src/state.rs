@@ -34,8 +34,8 @@ pub const MAX_PRICE_AGE_SECONDS: u64 = 30;
 
 /// Default seconds after `window_end` during which buys are rejected.
 pub const DEFAULT_TRADE_CUTOFF_SECS: u16 = 45;
-/// Default extra fee (bps of the base fee) a fill pays at the end of the
-/// window (+5%): LPs are compensated for late flow.
+/// Default extra fee (bps) a fill pays at the end of the window. Disabled
+/// (0) so every fill pays the flat base fee; can be raised via `set_policy`.
 pub const DEFAULT_FEE_RAMP_BPS: u16 = 0;
 /// Default ramp duration in seconds (the fee ramps from the base to the
 /// full `fee_ramp_bps` over the last this many seconds of the window).
@@ -70,7 +70,7 @@ pub struct Config {
     pub usdc_mint: Pubkey,
     /// Pyth BTC/USD feed id (32 bytes) — the ONLY feed this program trusts.
     pub pyth_feed_id: [u8; 32],
-    /// pm-AMM program (PREDICTSpark) — used by the P1 adapter; zeroed until wired.
+    /// Reserved program slot, zeroed. Kept so the deployed `Config` layout is unchanged.
     pub pm_amm_program: Pubkey,
     /// Total fee in bps taken from every fill (100 = 1%).
     pub fee_bps: u16,

@@ -2917,7 +2917,7 @@ export type Kerno = {
           {
             "name": "pmAmmProgram",
             "docs": [
-              "pm-AMM program (PREDICTSpark) — used by the P1 adapter; zeroed until wired."
+              "Reserved program slot, zeroed. Kept so the deployed Config layout is unchanged."
             ],
             "type": "pubkey"
           },

@@ -9,9 +9,9 @@ In an AMM, **the pool is that seller**, and it has no idea what BTC is doing.
 On Kerno's FPMM the price is `p_up = down_shares / (up_shares + down_shares)`
 — it prices only what people have bought, not live spot. So with a decided
 race, UP still trades near $0.50 until someone buys it up. That turns the
-"small profit" into an up-to-100% profit paid by the LP pool (LVR — classic
-adverse selection). Reference: Paradigm's pm-AMM (its headline mechanism is
-exactly dynamic fees at expiry to compensate LPs).
+"small profit" into an up-to-100% profit paid by the LP pool (LVR - classic
+adverse selection). The standard remedy is a dynamic fee near expiry that
+compensates LPs for carrying that risk.
 
 ## 2. The policy, as shipped
 
@@ -38,11 +38,14 @@ that starts `seconds_left` before `window_end`:
     used = clamp(elapsed - (900 - span), 0, span)
     elapsed = 900 - seconds_left
 
-Defaults: `base = 100` (1%), `fee_ramp_bps = 500` (up to +5%),
-`fee_ramp_window_secs = 180` — the fee ramps from the base to the full extra
-over the final 180 seconds of the window.
+**Shipped state: disabled.** `fee_ramp_bps = 0` and
+`fee_ramp_window_secs = 0` (program defaults and the live devnet policy), so
+every fill pays the flat `base = 100` (1%). The ramp is kept as a tunable
+guard: enabling it (e.g. `set_policy(45, 500, 180)`) would ramp the fee from
+1% up to 6% over the final 180 seconds.
 
-Example table (base 1%, +5% ramp, span 180; units are basis points):
+Example table for the enabled case (base 1%, +5% ramp, span 180; units are
+basis points):
 
 | time left | fee |
 |---|---|

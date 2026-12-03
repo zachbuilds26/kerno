@@ -71,7 +71,7 @@ pub struct InitializeConfig<'info> {
 /// * `lp_bps`        — slice of the base fee kept in the pool for LPs (50)
 /// * `treasury_bps`  — slice of the base fee sent to the Treasury (50)
 /// * `pyth_feed_id`  — 32-byte Pyth BTC/USD feed id (the ONLY trusted feed)
-/// * `pm_amm_program`— PREDICTSpark pm-AMM program id (zero until P1 wires it)
+/// * `pm_amm_program` — reserved program slot (pass the default pubkey)
 /// * `gas_sponsor`   — whether the sponsor co-signs user transactions
 /// * `bonus_amount`  — USDC a fresh wallet may claim once ($100 = 100_000_000)
 ///

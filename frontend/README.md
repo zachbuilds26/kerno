@@ -1,9 +1,9 @@
 # Kerno frontend
 
 Next.js trading terminal for the Kerno 15-minute BTC up/down market on Solana
-devnet. No wallet adapter: the devnet demo takes a pasted keypair (the same
-`wallets/*.json` format the e2e uses), because the goal is to show a wallet
-that holds **$0 SOL** trading successfully.
+devnet. Wallets are injected providers (Phantom, Solflare, Backpack, Magic
+Eden); on first connect the app sends 0.1 devnet SOL and $100 devnet USDC, and
+the sponsor pays transaction fees so a fresh wallet can trade immediately.
 
 ## Run
 
@@ -26,19 +26,22 @@ Environment (`.env`, all `NEXT_PUBLIC_*` are inlined at build time):
 
 ## Pages
 
-- `/` — trade: live window header + countdown, marginal-price chart, UP/DOWN
-  order panel (FPMM quote), pool stats, positions + claim, gas banner,
-  permissionless open/settle cranks.
-- `/liquidity` — add/remove liquidity, LP position, fee accrual.
-- `/history` — last windows: outcome, your position, claimable amounts.
+- `/` — landing (hero only).
+- `/markets` — trade: live window header + countdown, price chart, Higher/Lower
+  order panel (FPMM quote), payout and fee preview, positions + claim, round
+  dock with paginated calls and results.
+- `/portfolio` — net worth, assets, activity, 24h PnL.
+- `/positions` — open positions, settled winners, claim.
+- `/trade` — legacy redirect to `/markets`.
 
 ## Devnet demo script
 
-1. Paste the demo keypair (`wallets/demo.json`, holds 0 SOL and 100 tUSDC).
+1. Connect an injected wallet; the app funds it with 0.1 devnet SOL and $100
+   devnet USDC on first connect.
 2. `open_window` is permissionless — anyone can crank it; the keeper does this
    every 15 min. Without a keeper the page shows "market not opened yet".
-3. Buy UP/DOWN. The transaction is signed by the demo key, fee-paid by the
-   sponsor key — the demo wallet's SOL balance never moves.
+3. Buy Higher/Lower. The transaction is signed by the user and fee-paid by the
+   sponsor, so the user's SOL balance is not required.
 4. After the window's Pyth close, `settle_window`, then `claim`.
 
 ## Verification
