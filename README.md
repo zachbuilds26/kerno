@@ -95,6 +95,7 @@ Config lives in `.env` — see [`.env.example`](.env.example).
   | claim | 2.000499 USDC · [`oonqkhQt…`](https://explorer.solana.com/tx/oonqkhQtkz98rG171QboiCDJ1ZsGRJt6BLMP8pHmuYsEPSDb8FQeYCW5Tet34o4EZWnkxy2J4ronhqizN151v7x?cluster=devnet) |
 
 - Browser gas path — `scripts/verify-sponsor.ts` sent a buy through `/api/sponsor`, the server co-signed as fee payer, and the user-signed transaction landed with `+1,998,501` up shares: [`Vy6FYKKFa…`](https://explorer.solana.com/tx/Vy6FYKKFaN18MEfsyvNp1zoyo4BhjkiZdsxDQNjM9BkeamcYJAi375ioB54eg5inwhewdMLRPk3rNX1cBQDbewd?cluster=devnet).
+- Full lifecycle — `scripts/e2e.ts` **PASSED**: policy setup, bonus credit, cash + credit buys, gas sponsorship, sell, liquidity, fee collection, settlement, and claim.
 
 ## License
 
