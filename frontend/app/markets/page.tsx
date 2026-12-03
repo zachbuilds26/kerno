@@ -172,11 +172,11 @@ export default function TradePage() {
     }
   };
 
-  const handleClaim = async (): Promise<boolean> => {
+  const handleClaim = async (onSent?: () => void): Promise<boolean> => {
     if (!user || !market) return false;
     setBusy(true);
     try {
-      await claimTx(program, connection, user, market.market, null);
+      await claimTx(program, connection, user, market.market, null, onSent);
       void load();
       return true;
     } catch {

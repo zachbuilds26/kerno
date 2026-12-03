@@ -31,7 +31,8 @@ export default function WelcomeBonus() {
         </div>
         <p className="wb-copy">
           Real devnet USDC in your wallet — not credit. Deposit it, withdraw it,
-          or put it on a Bitcoin round. Gas is always on us.
+          or put it on a Bitcoin round. We also sent a little SOL for network
+          fees, though gas is always on us.
         </p>
         <button type="button" className="cta-predict wb-got-it" onClick={closeWelcome}>
           Got it

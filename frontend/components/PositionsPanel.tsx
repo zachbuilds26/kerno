@@ -32,7 +32,7 @@ export default function PositionsPanel({
   busy,
 }: {
   rows: PositionRow[];
-  onClaim: (market: MarketInfo) => Promise<boolean>;
+  onClaim: (market: MarketInfo, onSent?: () => void) => Promise<boolean>;
   busy?: boolean;
 }) {
   const [target, setTarget] = useState<PositionRow | null>(null);
@@ -51,10 +51,14 @@ export default function PositionsPanel({
     setClaiming(true);
     setError(null);
     try {
-      const ok = await onClaim(target.market);
+      const ok = await onClaim(target.market, () => setPhase("success"));
       if (ok) setPhase("success");
-      else setError("Claim failed. Please try again.");
+      else {
+        setPhase("confirm");
+        setError("Claim failed. Please try again.");
+      }
     } catch (e) {
+      setPhase("confirm");
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setClaiming(false);

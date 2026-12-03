@@ -854,10 +854,11 @@ export async function claim(
   user: WalletLike,
   market: PublicKey,
   sponsor: Keypair | null,
+  onSent?: () => void,
 ): Promise<string> {
   const tx = await buildClaimTx(program, market, user);
   if (sponsor) tx.feePayer = sponsor.publicKey;
-  return submitTx(tx, connection, user, sponsor);
+  return submitTx(tx, connection, user, sponsor, onSent);
 }
 
 /** One-time $100 bet-only credit. The sponsor signs as fee payer (and pays

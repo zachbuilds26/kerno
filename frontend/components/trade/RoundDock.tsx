@@ -65,7 +65,7 @@ export default function RoundDock({
   market: MarketInfo | null;
   position: PositionInfo | null;
   claimable: ClaimInfo | null;
-  onClaim: () => Promise<boolean>;
+  onClaim: (onSent?: () => void) => Promise<boolean>;
   busy: boolean;
 }) {
   const { program } = useMemo(() => createClient(), []);
@@ -77,6 +77,7 @@ export default function RoundDock({
   const [loading, setLoading] = useState(true);
   const [claimOpen, setClaimOpen] = useState(false);
   const [claimed, setClaimed] = useState(false);
+  const [claimedAmount, setClaimedAmount] = useState(0n);
   const [claiming, setClaiming] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
   // The page re-reads the market every 15s and hands us a fresh object. Keying
@@ -154,12 +155,16 @@ export default function RoundDock({
         ))}
       </div>
 
-      {claimable && (
+      {claimable && !claimed && (
         <button
           type="button"
           className="dock-claim"
           disabled={busy}
           onClick={() => {
+            // Freeze the payout shown in the drawer. After a successful claim the
+            // page reloads and `claimable` becomes null, but the success card
+            // still needs the amount that was actually paid out.
+            setClaimedAmount(claimable.amount);
             setClaimOpen(true);
             setClaimed(false);
             setClaimError(null);
@@ -167,6 +172,12 @@ export default function RoundDock({
         >
           Claim {formatUsdc(claimable.amount)}
         </button>
+      )}
+
+      {claimed && (
+        <div className="dock-claimed" role="status">
+          <Check size={14} strokeWidth={3} /> Claimed — {formatUsdc2(claimedAmount)} sent
+        </div>
       )}
 
       <div className="dock-body">
@@ -280,7 +291,7 @@ export default function RoundDock({
                   <Check size={34} strokeWidth={3} />
                 </span>
                 <b>Claim successful</b>
-                <span>{formatUsdc2(claimable?.amount ?? 0n)} is on its way to your wallet.</span>
+                <span>{formatUsdc2(claimedAmount)} is on its way to your wallet.</span>
                 <button
                   type="button"
                   className="cta-predict"
@@ -292,7 +303,7 @@ export default function RoundDock({
             ) : (
               <div className="cl-confirm">
                 <span className="cl-lead">You won</span>
-                <span className="cl-amount">{formatUsdc2(claimable?.amount ?? 0n)}</span>
+                <span className="cl-amount">{formatUsdc2(claimedAmount)}</span>
                 <p className="cl-copy">
                   Click the claim button below to redeem your payout and send it
                   to your wallet.
@@ -306,10 +317,14 @@ export default function RoundDock({
                     setClaiming(true);
                     setClaimError(null);
                     try {
-                      const ok = await onClaim();
+                      const ok = await onClaim(() => setClaimed(true));
                       if (ok) setClaimed(true);
-                      else setClaimError("Claim failed. Please try again.");
+                      else {
+                        setClaimed(false);
+                        setClaimError("Claim failed. Please try again.");
+                      }
                     } catch {
+                      setClaimed(false);
                       setClaimError("Claim failed. Please try again.");
                     } finally {
                       setClaiming(false);

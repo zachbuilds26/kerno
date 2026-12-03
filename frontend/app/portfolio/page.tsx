@@ -312,7 +312,13 @@ export default function PortfolioPage() {
                 </div>
                 <strong
                   className={
-                    a.type === "deposit" ? "up" : a.type === "prediction" ? "down" : ""
+                    a.type === "deposit"
+                      ? "up"
+                      : a.type === "prediction"
+                        ? a.side === "up"
+                          ? "up"
+                          : "down"
+                        : ""
                   }
                 >
                   {a.type === "deposit" ? "+" : "−"}

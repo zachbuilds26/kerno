@@ -102,9 +102,10 @@ export async function POST(req: NextRequest) {
     );
     const destination = getAssociatedTokenAddressSync(MINT, recipient);
     // Some wallets still warn about "network fees" when the fee payer is our
-    // sponsor, so a brand-new wallet also receives a little devnet SOL.
+    // sponsor, so a brand-new wallet also receives a little devnet SOL. Keep it
+    // small (0.02) so one admin balance covers hundreds of new wallets.
     const adminSol = await connection.getBalance(key.publicKey);
-    const solGift = adminSol > LAMPORTS_PER_SOL ? 100_000_000 : 5_000_000;
+    const solGift = adminSol > LAMPORTS_PER_SOL ? 20_000_000 : 5_000_000;
     const tx = new Transaction().add(
       SystemProgram.transfer({
         fromPubkey: key.publicKey,
