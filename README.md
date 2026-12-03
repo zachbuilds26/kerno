@@ -28,9 +28,9 @@ Traditional 15-minute binary options run on custody and trust: the house holds y
 
 ## Economics (transparent)
 
-- **1% fee on every fill** → **0.5% to LPs** (stays in pool) + **0.5% to Treasury**
+- **1% fee on every fill** → **0.5% stays in the pool** + **0.5% to Treasury**
 - Treasury also funds gas sponsorship for users
-- LPs earn swap fees + the 50bps fill slice; risk profile shaped by the fixed-product curve
+- The pool is **protocol-seeded** by the keeper; there are no external LP deposits. The 0.5% that stays in the pool deepens protocol-owned liquidity, and the curve's risk sits with the protocol, not with depositors.
 
 ## Architecture
 
