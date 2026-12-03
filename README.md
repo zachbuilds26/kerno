@@ -80,6 +80,8 @@ npx tsx --env-file=.env scripts/verify-sponsor.ts  # browser /api/sponsor co-sig
 cd frontend && npm install && npm run dev
 ```
 
+Devnet wallet roles, faucet links and per-round rent: [`docs/devnet-wallets.md`](docs/devnet-wallets.md).
+
 Config lives in `.env` — see [`.env.example`](.env.example).
 
 ### Verified end to end

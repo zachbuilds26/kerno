@@ -4,7 +4,7 @@ Public keys only — secret key files stay in `wallets/` and are gitignored.
 
 | role | address | key file | pays for |
 | --- | --- | --- | --- |
-| admin / keeper | `AHwqF8PVx1xku9WGvyPEJCxmKSsyW7ghAKAn9R8FSAF2` | `wallets/admin.json` | `open_window` / `settle_window`, USDC mint, welcome gifts |
+| admin / keeper | `AHwqF8PVx1xku9WGvyPEJCxmKSsyW7ghAKAn9R8FSAF2` | `~/.config/solana/id.json` | `open_window` / `settle_window`, USDC mint, welcome gifts |
 | gas sponsor | `D7iphAYd6ywxByXCS1kptA5CxPDkCew16iM92mcdNscw` | `wallets/sponsor.json` | fee payer for every user transaction |
 | demo / QA | `4dCLoqCPsurYxciSV6bh81skEJ7dfXXeeweKaFjfEGsb` | `wallets/demo.json` | screenshots, live verification runs |
 
