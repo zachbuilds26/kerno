@@ -2745,6 +2745,9 @@ select {
   color: var(--ink-2);
 }
 
+.call-amt.up { color: var(--higher); }
+.call-amt.down { color: var(--lower); }
+
 .empty {
   padding: 28px 14px;
   text-align: center;
