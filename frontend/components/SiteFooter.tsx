@@ -13,6 +13,7 @@ const COLS = [
       ["Markets", "/markets"],
       ["Portfolio", "/portfolio"],
       ["Positions", "/positions"],
+      ["Docs", "/docs"],
     ],
   },
   {

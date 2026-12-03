@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BookOpen,
   ChartNoAxesColumn,
   ChartPie,
   ChevronDown,
@@ -21,6 +22,7 @@ const LINKS = [
   { href: "/markets", label: "Markets", icon: TrendingUp },
   { href: "/portfolio", label: "Portfolio", icon: ChartPie },
   { href: "/positions", label: "Positions", icon: ChartNoAxesColumn },
+  { href: "/docs", label: "Docs", icon: BookOpen },
 ] as const;
 
 export default function SiteHeader() {
