@@ -27,7 +27,8 @@
   `exposure_cap_per_side` field/checks in source (`cf52f6c`), rebuilt in CI,
   and deployed the corrected `579,184`-byte binary
   (signature `2rLC8zVN…`). Keeper then settled window `1995519`, opened
-  `1995520` and reseeded its 4M USDC pool; `scripts/frontend-smoke.ts` PASSED.
+  `1995520` and reseeded its pool (now a $2k per-round seed);
+  `scripts/frontend-smoke.ts` PASSED.
   Configure with `SPONSOR_SECRET_KEY` or
   `SPONSOR_KEYPAIR_PATH` (see `frontend/.env.example`).
   **Verified live on devnet:** the server co-signed,
@@ -150,7 +151,8 @@ Outcome: down.
    `FGbUBPQQb1mK6QWzgZ1JVbBnEUwNNTBWBjXjwZE5urMA`). Circle's faucet
    (20 USDC/2h, mint `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`) is no
    longer used. The $5M splits as: **$500k → `BonusVault`** (5,000 × $100
-   signup credit), **$4.4M → pool seed**, ~$100k admin. The demo wallet holds
+   signup credit); the remainder stays with admin, and the keeper
+   mints/seeds **$2k per round** into the pool. The demo wallet holds
    100 tUSDC for the cash leg.
 
 ## Signup credit (bet-only) — shipped with the first deploy

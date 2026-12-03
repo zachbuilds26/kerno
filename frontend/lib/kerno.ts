@@ -723,8 +723,11 @@ export async function confirmSignature(
   // must not abort the poll.
   for (let i = 0; i < 60; i++) {
     try {
+      // `searchTransactionHistory: true` is not supported by every devnet
+      // provider (OrbitFlare returns no history), so poll the recent-status
+      // cache only. A confirmed tx stays there long enough for this window.
       const statuses = await connection.getSignatureStatuses([signature], {
-        searchTransactionHistory: true,
+        searchTransactionHistory: false,
       });
       const status = statuses.value[0];
       if (status?.err) throw new Error(`Transaction failed: ${JSON.stringify(status.err)}`);

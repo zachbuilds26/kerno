@@ -30,7 +30,7 @@ export default function HomePage() {
               Launch App
             </Link>
             <Link href="/markets" className="hero-btn secondary">
-              View Docs
+              Browse Rounds
             </Link>
           </div>
         </div>

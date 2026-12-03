@@ -73,7 +73,8 @@ npx tsx --env-file=.env scripts/e2e.ts     # full lifecycle on devnet
 
 # Ops (supervisor restarts the keeper if the RPC drops it)
 npx tsx scripts/keeper-supervisor.ts
-npx tsx --env-file=.env scripts/verify-live.ts  # live buy → settle → claim check
+npx tsx --env-file=.env scripts/verify-live.ts     # live buy → settle → claim check
+npx tsx --env-file=.env scripts/verify-sponsor.ts  # browser /api/sponsor co-sign check
 
 # App
 cd frontend && npm install && npm run dev
@@ -92,6 +93,8 @@ Config lives in `.env` — see [`.env.example`](.env.example).
   | buys | Higher $1 `41Xu4hFE…`, Lower $1 `5nZSxcqy…` |
   | settlement | `down` at $56,047 |
   | claim | 2.000499 USDC · [`oonqkhQt…`](https://explorer.solana.com/tx/oonqkhQtkz98rG171QboiCDJ1ZsGRJt6BLMP8pHmuYsEPSDb8FQeYCW5Tet34o4EZWnkxy2J4ronhqizN151v7x?cluster=devnet) |
+
+- Browser gas path — `scripts/verify-sponsor.ts` sent a buy through `/api/sponsor`, the server co-signed as fee payer, and the user-signed transaction landed with `+1,998,501` up shares: [`Vy6FYKKFa…`](https://explorer.solana.com/tx/Vy6FYKKFaN18MEfsyvNp1zoyo4BhjkiZdsxDQNjM9BkeamcYJAi375ioB54eg5inwhewdMLRPk3rNX1cBQDbewd?cluster=devnet).
 
 ## License
 
