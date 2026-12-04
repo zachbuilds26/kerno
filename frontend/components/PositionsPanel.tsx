@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import SuccessCheck from "@/components/SuccessCheck";
-import { ArrowDown, ArrowUp, Download, X } from "lucide-react";
-import { downloadPredictionCard } from "@/lib/prediction-card";
+import { ArrowDown, ArrowUp, X } from "lucide-react";
 import type { ClaimInfo, MarketInfo, PositionInfo } from "@/lib/kerno";
 import { formatShares, formatUsdc, formatUsdc2 } from "@/lib/fpmm";
 
@@ -169,24 +168,6 @@ export default function PositionsPanel({
                     {claimable ? formatUsdc(claimable.amount) : "—"}
                   </span>
                   <span className="r pos2-action">
-                    <button
-                      type="button"
-                      className="pos2-card-btn"
-                      aria-label="Download prediction card"
-                      title="Download prediction card"
-                      onClick={() =>
-                        void downloadPredictionCard({
-                          market,
-                          side,
-                          shares,
-                          cost,
-                          claimable,
-                          claimed: position.claimed,
-                        })
-                      }
-                    >
-                      <Download size={13} strokeWidth={2.4} />
-                    </button>
                     {position.claimed ? (
                       <span className="mini">claimed</span>
                     ) : canClaim ? (

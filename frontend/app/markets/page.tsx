@@ -387,7 +387,7 @@ export default function TradePage() {
             amount={amount}
             setAmount={setAmount}
             quote={quoteEstimate}
-            baseCents={baseCents}
+            odds={baseCents}
             onBuy={handleBuy}
             onConnect={connect}
             busy={busy}
