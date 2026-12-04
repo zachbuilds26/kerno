@@ -4576,22 +4576,10 @@ details.dev[open] > summary {
 }
 
 .hero-btn.primary {
-  gap: 8px;
-  min-width: 138px;
-  height: 40px;
-  padding: 0 16px;
-  border-radius: 999px;
+  min-width: 136px;
   background: var(--cream);
   color: var(--on-cream);
   border: 1px solid var(--cream);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.hero-btn.primary:hover {
-  background: var(--cream-hi);
-  border-color: var(--cream-hi);
 }
 
 .hero-btn.secondary {

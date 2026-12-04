@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 import HeroBackdrop from "@/components/HeroBackdrop";
 import LandingLive from "@/components/LandingLive";
 import PoweredBy from "@/components/PoweredBy";
@@ -26,7 +25,7 @@ export default function HomePage() {
 
           <div className="hero-actions">
             <Link href="/markets" className="hero-btn primary">
-              Launch App <ArrowUpRight size={15} strokeWidth={2.4} />
+              Launch App
             </Link>
             <Link href="/docs" className="hero-btn secondary">
               View Docs

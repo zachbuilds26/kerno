@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  ArrowUpRight,
   ChartNoAxesColumn,
   ChartPie,
   ChevronDown,
@@ -88,7 +87,7 @@ export default function SiteHeader() {
           {isLanding && (
             <div className="lp-header-right">
               <Link href="/markets" className="hero-btn primary lp-header-launch">
-                Launch App <ArrowUpRight size={15} strokeWidth={2.4} />
+                Launch App
               </Link>
             </div>
           )}
