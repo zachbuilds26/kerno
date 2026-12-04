@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  BookOpen,
   ChartNoAxesColumn,
   ChartPie,
   ChevronDown,
@@ -22,7 +21,6 @@ const LINKS = [
   { href: "/markets", label: "Markets", icon: TrendingUp },
   { href: "/portfolio", label: "Portfolio", icon: ChartPie },
   { href: "/positions", label: "Positions", icon: ChartNoAxesColumn },
-  { href: "/docs", label: "Docs", icon: BookOpen },
 ] as const;
 
 export default function SiteHeader() {
@@ -32,6 +30,7 @@ export default function SiteHeader() {
   const [copied, setCopied] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
   const isLanding = pathname === "/";
+  const isDocs = pathname === "/docs";
   const { wallet, disconnect } = useWallet();
 
   useEffect(() => {
@@ -71,13 +70,17 @@ export default function SiteHeader() {
 
   return (
     <>
-      <header className={`site-header${isLanding ? " is-landing" : ""}`}>
+      <header
+        className={`site-header${isLanding ? " is-landing" : ""}${
+          isDocs ? " is-docs" : ""
+        }`}
+      >
         <div className="shell header-inner">
           <Link href="/" className="brand" aria-label="Kerno home">
             <BrandMark size={30} />
           </Link>
 
-          {!isLanding && (
+          {!isLanding && !isDocs && (
             <nav className="nav-links" aria-label="Primary">
               {LINKS.map((l) => (
                 <Link

@@ -112,7 +112,7 @@ export default function LiveRoundCard() {
       </div>
 
       <div className="lp-round-foot">
-        <span>Gas sponsored · you pay $0 SOL</span>
+        <span>New wallets get SOL for fees</span>
         <Link href="/markets" aria-label="Open the market">
           <ArrowUpRight size={16} strokeWidth={2.4} />
         </Link>

@@ -450,16 +450,33 @@ function mapPosition(raw: any): PositionInfo {
   };
 }
 
+async function withRetries<T>(fn: () => Promise<T>, attempts = 4): Promise<T> {
+  let last: unknown;
+  for (let i = 0; i < attempts; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      last = e;
+      if (i < attempts - 1) {
+        await new Promise((r) => setTimeout(r, 250 * (i + 1)));
+      }
+    }
+  }
+  throw last;
+}
+
 /**
  * Every Position account, optionally filtered. Uses `getProgramAccounts`;
- * devnet RPCs sometimes refuse it, so callers get `[]` instead of an error.
+ * devnet RPCs rate-limit it, so retry briefly before giving the caller `[]`.
  */
 export async function listPositions(
   program: KernoProgram,
   filters: ReturnType<typeof positionMarketFilter>[] = [],
 ): Promise<PositionInfo[]> {
   try {
-    const all = await (program.account as any).position.all(filters);
+    const all = await withRetries(() =>
+      (program.account as any).position.all(filters),
+    );
     return ((all ?? []) as any[]).map((row) => mapPosition(row.account));
   } catch {
     return [];

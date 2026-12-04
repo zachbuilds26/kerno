@@ -7038,3 +7038,26 @@ details.dev[open] > summary {
     flex-wrap: wrap;
   }
 }
+
+/* Docs keeps the header minimal: the K sits dead centre, Connect on the right. */
+.site-header.is-docs .header-inner > .brand {
+  grid-column: 2;
+  justify-self: center;
+}
+
+.site-header.is-docs .header-inner > .header-right {
+  grid-column: 3;
+  justify-self: end;
+}
+
+@media (max-width: 860px) {
+  .site-header.is-docs .header-inner {
+    grid-template-columns: 1fr auto 1fr;
+  }
+  .site-header.is-docs .header-inner > .brand {
+    grid-column: 2;
+  }
+  .site-header.is-docs .header-inner > .header-right {
+    grid-column: 3;
+  }
+}

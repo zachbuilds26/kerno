@@ -24,12 +24,12 @@ Traditional 15-minute binary options run on custody and trust: the house holds y
 | ~400ms finality | 15-min settlement is actually viable |
 | Pyth pull oracle | Price proofs verified **on-chain** — resolution is replayable and tamper-proof |
 | Programmable money | Program-owned vault: only the rules move funds |
-| Cheap + sponsored gas | **Users pay $0 SOL** — Kerno sponsors every bet; you only need USDC |
+| Welcome funds | New wallets get **$100 devnet USDC + 0.02 SOL** on first connect, so they can trade right away |
 
 ## Economics (transparent)
 
 - **1% fee on every fill** → **0.5% stays in the pool** + **0.5% to Treasury**
-- Treasury also funds gas sponsorship for users
+- Treasury funds operations and development
 - The pool is **protocol-seeded** by the keeper; there are no external LP deposits. The 0.5% that stays in the pool deepens protocol-owned liquidity, and the curve's risk sits with the protocol, not with depositors.
 
 ## Architecture

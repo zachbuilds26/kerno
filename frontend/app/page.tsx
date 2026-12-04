@@ -22,15 +22,15 @@ export default function HomePage() {
 
           <p className="hero-sub">
             A 15-minute Bitcoin market on Solana. Pick a side, settle on-chain,
-            and pay no gas.
+            and start with $100 on the house.
           </p>
 
           <div className="hero-actions">
             <Link href="/markets" className="hero-btn primary">
               Launch App
             </Link>
-            <Link href="/markets" className="hero-btn secondary">
-              Browse Rounds
+            <Link href="/docs" className="hero-btn secondary">
+              View Docs
             </Link>
           </div>
         </div>

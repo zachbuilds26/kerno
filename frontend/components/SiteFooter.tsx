@@ -13,7 +13,6 @@ const COLS = [
       ["Markets", "/markets"],
       ["Portfolio", "/portfolio"],
       ["Positions", "/positions"],
-      ["Docs", "/docs"],
     ],
   },
   {
@@ -21,6 +20,7 @@ const COLS = [
     title: "Protocol",
     links: [
       ["Program", "https://explorer.solana.com/address/9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m?cluster=devnet"],
+      ["Docs", "/docs"],
     ],
   },
   {
@@ -45,7 +45,7 @@ export default function SiteFooter() {
             <Brand />
             <p>
               Fifteen-minute Bitcoin markets on Solana. One clock, two sides, and
-              a price that settles itself. Gas is on us.
+              a price that settles itself. Start with $100 on us.
             </p>
           </div>
 

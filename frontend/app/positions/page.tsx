@@ -76,7 +76,13 @@ export default function PositionsPage() {
     }
   };
 
-  const open = rows.filter((r) => r.market.status === "open").length;
+  const sideCount = (r: Row) =>
+    (r.position.upShares > 0n ? 1 : 0) + (r.position.downShares > 0n ? 1 : 0);
+  const calls = rows.reduce((n, r) => n + sideCount(r), 0);
+  const open = rows.reduce(
+    (n, r) => (r.market.status === "open" ? n + sideCount(r) : n),
+    0,
+  );
   const won = rows.filter(
     (r) =>
       (r.market.outcome === "up" && r.position.upShares > 0n) ||
@@ -100,7 +106,7 @@ export default function PositionsPage() {
         <div className="pos2-stats">
           <div className="pos2-stat">
             <span className="pos2-stat-label"><Layers size={11} /> Total predictions</span>
-            <b>{rows.length}</b>
+            <b>{calls}</b>
             <small>across all rounds</small>
           </div>
           <div className="pos2-stat">
@@ -154,6 +160,12 @@ export default function PositionsPage() {
         <div className="pos2-card pos2-empty">
           <b>No predictions yet.</b>
           <span>The next Bitcoin window is always a few minutes away.</span>
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={() => setRefresh((n) => n + 1)}
+          >
+            Refresh
+          </button>
         </div>
       ) : (
         <PositionsPanel rows={rows} onClaim={handleClaim} busy={busy} />

@@ -33,16 +33,22 @@ const time = (epoch: number) =>
     timeZone: "UTC",
   });
 
-function CallRow({ position }: { position: PositionInfo }) {
-  const up = position.upShares >= position.downShares;
-  const cost = position.upCost + position.downCost;
+type Call = {
+  key: string;
+  user: PositionInfo["user"];
+  side: "up" | "down";
+  cost: bigint;
+};
+
+function CallRow({ call }: { call: Call }) {
+  const up = call.side === "up";
   return (
     <div className="call-row">
       <div className="call-trader">
         <span className={`call-avatar ${up ? "up" : "down"}`}>
           {up ? <ArrowUp size={12} strokeWidth={2.8} /> : <ArrowDown size={12} strokeWidth={2.8} />}
         </span>
-        <b>{shortAddress(position.user.toBase58(), 6, 4)}</b>
+        <b>{shortAddress(call.user.toBase58(), 6, 4)}</b>
       </div>
       <span>
         <span className={`call-pill ${up ? "up" : "down"}`}>
@@ -50,7 +56,7 @@ function CallRow({ position }: { position: PositionInfo }) {
           {up ? " Higher" : " Lower"}
         </span>
       </span>
-      <span className="call-amt">{formatUsdc(cost)}</span>
+      <span className="call-amt">{formatUsdc(call.cost)}</span>
     </div>
   );
 }
@@ -126,13 +132,33 @@ export default function RoundDock({
     [recent],
   );
 
-  const sortedCalls = useMemo(
-    () =>
-      calls
-        .slice()
-        .sort((a, b) => (b.upCost + b.downCost > a.upCost + a.downCost ? 1 : -1)),
-    [calls],
-  );
+  const sortedCalls = useMemo(() => {
+    // A Position account aggregates both sides of one wallet's calls in a
+    // round. "All calls" is per call, so split it into one row per side the
+    // wallet actually bought.
+    const rows: Call[] = [];
+    for (const p of calls) {
+      if (p.upShares > 0n) {
+        rows.push({
+          key: `${p.user.toBase58()}:up`,
+          user: p.user,
+          side: "up",
+          cost: p.upCost,
+        });
+      }
+      if (p.downShares > 0n) {
+        rows.push({
+          key: `${p.user.toBase58()}:down`,
+          user: p.user,
+          side: "down",
+          cost: p.downCost,
+        });
+      }
+    }
+    return rows.sort((a, b) =>
+      b.cost === a.cost ? 0 : b.cost > a.cost ? 1 : -1,
+    );
+  }, [calls]);
   const callPages = Math.max(1, Math.ceil(sortedCalls.length / CALL_PAGE_SIZE));
 
   useEffect(() => {
@@ -196,8 +222,8 @@ export default function RoundDock({
               <>
                 {sortedCalls
                   .slice(callPage * CALL_PAGE_SIZE, (callPage + 1) * CALL_PAGE_SIZE)
-                  .map((p, i) => (
-                    <CallRow key={p.user.toBase58() + i} position={p} />
+                  .map((p) => (
+                    <CallRow key={p.key} call={p} />
                   ))}
                 {callPages > 1 && (
                   <div className="dock-pager">

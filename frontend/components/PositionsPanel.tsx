@@ -11,6 +11,54 @@ export interface PositionRow {
   claimable: ClaimInfo | null;
 }
 
+type Side = "up" | "down";
+
+interface SideRow {
+  key: string;
+  market: MarketInfo;
+  position: PositionInfo;
+  side: Side;
+  shares: bigint;
+  cost: bigint;
+  claimable: ClaimInfo | null;
+}
+
+/** A Position account aggregates both sides of a round. The positions table
+ *  is a list of calls, so show one row per side the wallet actually bought. */
+export function sidesForRows(rows: PositionRow[]): SideRow[] {
+  const out: SideRow[] = [];
+  for (const row of rows) {
+    const { market, position, claimable } = row;
+    const sides: Side[] = [];
+    if (position.upShares > 0n) sides.push("up");
+    if (position.downShares > 0n) sides.push("down");
+
+    // One claim covers the whole position. Attach it to the winning side, or
+    // to the first side on a Push (which refunds both).
+    const claimSide: Side | null =
+      market.outcome === "up"
+        ? "up"
+        : market.outcome === "down"
+          ? "down"
+          : market.outcome === "push"
+            ? sides[0] ?? null
+            : null;
+
+    for (const side of sides) {
+      out.push({
+        key: `${market.windowId.toString()}:${side}`,
+        market,
+        position,
+        side,
+        shares: side === "up" ? position.upShares : position.downShares,
+        cost: side === "up" ? position.upCost : position.downCost,
+        claimable: side === claimSide ? claimable : null,
+      });
+    }
+  }
+  return out;
+}
+
 const win = (m: MarketInfo) =>
   new Date(m.windowEnd * 1000).toLocaleTimeString("en-GB", {
     hour: "2-digit",
@@ -35,7 +83,7 @@ export default function PositionsPanel({
   onClaim: (market: MarketInfo, onSent?: () => void) => Promise<boolean>;
   busy?: boolean;
 }) {
-  const [target, setTarget] = useState<PositionRow | null>(null);
+  const [target, setTarget] = useState<SideRow | null>(null);
   const [phase, setPhase] = useState<"confirm" | "success">("confirm");
   const [error, setError] = useState<string | null>(null);
   const [claiming, setClaiming] = useState(false);
@@ -65,14 +113,9 @@ export default function PositionsPanel({
     }
   };
 
+  const sides = sidesForRows(rows);
   const amount = target?.claimable ? formatUsdc2(target.claimable.amount) : "$0.00";
-  const shares = target
-    ? formatShares(
-        target.position.upShares > 0n
-          ? target.position.upShares
-          : target.position.downShares,
-      )
-    : "0";
+  const shares = target ? formatShares(target.shares) : "0";
 
   return (
     <>
@@ -90,13 +133,12 @@ export default function PositionsPanel({
           </div>
 
           <div className="pos2-body">
-            {rows.map((row, i) => {
-              const { market, position, claimable } = row;
-              const up = position.upShares > 0n;
-              const cost = position.upCost + position.downCost;
+            {sides.map((row, i) => {
+              const { market, position, side, shares, cost, claimable } = row;
+              const up = side === "up";
               const canClaim = !!claimable && !position.claimed;
               return (
-                <div className="pos2-row pos2-trader" key={market.windowId.toString()}>
+                <div className="pos2-row pos2-trader" key={row.key}>
                   <span className="pos2-rank">{i + 1}</span>
                   <span className="pos2-market">
                     <span className="pos2-token" aria-hidden="true">₿</span>
@@ -117,7 +159,7 @@ export default function PositionsPanel({
                     )}
                   </span>
                   <span className="pos2-col-shares pos2-cell r">
-                    {formatShares(up ? position.upShares : position.downShares)}
+                    {formatShares(shares)}
                   </span>
                   <span className="pos2-col-cost pos2-cell r">{formatUsdc(cost)}</span>
                   <span className="pos2-col-status">{status(market)}</span>
@@ -178,10 +220,16 @@ export default function PositionsPanel({
               </div>
             ) : (
               <div className="cl-confirm">
-                <span className="cl-lead">You won</span>
+                <span className="cl-lead">
+                  {target.market.outcome === "push" ? "Push round" : "You won"}
+                </span>
                 <span className="cl-amount">{amount}</span>
                 <span className="cl-sub">
-                  {shares} winning shares · BTC {win(target.market)} UTC
+                  {target.market.outcome === "push"
+                    ? `Full stake refunded · BTC ${win(target.market)} UTC`
+                    : `${shares} winning shares on ${
+                        target.side === "up" ? "Higher" : "Lower"
+                      } · BTC ${win(target.market)} UTC`}
                 </span>
                 <p className="cl-copy">
                   Click the claim button below to redeem your payout and send it

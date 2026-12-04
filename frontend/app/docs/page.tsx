@@ -6,7 +6,7 @@ import DocsLayout from "@/components/docs/DocsLayout";
 export const metadata: Metadata = {
   title: "Docs — Kerno",
   description:
-    "How Kerno's 15-minute Bitcoin up/down market works: rounds, pricing, payouts, gasless trading, claims, Pyth settlement, contracts and the risks of the devnet preview.",
+    "How Kerno's 15-minute Bitcoin up/down market works: rounds, pricing, payouts, welcome funds, claims, Pyth settlement, contracts and the risks of the devnet preview.",
   openGraph: {
     type: "article",
     locale: "en_US",
@@ -175,8 +175,8 @@ export default function DocsPage() {
                   <span>fee per fill</span>
                 </div>
                 <div>
-                  <b>$0</b>
-                  <span>SOL required</span>
+                  <b>0.02 SOL</b>
+                  <span>welcome gift</span>
                 </div>
               </div>
 
@@ -224,10 +224,10 @@ export default function DocsPage() {
                   </span>
                 </div>
                 <div className="docs-card">
-                  <b>Gas sponsored</b>
+                  <b>Funded on first connect</b>
                   <span>
-                    Kerno co-signs as fee payer. You can hold exactly $0 SOL and
-                    still buy, claim and take part.
+                    A new wallet receives $100 of devnet USDC and 0.02 SOL for
+                    network fees, so the first trade works immediately.
                   </span>
                 </div>
                 <div className="docs-card">
@@ -270,8 +270,9 @@ export default function DocsPage() {
                     <b>You pick a side</b>
                     <p>
                       Enter an amount and choose <b>Higher</b> or <b>Lower</b>.
-                      The pool quotes your shares on-chain. Your wallet signs, the
-                      sponsor pays the network fee, and the position is yours.
+                      The pool quotes your shares on-chain. Your wallet signs and
+                      pays the tiny network fee from the SOL it received on first
+                      connect, and the position is yours.
                     </p>
                   </div>
                 </div>
@@ -414,18 +415,16 @@ export default function DocsPage() {
                 ))}
               </div>
 
-              <h3>You do not need SOL</h3>
+              <h3>Your first connect includes SOL</h3>
               <p>
-                Every buy and claim is a sponsored transaction. The app asks
-                Kerno&apos;s server to co-sign as fee payer; your wallet only
-                signs for its own position. The sponsor route is deliberately
-                narrow: it co-signs our program&apos;s instructions, is rate
-                limited, and the sponsor key never leaves the server.
+                The first time a wallet connects, Kerno sends <b>0.02 SOL</b>{" "}
+                along with the $100 of devnet USDC. Network fees on Solana are
+                fractions of a cent, so that covers plenty of rounds. Your wallet
+                signs every trade and pays the fee from that SOL.
               </p>
               <p>
-                A new wallet also receives a small <b>0.02 SOL</b> gift on first
-                connect. It is there to stop wallet apps warning about network
-                fees, not because Kerno needs it to trade.
+                If the SOL runs out, top up from a faucet below. Kerno does not
+                take custody of your wallet or your funds at any point.
               </p>
 
               <h3>Need more devnet SOL?</h3>
@@ -487,9 +486,8 @@ export default function DocsPage() {
               </div>
               <p>
                 If the balance does not appear, check that your wallet is on
-                Solana devnet, then refresh. You do not need to pay SOL to fix it
-                — a missing ATA is created by the sponsor on your first
-                transaction.
+                Solana devnet, then refresh. A missing USDC token account is
+                created automatically on your first transaction.
               </p>
             </Section>
 
@@ -500,8 +498,9 @@ export default function DocsPage() {
               title="Positions and claims"
             >
               <p>
-                <b>Positions</b> lists every round you have a call in, with its
-                side, shares, cost, status and claimable amount.{" "}
+                <b>Positions</b> lists every call you have made, one row per
+                side per round, with its shares, cost, status and claimable
+                amount.{" "}
                 <b>Portfolio</b> shows net worth, assets, activity and 24-hour
                 PnL.
               </p>
@@ -514,8 +513,9 @@ export default function DocsPage() {
                 it cannot be claimed twice.
               </p>
               <div className="docs-note ok">
-                <b>Claiming is free.</b> The sponsor pays the network fee, just
-                like a buy. Losing positions have nothing to claim.
+                <b>One claim per position.</b> The claim covers every share you
+                hold in that round, and the network fee is the usual fraction of
+                a cent. Losing positions have nothing to claim.
               </div>
               <p>
                 The current devnet app is built around holding a call to
@@ -680,8 +680,7 @@ export default function DocsPage() {
                       </td>
                       <td className="mono" data-label="Share of the 1%">0.5%</td>
                       <td data-label="What it does">
-                        Funds operations and the gas sponsorship that keeps user
-                        transactions free.
+                        Funds operations and ongoing development.
                       </td>
                     </tr>
                   </tbody>
@@ -710,8 +709,8 @@ export default function DocsPage() {
                   treasury does not take a fee on a tie.
                 </li>
                 <li>
-                  You still claim — the refund is a claim like any other, and it
-                  is gas-sponsored.
+                  You still claim — the refund is a claim like any other, and
+                  costs the usual fraction of a cent in network fees.
                 </li>
               </ul>
               <div className="docs-note">
@@ -783,9 +782,9 @@ export default function DocsPage() {
                   collection.
                 </li>
                 <li>
-                  <b>Narrow gas route.</b> The sponsor only co-signs our
-                  program&apos;s instructions and ATA creation, is rate limited,
-                  and its key stays server-side.
+                  <b>Mint checks.</b> Vaults and user token accounts are validated
+                  against the configured devnet USDC mint, so a lookalike token
+                  cannot be substituted.
                 </li>
                 <li>
                   <b>Checked math.</b> Value math uses checked integer
@@ -872,9 +871,9 @@ export default function DocsPage() {
               <details className="docs-faq">
                 <summary>Do I need SOL to trade?</summary>
                 <p>
-                  No. Buys and claims are sponsored, so your wallet needs $0 SOL
-                  to sign. New wallets still get 0.02 SOL to keep wallet apps
-                  quiet about fees.
+                  Not on day one. Your first connect sends 0.02 SOL for network
+                  fees, which is enough for many rounds. If it runs out, top up
+                  from a devnet faucet.
                 </p>
               </details>
               <details className="docs-faq">
