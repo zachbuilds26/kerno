@@ -23,7 +23,7 @@ import {
   type PoolInfo,
   type PositionInfo,
 } from "@/lib/kerno";
-import { indicativeQuote, quoteFpmm, type Side } from "@/lib/fpmm";
+import { indicativeQuote, marginalPrices, quoteFpmm, type Side } from "@/lib/fpmm";
 import { addActivity } from "@/lib/activity";
 import WindowHeader from "@/components/WindowHeader";
 import PriceChart from "@/components/PriceChart";
@@ -206,6 +206,15 @@ export default function TradePage() {
     [market, position],
   );
 
+  const baseCents = useMemo(() => {
+    if (!pool || !market || pool.reserve === 0n) return { up: 50, down: 50 };
+    const m = marginalPrices(pool.reserve, market.upShares, market.downShares);
+    return {
+      up: Math.round(m.up * 100),
+      down: Math.round(m.down * 100),
+    };
+  }, [pool, market]);
+
   const quoteEstimate = useMemo(() => {
     const n = Number(amount);
     const amt = BigInt(Math.round(n * 1e6));
@@ -378,6 +387,7 @@ export default function TradePage() {
             amount={amount}
             setAmount={setAmount}
             quote={quoteEstimate}
+            baseCents={baseCents}
             onBuy={handleBuy}
             onConnect={connect}
             busy={busy}

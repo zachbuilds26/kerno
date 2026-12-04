@@ -9,6 +9,7 @@ import { formatUsdc, type Side } from "@/lib/fpmm";
 const QUICK = ["5", "25", "100", "MAX"];
 
 type Quote = { up: bigint; down: bigint; indicative?: boolean } | null;
+type BaseCents = { up: number; down: number };
 
 function PanelBody({
   side,
@@ -24,6 +25,7 @@ function PanelBody({
   title,
   subtitle,
   quote,
+  baseCents,
   market,
   busy,
   insufficient,
@@ -42,6 +44,7 @@ function PanelBody({
   title: string;
   subtitle: string;
   quote: Quote;
+  baseCents: BaseCents;
   market: { isOpen: boolean } | null;
   busy: boolean;
   insufficient: boolean;
@@ -49,6 +52,10 @@ function PanelBody({
 }) {
   const open = !!market?.isOpen;
   const payout = quote && open ? (side === "up" ? quote.up : quote.down) : null;
+  const selectedCents = side === "up" ? upCents : downCents;
+  const baseForSide = side === "up" ? baseCents.up : baseCents.down;
+  const impact = Math.max(0, selectedCents - baseForSide);
+  const highImpact = impact >= 5;
   return (
     <>
       <div className="oc-head">
@@ -116,6 +123,13 @@ function PanelBody({
         AVAILABLE : {balance == null ? "—" : balance.toFixed(2)} USDC
       </div>
 
+      {open && highImpact && (
+        <div className="oc-impact-warn" role="status">
+          Price impact +{impact}¢ — this order is large for the pool. The payout
+          above already reflects the new price.
+        </div>
+      )}
+
       <button
         type="button"
         className="cta-predict"
@@ -139,6 +153,12 @@ function PanelBody({
           <b className="muted">~0.000015 SOL</b>
         </div>
         <div className="row">
+          <span>Price impact</span>
+          <b className={highImpact ? "warn" : undefined}>
+            {impact > 0 ? `+${impact}¢` : "—"}
+          </b>
+        </div>
+        <div className="row">
           <span>Max payout</span>
           <b>{payout ? formatUsdc(payout) : "—"}</b>
         </div>
@@ -153,6 +173,7 @@ export default function OrderPanel({
   amount,
   setAmount,
   quote,
+  baseCents,
   onBuy,
   onConnect,
   busy,
@@ -165,6 +186,7 @@ export default function OrderPanel({
   amount: string;
   setAmount: (v: string) => void;
   quote: Quote;
+  baseCents: BaseCents;
   onBuy: (side: Side, onSent?: () => void) => Promise<boolean>;
   onConnect: () => void;
   busy: boolean;
@@ -252,6 +274,7 @@ export default function OrderPanel({
       title={title}
       subtitle={subtitle}
       quote={quote}
+      baseCents={baseCents}
       market={market}
       busy={busy}
       insufficient={insufficient}
