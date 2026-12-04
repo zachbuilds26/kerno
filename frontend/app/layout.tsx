@@ -46,6 +46,7 @@ const instrument = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://trykerno.xyz"),
   title: "Kerno",
   description:
     "Kerno is a 15-minute Bitcoin up/down market on Solana. Pick a side, the Pyth close settles it, and new wallets start with $100 USDC plus SOL for fees.",
