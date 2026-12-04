@@ -15,14 +15,14 @@ export default function HomePage() {
           </div>
 
           <h1 className="hero-title">
-            Bitcoin up or down,
+            Bitcoin outcome market
             <br />
-            every fifteen minutes.
+            <span className="dim">that settles in</span> <em>minutes.</em>
           </h1>
 
           <p className="hero-sub">
             A 15-minute Bitcoin market on Solana. Pick a side, settle on-chain,
-            and start with $100 on the house.
+            and start with <em>$100</em> on the house.
           </p>
 
           <div className="hero-actions">

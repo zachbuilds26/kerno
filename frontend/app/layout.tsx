@@ -57,6 +57,18 @@ export const metadata: Metadata = {
     title: "Kerno",
     description:
       "15-minute Bitcoin up/down markets on Solana. Self-custodial, settled on-chain, with $100 for new wallets.",
+    images: [
+      {
+        url: "/og-image.jpg",
+        width: 1280,
+        height: 426,
+        alt: "Kerno — outcome market that settles in minutes.",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    images: ["/og-image.jpg"],
   },
 };
 

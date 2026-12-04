@@ -14,6 +14,14 @@ export const metadata: Metadata = {
     title: "Kerno docs — know the clock before you call it",
     description:
       "The round, the price, the payout and the risks of a 15-minute Bitcoin market on Solana.",
+    images: [
+      {
+        url: "/og-image.jpg",
+        width: 1280,
+        height: 426,
+        alt: "Kerno — outcome market that settles in minutes.",
+      },
+    ],
   },
 };
 
