@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import HeroBackdrop from "@/components/HeroBackdrop";
+import LandingLive from "@/components/LandingLive";
 import PoweredBy from "@/components/PoweredBy";
 
 export default function HomePage() {
@@ -9,10 +11,7 @@ export default function HomePage() {
         <HeroBackdrop />
         <div className="hero-noise" aria-hidden="true" />
         <div className="hero-inner">
-          <div className="hero-badge">
-            <span className="hero-new">NEW</span>
-            <span>Live on Solana devnet</span>
-          </div>
+          <LandingLive />
 
           <h1 className="hero-title">
             Bitcoin outcome market
@@ -27,7 +26,7 @@ export default function HomePage() {
 
           <div className="hero-actions">
             <Link href="/markets" className="hero-btn primary">
-              Launch App
+              Launch App <ArrowUpRight size={15} strokeWidth={2.4} />
             </Link>
             <Link href="/docs" className="hero-btn secondary">
               View Docs
