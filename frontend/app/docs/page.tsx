@@ -4,7 +4,7 @@ import { ArrowUpRight, ArrowRight } from "lucide-react";
 import DocsLayout from "@/components/docs/DocsLayout";
 
 export const metadata: Metadata = {
-  title: "Docs — Kerno",
+  title: "Docs | Kerno",
   description:
     "How Kerno's 15-minute Bitcoin up/down market works: rounds, pricing, payouts, welcome funds, claims, Pyth settlement, contracts and the risks of the devnet preview.",
   openGraph: {

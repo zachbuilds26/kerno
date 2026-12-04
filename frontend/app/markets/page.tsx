@@ -31,6 +31,93 @@ import OrderPanel from "@/components/OrderPanel";
 import RoundDock from "@/components/trade/RoundDock";
 import Odometer from "@/components/Odometer";
 
+/** Full-page shimmer shown only on the first read of the live round. */
+function MarketLoading() {
+  return (
+    <div className="app mk-loading" aria-busy="true" aria-label="Loading live round">
+      <div className="market-head">
+        <div className="market-head-l">
+          <div className="eyebrow">
+            <span className="skeleton mk-skel-pill" />
+            <span className="rule" />
+            <span className="skeleton mk-skel-micro" />
+          </div>
+          <span className="skeleton mk-skel-title" />
+          <div className="head-meta">
+            <span className="skeleton mk-skel-badge" />
+            <span className="skeleton mk-skel-badge" />
+          </div>
+        </div>
+      </div>
+
+      <div className="trade-grid">
+        <div className="chart-card">
+          <div className="chart-top">
+            <div className="chart-prices">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/btc.png" alt="" width={26} height={26} className="coin" />
+              <div className="chart-price-block">
+                <span className="chart-price-k">Strike price</span>
+                <span className="skeleton sk-price" />
+              </div>
+              <span className="chart-price-divider" />
+              <div className="chart-price-block">
+                <span className="chart-price-k">Current price</span>
+                <span className="skeleton sk-price" />
+              </div>
+            </div>
+            <div className="chart-clock">
+              <span className="clock-k">Closes in</span>
+              <div className="clock-ring">
+                <span className="skeleton sk-clock" />
+              </div>
+            </div>
+          </div>
+          <PriceChart strike={null} price={null} />
+        </div>
+
+        <div className="trade-side">
+          <div className="order-card mk-skel-order">
+            <div className="order-head">
+              <span className="skeleton mk-skel-micro" />
+              <span className="skeleton mk-skel-micro" />
+            </div>
+            <span className="skeleton mk-skel-line" />
+            <span className="skeleton mk-skel-line short" />
+            <span className="skeleton mk-skel-input" />
+            <div className="mk-skel-sides">
+              <span className="skeleton mk-skel-side" />
+              <span className="skeleton mk-skel-side" />
+            </div>
+            <span className="skeleton mk-skel-cta" />
+          </div>
+        </div>
+
+        <div className="dock mk-skel-dock">
+          <div className="dock-tabs">
+            <span className="skeleton mk-skel-tab" />
+            <span className="skeleton mk-skel-tab" />
+          </div>
+          <div className="dock-th">
+            <span>Trader</span>
+            <span>Call</span>
+            <span>In</span>
+          </div>
+          <div className="dock-body">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div className="call-row" key={i}>
+                <span className="skeleton mk-skel-avatar" />
+                <span className="skeleton mk-skel-pill" />
+                <span className="skeleton mk-skel-line" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function TradePage() {
   const { connection, program } = useMemo(() => createClient(), []);
   const { wallet, connect } = useWallet();
@@ -40,6 +127,8 @@ export default function TradePage() {
   const [market, setMarket] = useState<MarketInfo | null>(null);
   const [pool, setPool] = useState<PoolInfo | null>(null);
   const [position, setPosition] = useState<PositionInfo | null>(null);
+  const [loading, setLoading] = useState(true);
+  const firstLoad = useRef(true);
   const [balance, setBalance] = useState<number | null>(null);
   const [btc, setBtc] = useState<number | null>(null);
   const lastPrice = useRef<number | null>(null);
@@ -73,22 +162,32 @@ export default function TradePage() {
   const user = wallet;
 
   const load = useCallback(async () => {
-    const m = marketPda(windowIdNow());
-    const [marketInfo, poolInfo, positionInfo] = await Promise.all([
-      getMarket(program, m),
-      getPoolInfo(program, m),
-      user ? getPosition(program, m, user.publicKey) : Promise.resolve(null),
-    ]);
-    setMarket(marketInfo);
-    setPool(poolInfo);
-    setPosition(positionInfo);
+    if (firstLoad.current) setLoading(true);
+    try {
+      const m = marketPda(windowIdNow());
+      const [marketInfo, poolInfo, positionInfo] = await Promise.all([
+        getMarket(program, m),
+        getPoolInfo(program, m),
+        user ? getPosition(program, m, user.publicKey) : Promise.resolve(null),
+      ]);
+      setMarket(marketInfo);
+      setPool(poolInfo);
+      setPosition(positionInfo);
+    } finally {
+      if (firstLoad.current) {
+        firstLoad.current = false;
+        setLoading(false);
+      }
+    }
   }, [program, user]);
 
+  // Poll faster while waiting for the keeper to open the current window.
+  const hasMarket = !!market;
   useEffect(() => {
-    load();
-    const iv = setInterval(load, 15000);
+    void load();
+    const iv = setInterval(() => void load(), hasMarket ? 15_000 : 5_000);
     return () => clearInterval(iv);
-  }, [load]);
+  }, [load, hasMarket]);
 
   useEffect(() => {
     const iv = setInterval(() => setTick((t) => t + 1), 1000);
@@ -203,6 +302,8 @@ export default function TradePage() {
     : "—";
   const fmtUsd = (n: number) =>
     `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  if (loading) return <MarketLoading />;
 
   return (
     <div className="app">

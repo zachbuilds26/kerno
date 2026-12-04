@@ -46,14 +46,14 @@ const instrument = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  title: "Kerno — Bitcoin, every quarter hour",
+  title: "Kerno",
   description:
     "Kerno is a 15-minute Bitcoin up/down market on Solana. Pick a side, the Pyth close settles it, and new wallets start with $100 USDC plus SOL for fees.",
   openGraph: {
     type: "website",
     locale: "en_US",
     siteName: "Kerno",
-    title: "Kerno — Bitcoin, every quarter hour",
+    title: "Kerno",
     description:
       "15-minute Bitcoin up/down markets on Solana. Self-custodial, settled on-chain, with $100 for new wallets.",
   },
