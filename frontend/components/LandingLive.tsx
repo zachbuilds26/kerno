@@ -35,10 +35,10 @@ export default function LandingLive() {
     return (
       <span className="hero-live-off">
         <span aria-hidden="true" />
-        Devnet · next round opening
+        Live on Solana
       </span>
     );
   }
 
-  return <span className="pill-live">Live round</span>;
+  return <span className="pill-live">Live on Solana</span>;
 }

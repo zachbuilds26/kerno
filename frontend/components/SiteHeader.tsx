@@ -5,18 +5,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ArrowUpRight,
-  BookOpen,
   ChartNoAxesColumn,
   ChartPie,
   ChevronDown,
   CircleArrowUpLeftExit,
   Copy,
-  LayoutGrid,
-  Menu,
-  Send,
   TrendingUp,
   Wallet,
-  X,
 } from "lucide-react";
 import Brand, { BrandMark, BrandWordmark } from "@/components/Brand";
 import { useWallet } from "@/components/WalletProvider";
@@ -34,7 +29,6 @@ export default function SiteHeader() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
   const isLanding = pathname === "/";
   const isDocs = pathname === "/docs";
@@ -42,7 +36,6 @@ export default function SiteHeader() {
 
   useEffect(() => {
     setAccountOpen(false);
-    setMenuOpen(false);
   }, [pathname]);
 
   useEffect(() => {
@@ -97,15 +90,6 @@ export default function SiteHeader() {
               <Link href="/markets" className="hero-btn primary lp-header-launch">
                 Launch App <ArrowUpRight size={15} strokeWidth={2.4} />
               </Link>
-              <button
-                type="button"
-                className="lp-menu-btn"
-                aria-label="Open menu"
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpen(true)}
-              >
-                <Menu size={19} strokeWidth={2.2} />
-              </button>
             </div>
           )}
 
@@ -168,62 +152,6 @@ export default function SiteHeader() {
           )}
         </div>
       </header>
-
-      {isLanding && menuOpen && (
-        <div
-          className="lp-menu-scrim"
-          onClick={() => setMenuOpen(false)}
-          role="presentation"
-        >
-          <nav
-            className="lp-menu-panel"
-            aria-label="Site menu"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="lp-menu-top">
-              <span>Menu</span>
-              <button
-                type="button"
-                aria-label="Close menu"
-                onClick={() => setMenuOpen(false)}
-              >
-                <X size={18} strokeWidth={2.2} />
-              </button>
-            </div>
-
-            <div className="lp-menu-items">
-              <Link href="/" className="lp-menu-item" onClick={() => setMenuOpen(false)}>
-                <LayoutGrid size={17} strokeWidth={1.9} /> Home
-              </Link>
-              <Link href="/markets" className="lp-menu-item" onClick={() => setMenuOpen(false)}>
-                <TrendingUp size={17} strokeWidth={1.9} /> Markets
-              </Link>
-              <Link href="/portfolio" className="lp-menu-item" onClick={() => setMenuOpen(false)}>
-                <ChartPie size={17} strokeWidth={1.9} /> Portfolio
-              </Link>
-              <Link href="/positions" className="lp-menu-item" onClick={() => setMenuOpen(false)}>
-                <ChartNoAxesColumn size={17} strokeWidth={1.9} /> Positions
-              </Link>
-              <Link href="/docs" className="lp-menu-item" onClick={() => setMenuOpen(false)}>
-                <BookOpen size={17} strokeWidth={1.9} /> Docs
-              </Link>
-            </div>
-
-            <div className="lp-menu-divider" />
-
-            <div className="lp-menu-social">
-              <a href="#" aria-label="X (Twitter)" onClick={() => setMenuOpen(false)}>
-                <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true">
-                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231 5.45-6.231Zm-1.161 17.52h1.833L7.084 4.126H5.117L17.083 19.77Z" />
-                </svg>
-              </a>
-              <a href="#" aria-label="Telegram" onClick={() => setMenuOpen(false)}>
-                <Send size={17} strokeWidth={1.9} />
-              </a>
-            </div>
-          </nav>
-        </div>
-      )}
 
       <WalletPicker open={pickerOpen} onClose={() => setPickerOpen(false)} />
     </>
