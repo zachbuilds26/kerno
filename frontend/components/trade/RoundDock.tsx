@@ -17,6 +17,7 @@ import {
   type MarketInfo,
   type PositionInfo,
 } from "@/lib/kerno";
+import SuccessCheck from "@/components/SuccessCheck";
 import { formatUsdc, formatUsdc2 } from "@/lib/fpmm";
 
 type Tab = "all" | "results";
@@ -314,7 +315,7 @@ export default function RoundDock({
             {claimed ? (
               <div className="cl-success">
                 <span className="cl-check">
-                  <Check size={34} strokeWidth={3} />
+                  <SuccessCheck />
                 </span>
                 <b>Claim successful</b>
                 <span>{formatUsdc2(claimedAmount)} is on its way to your wallet.</span>

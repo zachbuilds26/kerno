@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Check, X } from "lucide-react";
+import SuccessCheck from "@/components/SuccessCheck";
+import { ArrowDown, ArrowUp, X } from "lucide-react";
 import type { ClaimInfo, MarketInfo, PositionInfo } from "@/lib/kerno";
 import { formatShares, formatUsdc, formatUsdc2 } from "@/lib/fpmm";
 
@@ -210,7 +211,7 @@ export default function PositionsPanel({
             {phase === "success" ? (
               <div className="cl-success">
                 <span className="cl-check">
-                  <Check size={34} strokeWidth={3} />
+                  <SuccessCheck />
                 </span>
                 <b>Claim successful</b>
                 <span>{amount} is on its way to your wallet.</span>

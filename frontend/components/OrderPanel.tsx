@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, ChevronLeft, X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
+import SuccessCheck from "@/components/SuccessCheck";
 import type { WalletLike } from "@/lib/kerno";
 import { formatUsdc, type Side } from "@/lib/fpmm";
 
@@ -317,7 +318,7 @@ export default function OrderPanel({
             ) : sheet === "success" ? (
               <div className="ps-success">
                 <span className="ps-check">
-                  <Check size={28} strokeWidth={3} />
+                  <SuccessCheck />
                 </span>
                 <b>Prediction successful</b>
                 <span className="ps-success-sub">

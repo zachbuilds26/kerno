@@ -14,7 +14,7 @@ const ITEMS = [
  *  where the only action is Launch app. */
 export default function BottomNav() {
   const pathname = usePathname();
-  if (pathname === "/") return null;
+  if (pathname === "/" || pathname === "/docs") return null;
 
   const isActive = (href: string) => {
     const path = href.split("?")[0];

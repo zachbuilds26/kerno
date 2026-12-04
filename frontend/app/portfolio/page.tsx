@@ -5,11 +5,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Bitcoin,
-  Check,
   Copy,
   Download,
   X,
 } from "lucide-react";
+import SuccessCheck from "@/components/SuccessCheck";
 import { PublicKey, Transaction } from "@solana/web3.js";
 import {
   createAssociatedTokenAccountIdempotentInstruction,
@@ -375,7 +375,7 @@ export default function PortfolioPage() {
             {withdrawDone ? (
               <div className="cl-success">
                 <span className="cl-check">
-                  <Check size={34} strokeWidth={3} />
+                  <SuccessCheck />
                 </span>
                 <b>Withdrawal done</b>
                 <span>{formatUsdc2(BigInt(Math.round(Number(amount) * 1e6)))} sent on devnet.</span>
