@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, X } from "lucide-react";
 import SuccessCheck from "@/components/SuccessCheck";
+import SlideToConfirm from "@/components/SlideToConfirm";
 import type { WalletLike } from "@/lib/kerno";
 import { formatUsdc, type Side } from "@/lib/fpmm";
 
@@ -355,12 +356,20 @@ export default function OrderPanel({
                 {orderError && <div className="ps-error">{orderError}</div>}
                 <button
                   type="button"
-                  className="cta-predict"
+                  className="cta-predict confirm-btn-desktop"
                   onClick={confirm}
                   disabled={placing || busy || amt <= 0 || !market?.isOpen || insufficient}
                 >
                   {placing ? "Waiting for wallet…" : "Confirm prediction"}
                 </button>
+                <div className="slide-to-confirm-mobile">
+                  <SlideToConfirm
+                    onConfirm={() => void confirm()}
+                    disabled={placing || busy || amt <= 0 || !market?.isOpen || insufficient}
+                    label={placing ? "Waiting for wallet…" : "Slide to confirm"}
+                    doneLabel="Confirmed"
+                  />
+                </div>
               </>
             )}
           </div>

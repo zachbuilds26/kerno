@@ -7200,3 +7200,94 @@ details.dev[open] > summary {
   color: var(--up);
   background: var(--up-soft);
 }
+
+.slide-to-confirm-mobile {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .predict-sheet .confirm-btn-desktop {
+    display: none;
+  }
+  .slide-to-confirm-mobile {
+    display: block;
+    margin-top: 10px;
+  }
+}
+
+.slide-to-confirm {
+  position: relative;
+  height: 54px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+
+.slide-to-confirm.disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.slide-to-confirm-fill {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: 4px;
+  border-radius: 999px;
+  background: var(--up-soft);
+  transition: width 0.18s var(--ease), background 0.18s;
+}
+
+.slide-to-confirm.dragging .slide-to-confirm-fill {
+  transition: none;
+}
+
+.slide-to-confirm.done .slide-to-confirm-fill {
+  background: var(--higher-soft);
+}
+
+.slide-to-confirm-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink-2);
+  pointer-events: none;
+}
+
+.slide-to-confirm.done .slide-to-confirm-label {
+  color: var(--higher);
+}
+
+.slide-to-confirm-knob {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  background: var(--up);
+  color: #1b0b05;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.18s var(--ease);
+}
+
+.slide-to-confirm.dragging .slide-to-confirm-knob {
+  transition: none;
+  cursor: grabbing;
+}
+
+.slide-to-confirm-knob:focus-visible {
+  outline: 2px solid var(--up-line);
+  outline-offset: 2px;
+}
