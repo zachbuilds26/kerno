@@ -1,10 +1,49 @@
 import type { Metadata, Viewport } from "next";
+import {
+  Instrument_Serif,
+  Inter,
+  JetBrains_Mono,
+  Josefin_Sans,
+  Onest,
+} from "next/font/google";
 import "./globals.css";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import BottomNav from "@/components/BottomNav";
 import { WalletProvider } from "@/components/WalletProvider";
 import WelcomeBonus from "@/components/WelcomeBonus";
+
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  weight: ["400", "500", "600"],
+});
+
+const onest = Onest({
+  subsets: ["latin"],
+  variable: "--font-onest",
+  weight: ["400", "500", "600", "700", "800"],
+});
+
+// Josefin Sans is the display face for headings and large numbers.
+const josefin = Josefin_Sans({
+  subsets: ["latin"],
+  variable: "--font-josefin",
+  weight: ["400", "500", "600", "700"],
+});
+
+const jetbrains = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains",
+  weight: ["400", "500", "700"],
+});
+
+const instrument = Instrument_Serif({
+  subsets: ["latin"],
+  variable: "--font-instrument",
+  weight: ["400"],
+  style: ["italic"],
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://trykerno.xyz"),
@@ -47,7 +86,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className=""
+      className={`${inter.variable} ${onest.variable} ${josefin.variable} ${jetbrains.variable} ${instrument.variable}`}
     >
       <body>
         <WalletProvider>
