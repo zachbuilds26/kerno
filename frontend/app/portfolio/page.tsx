@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Bitcoin,
+  Check,
   Copy,
   Download,
   X,
@@ -278,7 +279,7 @@ export default function PortfolioPage() {
         ) : activities.length === 0 ? (
           <div className="pf2-empty small">
             <b>No activity yet.</b>
-            <span>Your deposits and withdrawals will show up here.</span>
+            <span>Your predictions, claims, deposits and withdrawals will show up here.</span>
           </div>
         ) : (
           <div className="pf2-assets">
@@ -289,6 +290,8 @@ export default function PortfolioPage() {
                     <Download size={14} />
                   ) : a.type === "prediction" ? (
                     <Bitcoin size={14} />
+                  ) : a.type === "claim" ? (
+                    <Check size={14} strokeWidth={3} />
                   ) : (
                     <ArrowUpRight size={14} />
                   )}
@@ -299,7 +302,9 @@ export default function PortfolioPage() {
                       ? "Deposit"
                       : a.type === "prediction"
                         ? `Prediction · ${a.side === "down" ? "Lower" : "Higher"}`
-                        : "Withdrawal"}
+                        : a.type === "claim"
+                          ? "Claim"
+                          : "Withdrawal"}
                   </b>
                   <span>
                     {new Date(a.at).toLocaleString("en-GB", {
@@ -312,7 +317,7 @@ export default function PortfolioPage() {
                 </div>
                 <strong
                   className={
-                    a.type === "deposit"
+                    a.type === "deposit" || a.type === "claim"
                       ? "up"
                       : a.type === "prediction"
                         ? a.side === "up"
@@ -321,7 +326,7 @@ export default function PortfolioPage() {
                         : ""
                   }
                 >
-                  {a.type === "deposit" ? "+" : "−"}
+                  {a.type === "deposit" || a.type === "claim" ? "+" : "−"}
                   {formatUsdc2(BigInt(Math.round(a.amount * 1e6)))}
                 </strong>
               </div>

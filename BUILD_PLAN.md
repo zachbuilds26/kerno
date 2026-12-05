@@ -1,7 +1,7 @@
 # KERNO — Build Plan
 
 > **Kerno** — a 15-minute BTC up/down prediction market on Solana.
-> Hackathon: *Perps and Prediction Markets* (Solana Foundation) · Deadline: **Dec 8, 2026, 4:00pm ET**
+> Hackathon: *Perps and Prediction Markets* (Solana Foundation) · Deadline: **Dec 15, 2026**
 > Cluster: **Solana devnet** · Status: live and demoable.
 
 ---
@@ -304,4 +304,4 @@ kerno/
 | Backend complete + audited | ✅ |
 | App (desktop + mobile) | ✅ bet and claim unaided on both |
 | Landing page | ✅ published and responsive |
-| Main-track submission | ✅ before Dec 8, 2026 |
+| Main-track submission | ✅ before Dec 15, 2026 |

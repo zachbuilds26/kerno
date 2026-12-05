@@ -165,7 +165,17 @@ export default function PositionsPanel({
                   <span className="pos2-col-cost pos2-cell r">{formatUsdc(cost)}</span>
                   <span className="pos2-col-status">{status(market)}</span>
                   <span className="pos2-cell r pos2-claimable">
-                    {claimable ? formatUsdc(claimable.amount) : "—"}
+                    {position.claimed ? (
+                      <span className="mini">claimed</span>
+                    ) : claimable ? (
+                      formatUsdc(claimable.amount)
+                    ) : market.status === "open" ? (
+                      "—"
+                    ) : market.outcome === "push" ? (
+                      <span className="mini">push</span>
+                    ) : (
+                      <span className="mini lost">lost</span>
+                    )}
                   </span>
                   <span className="r pos2-action">
                     {position.claimed ? (

@@ -70,11 +70,11 @@
   --cream-hi: #ffffff;
   --on-cream: #0a0a0c;
 
-  --font-sans: var(--font-josefin), var(--font-onest), system-ui, sans-serif;
+  --font-sans: var(--font-josefin, "Josefin Sans", system-ui), var(--font-onest, "Onest", system-ui), system-ui, sans-serif;
   --font-body: var(--font-space), system-ui, sans-serif;
   --font-space: "Space Grotesk", system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, monospace;
-  --font-serif: var(--font-instrument), "Instrument Serif", Georgia, serif;
+  --font-mono: var(--font-jetbrains, ui-monospace), "JetBrains Mono", ui-monospace, monospace;
+  --font-serif: var(--font-instrument, "Instrument Serif", Georgia, serif);
   --font-display: "Fraunces", Georgia, serif;
 
   --r: 10px;
@@ -5232,10 +5232,12 @@ details.dev[open] > summary {
   }
   .pos2-scroll {
     max-height: 668px;
+    overflow: auto;
   }
   .pos2-row {
-    grid-template-columns: minmax(0, 1fr) 54px 70px 46px;
-    min-width: 0;
+    grid-template-columns:
+      48px minmax(200px, 1.6fr) 92px 96px 96px 96px 112px 88px;
+    min-width: 828px;
     min-height: 62px;
     padding: 0 12px;
     column-gap: 8px;
@@ -5247,11 +5249,6 @@ details.dev[open] > summary {
   .pos2-head {
     min-height: 48px;
     font-size: 9px;
-  }
-  .pos2-col-shares,
-  .pos2-col-cost,
-  .pos2-col-status {
-    display: none;
   }
   .pos2-trader {
     font-size: 12px;
@@ -7194,3 +7191,12 @@ details.dev[open] > summary {
 
 
 
+
+.pos2-claimable .mini.lost {
+  color: var(--lower);
+}
+
+.pf2-activity-icon.claim {
+  color: var(--up);
+  background: var(--up-soft);
+}

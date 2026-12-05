@@ -2,7 +2,7 @@
 
 // Positions — every prediction the connected wallet has made, with outcomes
 // and one-tap claims.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Layers, Trophy, Wallet } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import {
@@ -17,6 +17,7 @@ import {
   type PositionInfo,
 } from "@/lib/kerno";
 import { formatUsdc } from "@/lib/fpmm";
+import { addActivity } from "@/lib/activity";
 import PositionsPanel from "@/components/PositionsPanel";
 
 interface Row {
@@ -32,13 +33,14 @@ export default function PositionsPage() {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const firstLoad = useRef(true);
 
   const load = useCallback(async () => {
     if (!wallet) {
       setRows([]);
       return;
     }
-    setLoading(true);
+    if (firstLoad.current) setLoading(true);
     const positions = await listUserPositions(program, wallet.publicKey);
     const markets = await getMarkets(program, positions.map((p) => p.market));
     setRows(
@@ -53,6 +55,7 @@ export default function PositionsPage() {
         .sort((a, b) => Number(b.market.windowId - a.market.windowId)),
     );
     setLoading(false);
+    firstLoad.current = false;
   }, [program, wallet]);
 
   useEffect(() => {
@@ -66,7 +69,15 @@ export default function PositionsPage() {
     if (!wallet) return false;
     setBusy(true);
     try {
-      await claimTx(program, connection, wallet, market.market, null, onSent);
+      const sig = await claimTx(program, connection, wallet, market.market, null, onSent);
+      const row = rows.find(
+        (r) => r.market.market.toBase58() === market.market.toBase58(),
+      );
+      addActivity({
+        type: "claim",
+        amount: row?.claimable ? Number(row.claimable.amount) / 1e6 : 0,
+        signature: sig,
+      });
       void load();
       return true;
     } catch {

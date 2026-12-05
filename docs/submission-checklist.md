@@ -1,6 +1,6 @@
 # Submission checklist — Perps & Prediction Markets (Solana Foundation)
 
-Deadline: **Dec 8, 2026, 4:00pm ET** · Submit early, never day-of.
+Deadline: **Dec 15, 2026** · Submit early, never day-of.
 
 ## Before submitting
 - [x] Backend gate passed: 32/32 Rust tests, audit notes written

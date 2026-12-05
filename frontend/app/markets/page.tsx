@@ -284,7 +284,12 @@ export default function TradePage() {
     if (!user || !market) return false;
     setBusy(true);
     try {
-      await claimTx(program, connection, user, market.market, null, onSent);
+      const sig = await claimTx(program, connection, user, market.market, null, onSent);
+      addActivity({
+        type: "claim",
+        amount: claimable ? Number(claimable.amount) / 1e6 : 0,
+        signature: sig,
+      });
       void load();
       return true;
     } catch {
