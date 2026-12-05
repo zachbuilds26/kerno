@@ -13,7 +13,7 @@ use crate::errors::KernoError;
 use crate::events::LiquidityAdded;
 use crate::state::{
     CONFIG_SEED,
-    Config, LpPosition, Market, MarketStatus, Pool, LP_SEED, MARKET_SEED, POOL_SEED,
+    Config, LpPosition, Market, Pool, LP_SEED, MARKET_SEED, POOL_SEED,
     POOL_VAULT_SEED,
 };
 
@@ -78,10 +78,11 @@ pub struct AddLiquidity<'info> {
 /// * `amount` — USDC base units to deposit (1:1 LP shares in S1)
 pub fn add_liquidity(ctx: Context<AddLiquidity>, amount: u64) -> Result<()> {
     require!(amount > 0, KernoError::ZeroAmount);
-    // Liquidity only makes sense while the window is trading (post-settle,
-    // the residual belongs to existing LPs — S2 handles that path).
+    // Liquidity only makes sense while the window is actually trading —
+    // `status == Open` stays true after `window_end` until a crank settles.
+    let now = Clock::get()?.unix_timestamp;
     require!(
-        ctx.accounts.market.status == MarketStatus::Open,
+        ctx.accounts.market.is_trading(now),
         KernoError::MarketNotOpen
     );
 

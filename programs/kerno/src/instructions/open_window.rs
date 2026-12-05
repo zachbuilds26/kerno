@@ -98,6 +98,11 @@ pub fn open_window(ctx: Context<OpenWindow>, window_id: u64) -> Result<()> {
                 _ => error!(KernoError::PriceTooOld),
             }
         })?;
+    require!(price.price > 0, KernoError::InvalidPrice);
+    require!(
+        (price.conf as u128) <= (price.price as u128) * 100,
+        KernoError::InvalidPrice
+    );
 
     // Effects — market record (immutable oracle fields from here on).
     let market = &mut ctx.accounts.market;

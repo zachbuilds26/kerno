@@ -134,7 +134,11 @@ pub(crate) fn apply_fill(
     // effective fee so the split stays lp + treasury == fee_total.
     let fee_total = mul_bps(amount_in, fee_bps)?;
     let lp_fee = mul_bps_scaled(fee_total, config.lp_bps, config.fee_bps)?;
-    let treasury_fee = fee_total.saturating_sub(lp_fee);
+    let treasury_fee = mul_bps_scaled(fee_total, config.treasury_bps, config.fee_bps)?;
+    require!(
+        lp_fee.checked_add(treasury_fee) == Some(fee_total),
+        KernoError::InvalidFeeSplit
+    );
 
     // ── AMM quote ──────────────────────────────────────────────────────
     let shares = Fpmm::quote(

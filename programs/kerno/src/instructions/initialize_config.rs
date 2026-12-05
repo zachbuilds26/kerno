@@ -88,7 +88,8 @@ pub fn initialize_config(
 ) -> Result<()> {
     require!(fee_bps > 0, KernoError::ZeroFee);
     require!(
-        (lp_bps as u64) + (treasury_bps as u64) <= fee_bps as u64 && fee_bps as u64 <= crate::state::BPS,
+        fee_bps <= crate::state::MAX_FEE_BPS
+            && (lp_bps as u64) + (treasury_bps as u64) == fee_bps as u64,
         KernoError::InvalidFeeSplit
     );
     // Feed id must not be all zeros — a zeroed feed can never verify.

@@ -2685,6 +2685,16 @@
       "code": 6029,
       "name": "InvalidCutoff",
       "msg": "Invalid cutoff: must be shorter than the 900s window"
+    },
+    {
+      "code": 6030,
+      "name": "ExposureCapExceeded",
+      "msg": "Side exposure over the configured cap"
+    },
+    {
+      "code": 6031,
+      "name": "InvalidPrice",
+      "msg": "Pyth price is non-positive or has an unreasonable confidence interval"
     }
   ],
   "types": [

@@ -1,9 +1,9 @@
 //! `remove_liquidity` — LP withdraws USDC from a pool (S2).
 //!
-//! The pool's `reserve` is the LP's on-chain balance, so this is the
-//! withdraw-all path. Withdrawals are guarded by `Pool.paid_out` + the
-//! decisive winner's outstanding payout: the pool must keep covering what has
-//! been paid out and the winner's shares after the withdrawal.
+//! The pool's `reserve` must always cover its **outstanding** obligations:
+//! unclaimed winner shares, unclaimed Push refunds, or (while a window is
+//! still open) the full FPMM solvency floor. `pool.paid_out` is subtracted
+//! because those dollars have already left the vault.
 
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
@@ -68,16 +68,23 @@ pub struct RemoveLiquidity<'info> {
     pub token_program: Program<'info, Token>,
 }
 
-/// The minimum reserve that must remain after a withdrawal of `amount`:
-/// the outstanding payout obligation (`paid_out`) and, on a decisive
-/// outcome, the winner's outstanding shares.
+/// The minimum reserve that must remain after a withdrawal: outstanding
+/// obligations only. `paid_out` is cumulative, so it must be subtracted —
+/// keeping it as a floor would permanently lock the LP's residual funds.
 fn withdrawal_floor(pool: &Pool, market: &Market) -> u64 {
-    let winner_shares = match market.outcome {
-        Outcome::Up => market.up_shares,
-        Outcome::Down => market.down_shares,
-        Outcome::Push | Outcome::Pending => 0,
-    };
-    winner_shares.max(pool.paid_out)
+    let paid = pool.paid_out;
+    let refund_floor = market.up_cost.saturating_add(market.down_cost);
+    match market.outcome {
+        Outcome::Up => market.up_shares.saturating_sub(paid),
+        Outcome::Down => market.down_shares.saturating_sub(paid),
+        Outcome::Push => refund_floor.saturating_sub(paid),
+        // An open window must still cover either side's shares and every
+        // stake refunded on a Push.
+        Outcome::Pending => market
+            .up_shares
+            .max(market.down_shares)
+            .max(refund_floor),
+    }
 }
 
 pub fn remove_liquidity(ctx: Context<RemoveLiquidity>, amount: u64) -> Result<()> {
@@ -186,24 +193,28 @@ mod tests {
     }
 
     #[test]
-    fn floor_is_the_winner_or_paid_out_whichever_is_larger() {
+    fn floor_tracks_outstanding_obligations_only() {
         let m = test_market(Outcome::Up, 600, 400);
         assert_eq!(withdrawal_floor(&test_pool(1_000, 0), &m), 600);
-        assert_eq!(withdrawal_floor(&test_pool(1_000, 100), &m), 600);
+        assert_eq!(withdrawal_floor(&test_pool(1_000, 100), &m), 500);
         let m = test_market(Outcome::Down, 400, 600);
         assert_eq!(withdrawal_floor(&test_pool(1_000, 0), &m), 600);
-        let m = test_market(Outcome::Pending, 0, 0);
-        assert_eq!(withdrawal_floor(&test_pool(1_000, 0), &m), 0);
-        assert_eq!(withdrawal_floor(&test_pool(1_000, 700), &m), 700);
+
+        // Open windows must keep the full FPMM floor, not zero.
+        let m = test_market(Outcome::Pending, 1_000, 900);
+        assert_eq!(withdrawal_floor(&test_pool(2_000, 0), &m), 1_900);
+        assert_eq!(withdrawal_floor(&test_pool(2_000, 700), &m), 1_900);
+
+        // Push refunds are the remaining cash stake, not cumulative paid_out.
         let m = test_market(Outcome::Push, 500, 500);
-        assert_eq!(withdrawal_floor(&test_pool(1_000, 0), &m), 0);
+        assert_eq!(withdrawal_floor(&test_pool(1_000, 0), &m), 1_000);
+        assert_eq!(withdrawal_floor(&test_pool(1_000, 400), &m), 600);
     }
 
     #[test]
     fn withdrawal_ok_when_the_reserve_covers_the_floor() {
         let m = test_market(Outcome::Up, 600, 400);
         let pool = test_pool(1_000, 0);
-        // After withdrawing 400, the reserve is 600 ≥ floor 600.
         assert!(pool.reserve - 400 >= withdrawal_floor(&pool, &m));
         let pool = test_pool(1_100, 0);
         assert!(pool.reserve - 100 >= withdrawal_floor(&pool, &m));

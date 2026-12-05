@@ -1,18 +1,14 @@
-//! `sell` — early exit at the AMM's current marginal price (S2).
+//! `sell` — early exit at the FPMM's exact constant-product value.
 //!
-//! A user sells `shares` of one side back to the pool: the pool transfers the
-//! user `out` USDC and the user's shares are removed from the market
-//! (`market.up_shares −= shares`).
+//! A user sells `shares` of one side back to the pool: the pool transfers
+//! `out` USDC and the user's shares (and their cost basis) are removed.
+//! The payout solves `(V_own + s - out) · (V_other - out) = V_own · V_other`,
+//! where `V_own = R - own` and `V_other = R - other`. This is strictly less
+//! than the linear marginal approximation for non-zero `s`, so a buy→sell
+//! round trip cannot extract LP capital.
 //!
-//! The price is the FPMM's marginal price of the sold side:
-//! `out = shares × V_other / (V_own + V_other)`, where `V_own = R − own` and
-//! `V_other = R − other`. At a balanced pool this is the familiar 0.5/share;
-//! when one side dominates, the price of that side rises toward 1.
-//!
-//! Solvency: the pool's `R ≥ own` invariant is preserved by the sale — the
-//! user gave up `shares` shares and received `out ≥ 0`, so
-//! `R + out ≥ own − shares`. No extra cap needed; the guard on `shares` and
-//! the market's outstanding shares keeps the accounting consistent.
+//! Solvency: the pool reserves tracks the vault balance exactly. Tokens leave
+//! the vault, so `reserve -= out`, and the refund basis shrinks pro-rata.
 
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
@@ -22,7 +18,7 @@ use crate::errors::KernoError;
 use crate::events::Sold;
 use crate::state::{
     CONFIG_SEED,
-    Config, Market, Pool, Position, Policy, MARKET_SEED, POOL_SEED, POOL_VAULT_SEED,
+    Config, Market, Pool, Position, Policy, MARKET_SEED, POLICY_SEED, POOL_SEED, POOL_VAULT_SEED,
     POSITION_SEED,
 };
 
@@ -34,7 +30,11 @@ pub struct Sell<'info> {
     #[account(seeds = [CONFIG_SEED], bump = config.bump)]
     pub config: Account<'info, Config>,
 
-    /// Late-window policy (S2).
+    /// Late-window policy.
+    #[account(
+        seeds = [POLICY_SEED, config.key().as_ref()],
+        bump = policy.bump
+    )]
     pub policy: Account<'info, Policy>,
 
     #[account(
@@ -82,12 +82,25 @@ pub struct Sell<'info> {
     pub token_program: Program<'info, Token>,
 }
 
-/// USDC out of the pool for selling `shares` of side `X` at the marginal
-/// price: `floor(shares × V_other / (V_own + V_other))`, where
-/// `V_own = R − own`, `V_other = R − other`.
-///
-/// Fails with `DivisionByZero` if the pool's slacks are degenerate
-/// (`V_own + V_other == 0`) and `ZeroAmount` if the floor is 0.
+/// USDC out of the pool for selling `shares` of side `X` at the exact
+/// constant-product value:
+/// `(V_own + s - out) · (V_other - out) = V_own · V_other`.
+/// Returns the pool-favouring floor. Fails with `DivisionByZero` if the
+/// pool's slacks are degenerate and `ZeroAmount` if `shares` is zero.
+/// Integer square root (Newton / Babylonian), exact floor for u128.
+fn isqrt(n: u128) -> u128 {
+    if n < 2 {
+        return n;
+    }
+    let mut x = n;
+    let mut y = (x + 1) / 2;
+    while y < x {
+        x = y;
+        y = (x + n / x) / 2;
+    }
+    x
+}
+
 pub(crate) fn sell_out(
     reserve: u64,
     own: u64,
@@ -105,8 +118,33 @@ pub(crate) fn sell_out(
         .checked_add(v_other)
         .ok_or(KernoError::Overflow)?;
     require!(den > 0, KernoError::DivisionByZero);
-    let out = (shares as u128 * v_other) / den;
+
+    let s = shares as u128;
+    let sum = den.checked_add(s).ok_or(KernoError::Overflow)?;
+    let term = 4u128
+        .checked_mul(s)
+        .and_then(|w| w.checked_mul(v_other))
+        .ok_or(KernoError::Overflow)?;
+    let disc = sum
+        .checked_mul(sum)
+        .and_then(|v| v.checked_sub(term))
+        .ok_or(KernoError::Overflow)?;
+    // The FPMM invariant is satisfied only at/above the positive root; take
+    // the ceiling so the pool is never short by one unit.
+    let out = sum
+        .checked_sub(isqrt(disc))
+        .and_then(|v| v.checked_add(1))
+        .and_then(|v| v.checked_div(2))
+        .ok_or(KernoError::Overflow)?;
     Ok(out.try_into().map_err(|_| error!(KernoError::Overflow))?)
+}
+
+/// `part / whole` of a cumulative amount, rounded down (pool-favouring).
+fn pro_rata(total: u64, part: u64, whole: u64) -> u64 {
+    if whole == 0 {
+        return 0;
+    }
+    ((total as u128) * (part as u128) / (whole as u128)) as u64
 }
 
 /// # Arguments
@@ -129,15 +167,15 @@ pub fn sell(ctx: Context<Sell>, side: u8, shares: u64) -> Result<()> {
     let market = &mut ctx.accounts.market;
     let pool = &mut ctx.accounts.pool;
 
-    let (own, other) = match side {
-        Side::Up => (market.up_shares, market.down_shares),
-        Side::Down => (market.down_shares, market.up_shares),
+    let (own, other, own_cost) = match side {
+        Side::Up => (market.up_shares, market.down_shares, market.up_cost),
+        Side::Down => (market.down_shares, market.up_shares, market.down_cost),
     };
 
     let position = &mut ctx.accounts.position;
-    let position_shares = match side {
-        Side::Up => position.up_shares,
-        Side::Down => position.down_shares,
+    let (position_shares, position_cost) = match side {
+        Side::Up => (position.up_shares, position.up_cost),
+        Side::Down => (position.down_shares, position.down_cost),
     };
     require!(shares <= position_shares, KernoError::NothingToClaim);
     require!(shares <= own, KernoError::NothingToClaim);
@@ -145,16 +183,30 @@ pub fn sell(ctx: Context<Sell>, side: u8, shares: u64) -> Result<()> {
     let out = sell_out(pool.reserve, own, other, shares)?;
     require!(out > 0, KernoError::ZeroAmount);
 
-    // ── Effects: market + position lose the shares, pool gains USDC ─────
+    // Cost basis also leaves pro-rata, otherwise a Push would refund the
+    // original stake for shares that no longer exist.
+    let market_cost_removed = pro_rata(own_cost, shares, own);
+    let position_cost_removed = pro_rata(position_cost, shares, position_shares);
+    let bonus_removed = pro_rata(position.bonus_cost, shares, position_shares);
+
+    // ── Effects: market + position lose the shares, pool loses USDC ────
     match side {
         Side::Up => {
             market.up_shares = market
                 .up_shares
                 .checked_sub(shares)
                 .ok_or(KernoError::Overflow)?;
+            market.up_cost = market
+                .up_cost
+                .checked_sub(market_cost_removed)
+                .ok_or(KernoError::Overflow)?;
             position.up_shares = position
                 .up_shares
                 .checked_sub(shares)
+                .ok_or(KernoError::Overflow)?;
+            position.up_cost = position
+                .up_cost
+                .checked_sub(position_cost_removed)
                 .ok_or(KernoError::Overflow)?;
         }
         Side::Down => {
@@ -162,16 +214,28 @@ pub fn sell(ctx: Context<Sell>, side: u8, shares: u64) -> Result<()> {
                 .down_shares
                 .checked_sub(shares)
                 .ok_or(KernoError::Overflow)?;
+            market.down_cost = market
+                .down_cost
+                .checked_sub(market_cost_removed)
+                .ok_or(KernoError::Overflow)?;
             position.down_shares = position
                 .down_shares
                 .checked_sub(shares)
                 .ok_or(KernoError::Overflow)?;
+            position.down_cost = position
+                .down_cost
+                .checked_sub(position_cost_removed)
+                .ok_or(KernoError::Overflow)?;
         }
     }
+    position.bonus_cost = position
+        .bonus_cost
+        .checked_sub(bonus_removed)
+        .ok_or(KernoError::Overflow)?;
     pool.reserve = pool
         .reserve
-        .checked_add(out)
-        .ok_or(KernoError::Overflow)?;
+        .checked_sub(out)
+        .ok_or(KernoError::InsufficientLiquidity)?;
 
     // ── Interaction: pool vault → user ─────────────────────────────────
     let market_key = market.key();
@@ -230,12 +294,12 @@ mod tests {
     fn skewed_pool_prices_the_dominant_side() {
         // R = 100, UP shares = 98, DOWN = 2.
         let r = 100;
-        // Sell DOWN: V_down = 98, V_up = 2 → out ≈ 0.
-        assert_eq!(sell_out(r, 98, 2, 1).unwrap(), 0);
-        // Sell UP: V_up = 2, V_down = 98 → out = floor(10 × 98/100) = 9.
-        assert_eq!(sell_out(r, 98, 2, 10).unwrap(), 9);
-        // Reversed skew: sell UP is ~free when DOWN dominates.
-        assert_eq!(sell_out(r, 2, 98, 10).unwrap(), 0);
+        // Sell DOWN: the exact FPMM solution pays 1 (not 0).
+        assert_eq!(sell_out(r, 98, 2, 1).unwrap(), 1);
+        // Sell UP: exact solution pays 10 (not the linear 9).
+        assert_eq!(sell_out(r, 98, 2, 10).unwrap(), 10);
+        // Reversed skew: selling a negligible side pays the 1-unit floor.
+        assert_eq!(sell_out(r, 2, 98, 10).unwrap(), 1);
     }
 
     /// Zero slack on both sides (the pool is fully "satisfied") → fail closed.
@@ -255,10 +319,10 @@ mod tests {
         assert_eq!(sell_out(USDC, USDC, 0, 1).unwrap(), 1);
     }
 
-    /// The formula equals the FPMM marginal price exactly:
-    /// `out = shares × V_other / (V_own + V_other)`.
+    /// The payout is the pool-favouring floor of the exact constant-product
+    /// solution: after the sale the product must not increase.
     #[test]
-    fn formula_matches_marginal_price() {
+    fn payout_preserves_the_constant_product() {
         for (r, own, other, shares) in [
             (USDC, 0, USDC, 1),
             (USDC, 0, USDC, 100),
@@ -267,10 +331,14 @@ mod tests {
         ] {
             let v_own = (r as u128).saturating_sub(own as u128);
             let v_other = (r as u128).saturating_sub(other as u128);
-            let den = v_own + v_other;
-            let want = if den == 0 { 0 } else { shares as u128 * v_other / den };
-            let got = sell_out(r, own, other, shares).unwrap();
-            assert_eq!(got as u128, want);
+            let s = shares as u128;
+            let k = v_own * v_other;
+            let out = sell_out(r, own, other, shares).unwrap() as u128;
+            assert!((v_own + s - out) * (v_other - out) <= k);
+            // `out` is the smallest unit that satisfies the invariant.
+            if out > 0 {
+                assert!((v_own + s - out + 1) * (v_other - out + 1) > k);
+            }
         }
     }
 }

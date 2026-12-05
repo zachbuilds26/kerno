@@ -90,4 +90,6 @@ pub enum KernoError {
     /// Reserved: a fill would push a side over an exposure cap (mainnet only).
     #[msg("Side exposure over the configured cap")]
     ExposureCapExceeded,
+    #[msg("Pyth price is non-positive or has an unreasonable confidence interval")]
+    InvalidPrice,
 }

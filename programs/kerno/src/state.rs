@@ -96,11 +96,12 @@ pub struct Config {
 }
 
 impl Config {
-    /// Fee invariants: `fee_bps > 0`, `lp + treasury <= fee`, `fee <= BPS`.
+    /// Fee invariants: `fee_bps > 0`, `fee_bps <= MAX_FEE_BPS` and the split
+    /// must account for the whole fee (`lp + treasury == fee`).
     pub fn fees_valid(&self) -> bool {
         self.fee_bps > 0
-            && (self.lp_bps as u64) + (self.treasury_bps as u64) <= self.fee_bps as u64
-            && self.fee_bps as u64 <= BPS
+            && self.fee_bps <= MAX_FEE_BPS
+            && (self.lp_bps as u64) + (self.treasury_bps as u64) == self.fee_bps as u64
     }
 
     /// Is the signup bonus usable?

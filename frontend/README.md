@@ -2,8 +2,8 @@
 
 Next.js trading terminal for the Kerno 15-minute BTC up/down market on Solana
 devnet. Wallets are injected providers (Phantom, Solflare, Backpack, Magic
-Eden); on first connect the app sends 0.1 devnet SOL and $100 devnet USDC, and
-the sponsor pays transaction fees so a fresh wallet can trade immediately.
+Eden); on first connect the app sends 0.02 devnet SOL and $100 devnet USDC so a
+fresh wallet can pay network fees and trade immediately.
 
 ## Run
 
@@ -22,7 +22,6 @@ Environment (`.env`, all `NEXT_PUBLIC_*` are inlined at build time):
 | `NEXT_PUBLIC_RPC_URL` | `https://api.devnet.solana.com` | put OrbitFlare here — see `docs/rpc-providers.md` |
 | `NEXT_PUBLIC_PROGRAM_ID` | `9hYXc9…pb3m` | must be the **S2** build on devnet |
 | `NEXT_PUBLIC_USDC_MINT` | `BDVBJr…Ls2` | custom devnet mint, 6 decimals |
-| `NEXT_PUBLIC_LANDING_URL` | empty | hides the "back to site" link when empty |
 
 ## Pages
 
@@ -32,16 +31,17 @@ Environment (`.env`, all `NEXT_PUBLIC_*` are inlined at build time):
   dock with paginated calls and results.
 - `/portfolio` — net worth, assets, activity, 24h PnL.
 - `/positions` — open positions, settled winners, claim.
+- `/docs` — product docs: rounds, pricing, payouts, claims, oracle, contracts.
 - `/trade` — legacy redirect to `/markets`.
 
 ## Devnet demo script
 
-1. Connect an injected wallet; the app funds it with 0.1 devnet SOL and $100
+1. Connect an injected wallet; the app funds it with 0.02 devnet SOL and $100
    devnet USDC on first connect.
 2. `open_window` is permissionless — anyone can crank it; the keeper does this
    every 15 min. Without a keeper the page shows "market not opened yet".
-3. Buy Higher/Lower. The transaction is signed by the user and fee-paid by the
-   sponsor, so the user's SOL balance is not required.
+3. Buy Higher/Lower with the USDC in your wallet; the small network fee is paid
+   from the SOL you received on first connect.
 4. After the window's Pyth close, `settle_window`, then `claim`.
 
 ## Verification

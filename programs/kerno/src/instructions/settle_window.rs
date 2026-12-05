@@ -107,6 +107,11 @@ pub fn settle_window(ctx: Context<SettleWindow>, window_id: u64) -> Result<()> {
         price.publish_time >= ctx.accounts.market.window_end,
         KernoError::ClosePriceTooEarly
     );
+    require!(price.price > 0, KernoError::InvalidPrice);
+    require!(
+        (price.conf as u128) <= (price.price as u128) * 100,
+        KernoError::InvalidPrice
+    );
 
     // ── Outcome (exponent-safe compare) ─────────────────────────────────
     let outcome = classify(
@@ -127,10 +132,11 @@ pub fn settle_window(ctx: Context<SettleWindow>, window_id: u64) -> Result<()> {
     // ── Treasury sweep (decisive outcomes only, solvency-capped) ────────
     let pool = &mut ctx.accounts.pool;
     let mut sweep: u64 = 0;
+    let pending = pool.pending_treasury_fees;
     if outcome != Outcome::Push {
         sweep = sweep_cap(
             pool.reserve,
-            pool.pending_treasury_fees,
+            pending,
             market.up_cost,
             market.down_cost,
             match outcome {
@@ -140,10 +146,13 @@ pub fn settle_window(ctx: Context<SettleWindow>, window_id: u64) -> Result<()> {
             },
         );
         pool.reserve = pool.reserve.saturating_sub(sweep);
+        // The capped remainder stays in the pool and accrues to LPs.
+        pool.pending_treasury_fees = pending.saturating_sub(sweep);
+    } else {
+        // On Push the pending slice is absorbed back into the pool so the
+        // refund is whole; nothing is owed to the treasury.
+        pool.pending_treasury_fees = 0;
     }
-    // On Push: pending fees are zeroed but stay in the reserve → refunds
-    // are whole (costs = reserve − seed liquidity, always coverable).
-    pool.pending_treasury_fees = 0;
 
     // Interaction (after all effects): pool vault → treasury.
     if sweep > 0 {

@@ -68,8 +68,9 @@ See [`docs/audit-notes.md`](docs/audit-notes.md) for the threat model and audit 
 
 ```bash
 # Backend
-anchor build && anchor test
-npx tsx --env-file=.env scripts/e2e.ts     # full lifecycle on devnet
+cargo test                                    # 32 Rust unit tests
+anchor build                                  # SBF program + IDL
+npx tsx --env-file=.env scripts/e2e.ts         # full lifecycle on devnet
 
 # Ops (supervisor restarts the keeper if the RPC drops it)
 npx tsx scripts/keeper-supervisor.ts
@@ -96,7 +97,7 @@ Config lives in `.env` — see [`.env.example`](.env.example).
   | settlement | `down` at $56,047 |
   | claim | 2.000499 USDC · [`oonqkhQt…`](https://explorer.solana.com/tx/oonqkhQtkz98rG171QboiCDJ1ZsGRJt6BLMP8pHmuYsEPSDb8FQeYCW5Tet34o4EZWnkxy2J4ronhqizN151v7x?cluster=devnet) |
 
-- Browser gas path — `scripts/verify-sponsor.ts` sent a buy through `/api/sponsor`, the server co-signed as fee payer, and the user-signed transaction landed with `+1,998,501` up shares: [`Vy6FYKKFa…`](https://explorer.solana.com/tx/Vy6FYKKFaN18MEfsyvNp1zoyo4BhjkiZdsxDQNjM9BkeamcYJAi375ioB54eg5inwhewdMLRPk3rNX1cBQDbewd?cluster=devnet).
+- Server co-sign path — `scripts/verify-sponsor.ts` sent a buy through `/api/sponsor`, the server co-signed as fee payer, and the user-signed transaction landed with `+1,998,501` up shares: [`Vy6FYKKFa…`](https://explorer.solana.com/tx/Vy6FYKKFaN18MEfsyvNp1zoyo4BhjkiZdsxDQNjM9BkeamcYJAi375ioB54eg5inwhewdMLRPk3rNX1cBQDbewd?cluster=devnet).
 - Full lifecycle — `scripts/e2e.ts` **PASSED**: policy setup, bonus credit, cash + credit buys, gas sponsorship, sell, liquidity, fee collection, settlement, and claim.
 
 ## License

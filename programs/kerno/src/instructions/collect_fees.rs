@@ -18,7 +18,7 @@ use crate::events::FeesCollected;
 use crate::instructions::settle_window::sweep_cap;
 use crate::state::{
     CONFIG_SEED,
-    Config, Market, MarketStatus, Outcome, Pool, TREASURY_SEED, MARKET_SEED, POOL_SEED,
+    Config, Market, MarketStatus, Pool, TREASURY_SEED, MARKET_SEED, POOL_SEED,
     POOL_VAULT_SEED,
 };
 
@@ -83,23 +83,24 @@ pub fn collect_fees(ctx: Context<CollectFees>) -> Result<()> {
 
     // Decisive-outcome winner outstanding: after settle, the pool must keep
     // covering the winner's shares (see `settle_window`).
-    let winner_shares = match market.outcome {
-        Outcome::Up => market.up_shares,
-        Outcome::Down => market.down_shares,
-        Outcome::Push | Outcome::Pending => 0,
-    };
+    let winner_shares = market.up_shares.max(market.down_shares);
 
     let pool = &mut ctx.accounts.pool;
+    let pending = pool.pending_treasury_fees;
     let sweep = sweep_cap(
         pool.reserve,
-        pool.pending_treasury_fees,
+        pending,
         market.up_cost,
         market.down_cost,
         winner_shares,
     );
-    pool.pending_treasury_fees = 0;
+    pool.pending_treasury_fees = pending.saturating_sub(sweep);
 
     if sweep > 0 {
+        pool.reserve = pool
+            .reserve
+            .checked_sub(sweep)
+            .ok_or(KernoError::InsufficientLiquidity)?;
         let market_key = market.key();
         let bump = pool.bump;
         let seeds: &[&[u8]] = &[POOL_SEED, market_key.as_ref(), &[bump]];
@@ -120,7 +121,7 @@ pub fn collect_fees(ctx: Context<CollectFees>) -> Result<()> {
     emit!(FeesCollected {
         amount: sweep,
         to: ctx.accounts.treasury.key(),
-        authority: pool.key(),
+        authority: ctx.accounts.authority.key(),
     });
 
     msg!(
