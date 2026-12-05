@@ -7291,3 +7291,7 @@ details.dev[open] > summary {
   outline: 2px solid var(--up-line);
   outline-offset: 2px;
 }
+
+.pf2-empty .pf2-btn {
+  flex: none;
+}
