@@ -22,6 +22,7 @@ declare global {
     solana?: WalletProvider;
     solflare?: WalletProvider;
     backpack?: WalletProvider;
+    phantom?: { solana?: WalletProvider } & Partial<WalletProvider>;
     magicEden?: { solana?: WalletProvider } & WalletProvider;
     magicEdenWallet?: { solana?: WalletProvider } & WalletProvider;
   }
@@ -46,6 +47,8 @@ export function getProvider(): WalletProvider | null {
   if (typeof window === "undefined") return null;
   return (
     window.solana ??
+    window.phantom?.solana ??
+    (window.phantom as WalletProvider | undefined) ??
     window.solflare ??
     window.backpack ??
     window.magicEden?.solana ??
@@ -70,7 +73,7 @@ export function listWallets(): WalletOption[] {
       out.push({ id, name, provider });
     }
   };
-  push("phantom", "Phantom", window.solana?.isPhantom ? window.solana : null);
+  push("phantom", "Phantom", window.phantom?.solana ?? (window.solana?.isPhantom ? window.solana : null));
   push("solflare", "Solflare", window.solflare);
   push("backpack", "Backpack", window.backpack);
   push(

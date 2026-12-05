@@ -7295,3 +7295,11 @@ details.dev[open] > summary {
 .pf2-empty .pf2-btn {
   flex: none;
 }
+
+.pf2-notice {
+  margin: 24px 0 0;
+  font-family: var(--font-space);
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+}

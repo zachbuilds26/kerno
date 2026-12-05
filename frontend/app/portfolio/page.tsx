@@ -8,7 +8,6 @@ import {
   Check,
   Copy,
   Download,
-  Wallet,
   X,
 } from "lucide-react";
 import SuccessCheck from "@/components/SuccessCheck";
@@ -278,13 +277,7 @@ export default function PortfolioPage() {
             </div>
           </div>
         ) : !wallet ? (
-          <div className="pf2-empty small">
-            <b>Connect your wallet to view your activities.</b>
-            <span>Predictions, claims, deposits and withdrawals will show up here once connected.</span>
-            <button type="button" className="pf2-btn primary" onClick={connect}>
-              <Wallet size={14} /> Connect wallet
-            </button>
-          </div>
+          <p className="pf2-notice">Connect your wallet to view your activities.</p>
         ) : activities.length === 0 ? (
           <div className="pf2-empty small">
             <b>No activity yet.</b>

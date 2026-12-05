@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
+import { listWallets } from "@/lib/walletConnect";
 
 // The four wallets we always show, whether or not the browser has them.
 const WALLETS = [
@@ -20,11 +21,13 @@ export default function WalletPicker({
   open: boolean;
   onClose: () => void;
 }) {
-  const { wallets, connectWith, connecting } = useWallet();
+  const { connectWith, connecting } = useWallet();
   const [error, setError] = useState<string | null>(null);
   if (!open) return null;
 
-  const detected = (id: string) => wallets.some((w) => w.id === id);
+  // Re-read injected providers every render; some wallets inject after mount.
+  const list = listWallets();
+  const detected = (id: string) => list.some((w) => w.id === id);
 
   const choose = async (id: string, name: string) => {
     setError(null);
