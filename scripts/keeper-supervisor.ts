@@ -4,13 +4,15 @@
 // Usage:
 //   npx tsx scripts/keeper-supervisor.ts >> keeper.log 2>> keeper.err.log
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function once(): Promise<void> {
   const args = [
     "tsx",
-    "--env-file=.env",
+    // Local runs read .env; hosted platforms inject real env vars instead.
+    ...(fs.existsSync(".env") ? ["--env-file=.env"] : []),
     "scripts/keeper.ts",
     ...process.argv.slice(2),
   ];

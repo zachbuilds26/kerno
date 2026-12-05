@@ -72,6 +72,13 @@ function loadKeypair(path: string): Keypair {
   return Keypair.fromSecretKey(secret);
 }
 
+/** Raw 64-byte key from an injected secret (Railway/Render/etc.), JSON array. */
+function loadKeypairFromEnv(): Keypair | null {
+  const raw = process.env.KEEPER_SECRET_KEY;
+  if (!raw) return null;
+  return Keypair.fromSecretKey(Uint8Array.from(JSON.parse(raw) as number[]));
+}
+
 function windowIdNow(): bigint {
   return BigInt(Math.floor(Date.now() / 1000 / WINDOW_SECS));
 }
@@ -304,7 +311,7 @@ async function seedOpenPool(
 }
 
 async function main() {
-  const cranked = loadKeypair(keeper);
+  const cranked = loadKeypairFromEnv() ?? loadKeypair(keeper);
   // Bound every RPC request: a stalled socket must fail fast and let the next
   // pass retry instead of freezing the keeper for minutes.
   const rpcFetch: typeof fetch = (input, init) =>
