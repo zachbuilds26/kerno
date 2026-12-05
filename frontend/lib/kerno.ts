@@ -14,7 +14,7 @@ import {
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
 import * as anchor from "@coral-xyz/anchor";
-import idl from "../../idl/kerno.json";
+import idl from "../idl/kerno.json";
 import { marginalPrices, type Side } from "./fpmm";
 
 export const RPC_URL =
