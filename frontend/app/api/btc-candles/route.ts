@@ -21,11 +21,15 @@ const json = (body: unknown) =>
   NextResponse.json(body, { headers: { "cache-control": "no-store" } });
 
 /** Aggregate raw [timestampMs, price] samples into 1-minute OHLC candles. */
-function bucket(prices: [number, number][], limit = 60): Candle[] {
+function bucket(
+  prices: [number, number][],
+  limit = 60,
+  bucketSeconds = 60,
+): Candle[] {
   const map = new Map<number, Candle>();
   for (const [ms, price] of prices) {
     if (!Number.isFinite(price) || price <= 0) continue;
-    const t = Math.floor(ms / 1000 / 60) * 60;
+    const t = Math.floor(ms / 1000 / bucketSeconds) * bucketSeconds;
     const c = map.get(t);
     if (c) {
       c.high = Math.max(c.high, price);
@@ -39,35 +43,43 @@ function bucket(prices: [number, number][], limit = 60): Candle[] {
 }
 
 export async function GET() {
+  // Prefer Binance public market-data endpoints, which return real OHLC
+  // klines. The free CoinGecko fallback below only has sparse samples.
+  for (const url of [
+    "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=60",
+    "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=60",
+  ]) {
+    try {
+      const res = await fetch(url, {
+        next: { revalidate: 10 },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) continue;
+      const rows: any[] = await res.json();
+      const candles: Candle[] = rows.map((r) => ({
+        time: Math.floor(Number(r[0]) / 1000),
+        open: Number(r[1]),
+        high: Number(r[2]),
+        low: Number(r[3]),
+        close: Number(r[4]),
+      }));
+      if (!candles.length) continue;
+      return json({ candles, source: "Binance BTCUSDT" });
+    } catch {
+      /* try the next endpoint */
+    }
+  }
   try {
     const res = await fetch(
-      "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=60",
-      { next: { revalidate: 10 }, signal: AbortSignal.timeout(8000) },
-    );
-    if (!res.ok) throw new Error(`binance ${res.status}`);
-    const rows: any[] = await res.json();
-    const candles: Candle[] = rows.map((r) => ({
-      time: Math.floor(Number(r[0]) / 1000),
-      open: Number(r[1]),
-      high: Number(r[2]),
-      low: Number(r[3]),
-      close: Number(r[4]),
-    }));
-    if (!candles.length) throw new Error("empty klines");
-    return json({ candles, source: "Binance BTCUSDT" });
-  } catch {
-    try {
-      const res = await fetch(
         "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=1",
         { next: { revalidate: 10 }, signal: AbortSignal.timeout(8000) },
       );
       if (!res.ok) throw new Error(`coingecko ${res.status}`);
       const data: any = await res.json();
-      const candles = bucket(data?.prices ?? []);
+      const candles = bucket(data?.prices ?? [], 60, 300);
       if (!candles.length) throw new Error("empty prices");
-      return json({ candles, source: "CoinGecko BTC/USD" });
+      return json({ candles, source: "CoinGecko BTC/USD (5m)" });
     } catch {
       return json({ candles: [], error: "candle feed unavailable" });
     }
-  }
 }
