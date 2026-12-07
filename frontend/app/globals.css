@@ -7320,3 +7320,253 @@ details.dev[open] > summary {
   color: var(--muted);
   text-align: center;
 }
+
+/* ── Predict-style market card ─────────────────────────────────────────── */
+
+.pcard-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.pcard-coin {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  border-radius: 10px;
+  background: rgba(247, 147, 26, 0.12);
+}
+
+.pcard-head-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.pcard-head-copy b {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.pcard-head-copy > span {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.pcard-head-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.pcard-head-actions button,
+.pcard-head-actions a {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.pcard-head-actions button:hover,
+.pcard-head-actions a:hover {
+  color: var(--up);
+  border-color: var(--up-line);
+}
+
+.pcard-main {
+  padding: 14px 16px 0;
+}
+
+.pcard-stats {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding-bottom: 10px;
+}
+
+.pcard-stat > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.pcard-stat > span em {
+  font-style: normal;
+  font-size: 9px;
+  color: var(--higher);
+}
+
+.pcard-stat > span em.down {
+  color: var(--lower);
+}
+
+.pcard-stat > b {
+  display: block;
+  margin-top: 5px;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.pcard-stat > b.up {
+  color: var(--higher);
+}
+
+.pcard-stat > b.down {
+  color: var(--lower);
+}
+
+.pcard-clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.pcard-clock span {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--faint);
+}
+
+.pcard-clock span b {
+  color: var(--ink-2);
+}
+
+.pcard-timer {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  color: var(--lower);
+}
+
+.pcard-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border: 1px solid rgba(46, 207, 135, 0.3);
+  border-radius: 999px;
+  background: rgba(46, 207, 135, 0.08);
+  color: var(--higher);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.line-chart {
+  width: 100%;
+  height: 320px;
+}
+
+.line-chart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.line-path {
+  transition: d 0.45s ease;
+}
+
+.line-last circle {
+  transition: cx 0.45s ease, cy 0.45s ease;
+}
+
+.line-last circle:first-child {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: line-pulse 2s infinite;
+}
+
+@keyframes line-pulse {
+  0%,
+  100% {
+    opacity: 0.18;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.05;
+    transform: scale(1.5);
+  }
+}
+
+.line-axis {
+  fill: #6c6a63;
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.line-target {
+  fill: #c9c6be;
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.pcard-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 10px 0 14px;
+  border-top: 1px solid var(--line-soft);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--faint);
+}
+
+.pcard-foot-tag {
+  color: var(--up);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.pcard-foot svg {
+  margin-left: auto;
+  color: var(--muted);
+}
+
+@media (max-width: 767px) {
+  .pcard-head-copy b {
+    font-size: 13px;
+  }
+  .pcard-stat > b {
+    font-size: 22px;
+  }
+  .pcard-stats {
+    gap: 14px;
+  }
+  .pcard-live {
+    order: 3;
+  }
+  .line-chart {
+    height: 260px;
+  }
+}

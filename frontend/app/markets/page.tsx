@@ -5,6 +5,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWallet } from "@/components/WalletProvider";
 import {
+  ArrowUpRight,
+  ChevronDown,
+  ExternalLink,
+  Radio,
+  Star,
+} from "lucide-react";
+import {
   btcPrice,
   buy as buyTx,
   claim as claimTx,
@@ -23,13 +30,17 @@ import {
   type PoolInfo,
   type PositionInfo,
 } from "@/lib/kerno";
-import { indicativeQuote, marginalPrices, quoteFpmm, type Side } from "@/lib/fpmm";
+import {
+  formatUsdc,
+  indicativeQuote,
+  marginalPrices,
+  quoteFpmm,
+  type Side,
+} from "@/lib/fpmm";
 import { addActivity } from "@/lib/activity";
-import WindowHeader from "@/components/WindowHeader";
 import PriceChart from "@/components/PriceChart";
 import OrderPanel from "@/components/OrderPanel";
 import RoundDock from "@/components/trade/RoundDock";
-import Odometer from "@/components/Odometer";
 
 /** Full-page shimmer shown only on the first read of the live round. */
 function MarketLoading() {
@@ -137,6 +148,7 @@ export default function TradePage() {
   // Direction is state, not a ref mutated during render: the odometer must
   // receive the new direction in the same render as the new price.
   const [priceDir, setPriceDir] = useState<"up" | "down">("up");
+  const [watched, setWatched] = useState(false);
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -318,74 +330,95 @@ export default function TradePage() {
     : "—";
   const fmtUsd = (n: number) =>
     `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const fmtTime = (epoch: number) =>
+    new Date(epoch * 1000).toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "UTC",
+    });
+  const current = btc;
+  const changePct =
+    strikePrice && current ? ((current - strikePrice) / strikePrice) * 100 : null;
+  const mins = Math.floor(left / 60);
+  const secs = left % 60;
+  const totalVol = pool ? pool.reserve : 0n;
+  const programUrl =
+    "https://explorer.solana.com/address/9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m?cluster=devnet";
 
   if (loading) return <MarketLoading />;
 
   return (
     <div className="app">
       <div className="trade-grid">
-        <div className="market-chart-card">
-          {market ? (
-            <WindowHeader info={market} phase={settling ? "Settling" : "Live round"} />
-          ) : (
-            <div className="market-head">
-              <div className="market-head-l">
-                <div className="eyebrow">
-                  <span className="pill-live">Opening</span>
-                  <span className="rule" /> Bitcoin · 15-minute market
-                </div>
-                <h1>Bitcoin up or down?</h1>
-                <div className="head-meta">
-                  <span className="badge">Next round opens shortly</span>
-                </div>
-              </div>
+        <div className="market-chart-card pcard">
+          <div className="pcard-head">
+            <span className="pcard-coin">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/btc.png" alt="" width={22} height={22} />
+            </span>
+            <div className="pcard-head-copy">
+              <b>
+                BTC Up or Down 15m <ChevronDown size={14} strokeWidth={2.4} />
+              </b>
+              <span>
+                Total Vol {formatUsdc(totalVol)}
+                {market
+                  ? ` · ${fmtTime(market.windowStart)} – ${fmtTime(market.windowEnd)} UTC`
+                  : " · next round opening"}
+              </span>
             </div>
-          )}
+            <div className="pcard-head-actions">
+              <button
+                type="button"
+                aria-label="Watch this market"
+                onClick={() => setWatched((v) => !v)}
+              >
+                <Star size={15} strokeWidth={2} fill={watched ? "#ed6332" : "none"} />
+              </button>
+              <a href={programUrl} target="_blank" rel="noreferrer" aria-label="Open in explorer">
+                <ExternalLink size={15} strokeWidth={2} />
+              </a>
+            </div>
+          </div>
 
-          <div className="chart-card">
-            <div className="chart-top">
-              <div className="chart-prices">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/btc.png" alt="" width={26} height={26} className="coin" />
-                <div className="chart-price-block">
-                  <span className="chart-price-k">Strike price</span>
-                  {market ? (
-                    <b className="chart-price-v">
-                      <Odometer value={priceLabel} direction="down" />
-                    </b>
-                  ) : (
-                    <span className="skeleton sk-price" />
-                  )}
-                </div>
-                <span className="chart-price-divider" />
-                <div className="chart-price-block">
-                  <span className="chart-price-k">Current price</span>
-                  {btc ? (
-                    <b
-                      className={`chart-price-v live ${belowStrike ? "below" : "above"}`}
-                    >
-                      <Odometer value={fmtUsd(btc)} direction={priceDir} />
-                    </b>
-                  ) : (
-                    <span className="skeleton sk-price" />
-                  )}
-                </div>
+          <div className="pcard-main">
+            <div className="pcard-stats">
+              <div className="pcard-stat">
+                <span>Price to Beat</span>
+                <b>{priceLabel}</b>
               </div>
-              <div className="chart-clock">
-                <span className="clock-k">Closes in</span>
-                <div className="clock-ring">
-                  {market ? (
-                    <span className="clock-n">
-                      <Odometer value={clock} direction="down" />
-                    </span>
-                  ) : (
-                    <span className="skeleton sk-clock" />
+              <div className="pcard-stat">
+                <span>
+                  Current Price{" "}
+                  {changePct != null && (
+                    <em className={changePct >= 0 ? "up" : "down"}>
+                      {changePct >= 0 ? "▲" : "▼"} {Math.abs(changePct).toFixed(2)}%
+                    </em>
                   )}
-                </div>
+                </span>
+                <b className={belowStrike ? "down" : "up"}>
+                  {current ? fmtUsd(current) : "—"}
+                </b>
               </div>
+              <div className="pcard-clock">
+                <span>Min <b>{String(mins).padStart(2, "0")}</b> Sec <b>{String(secs).padStart(2, "0")}</b></span>
+                <b className="pcard-timer">{String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}</b>
+              </div>
+              <span className="pcard-live">
+                <Radio size={11} strokeWidth={2.4} /> Live market
+              </span>
             </div>
 
             <PriceChart strike={strikePrice} price={btc} />
+
+            <div className="pcard-foot">
+              <span className="pcard-foot-tag">
+                {settling ? "Settling" : market?.status === "settled" ? "Settled" : "Live round"}
+              </span>
+              <span>{market ? `Window ${market.windowId.toString()}` : "Opening"}</span>
+              <span>Pyth BTC/USD · Solana devnet</span>
+              <ArrowUpRight size={13} strokeWidth={2.2} />
+            </div>
           </div>
         </div>
 
