@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, X } from "lucide-react";
 import SuccessCheck from "@/components/SuccessCheck";
 import SlideToConfirm from "@/components/SlideToConfirm";
@@ -188,16 +188,21 @@ export default function OrderPanel({
   const [sheet, setSheet] = useState<"none" | "order" | "confirm" | "success">("none");
   const [placing, setPlacing] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
+  const dismissedRef = useRef(false);
+  const dismiss = useCallback(() => {
+    dismissedRef.current = true;
+    setSheet("none");
+  }, []);
   const amt = Number(amount) || 0;
 
   useEffect(() => {
     if (sheet === "none") return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setSheet("none");
+      if (e.key === "Escape") dismiss();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [sheet]);
+  }, [sheet, dismiss]);
 
   const pick = (q: string) => {
     if (q === "MAX") {
@@ -227,12 +232,16 @@ export default function OrderPanel({
     if (placing) return;
     setPlacing(true);
     setOrderError(null);
+    dismissedRef.current = false;
     try {
-      // Keep the drawer open while the wallet signs — closing it here makes
-      // it look like the prediction failed while the user is still approving.
-      const ok = await onBuy(side, () => setSheet("success"));
-      if (ok) setSheet("success");
-      else setOrderError("Prediction failed. Please try again.");
+      // The success card is opened by onSent as soon as the tx is broadcast.
+      // A late resolution must not reopen it after the user dismissed it.
+      const ok = await onBuy(side, () => {
+        if (!dismissedRef.current) setSheet("success");
+      });
+      if (!ok && !dismissedRef.current) {
+        setOrderError("Prediction failed. Please try again.");
+      }
     } catch (e) {
       setOrderError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -292,7 +301,7 @@ export default function OrderPanel({
       </div>
 
       {sheet !== "none" && (
-        <div className="predict-scrim" onClick={() => setSheet("none")}>
+        <div className="predict-scrim" onClick={dismiss}>
           <div
             className={`predict-sheet bet-sheet${sheet === "success" ? " success" : ""}`}
             onClick={(e) => e.stopPropagation()}
@@ -315,7 +324,7 @@ export default function OrderPanel({
                     ? "Prediction successful"
                     : "Confirm prediction"}
               </b>
-              <button type="button" aria-label="Close" onClick={() => setSheet("none")}>
+              <button type="button" aria-label="Close" onClick={dismiss}>
                 <X size={18} />
               </button>
             </div>
@@ -333,7 +342,7 @@ export default function OrderPanel({
                 <button
                   type="button"
                   className="cta-predict"
-                  onClick={() => setSheet("none")}
+                  onClick={dismiss}
                 >
                   Done
                 </button>

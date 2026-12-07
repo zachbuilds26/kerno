@@ -101,6 +101,13 @@ export async function POST(req: NextRequest) {
       "confirmed",
     );
     const destination = getAssociatedTokenAddressSync(MINT, recipient);
+    // The on-disk ledger does not survive serverless deploys, so it is only a
+    // cache. The real one-time receipt is the wallet's USDC token account:
+    // this endpoint is the only place that mints this devnet mint, so an
+    // existing ATA means the gift was already delivered.
+    if (await connection.getAccountInfo(destination)) {
+      return json({ firstTime: false });
+    }
     // Some wallets still warn about "network fees" when the fee payer is our
     // sponsor, so a brand-new wallet also receives a little devnet SOL. Keep it
     // small (0.02) so one admin balance covers hundreds of new wallets.
@@ -128,9 +135,15 @@ export async function POST(req: NextRequest) {
     const signature = await connection.sendTransaction(tx, [key], { skipPreflight: false });
     await confirm(connection, signature);
 
-    ledger[recipient.toBase58()] = signature;
-    fs.mkdirSync(path.dirname(LEDGER), { recursive: true });
-    fs.writeFileSync(LEDGER, JSON.stringify(ledger, null, 2));
+    // Best-effort cache only: a read-only serverless filesystem must not turn a
+    // successful mint into an error response.
+    try {
+      ledger[recipient.toBase58()] = signature;
+      fs.mkdirSync(path.dirname(LEDGER), { recursive: true });
+      fs.writeFileSync(LEDGER, JSON.stringify(ledger, null, 2));
+    } catch {
+      /* the on-chain ATA check already guarantees one gift per wallet */
+    }
     return json({
       firstTime: true,
       signature,

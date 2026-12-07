@@ -7,8 +7,7 @@ import { useWallet } from "@/components/WalletProvider";
 import {
   ArrowUpRight,
   ExternalLink,
-  Radio,
-  Star,
+  RotateCw,
 } from "lucide-react";
 import {
   btcPrice,
@@ -47,62 +46,67 @@ function MarketLoading() {
   return (
     <div className="app trade-page mk-loading" aria-busy="true" aria-label="Loading live round">
       <div className="trade-grid">
-        <div className="market-chart-card">
-          <div className="market-head">
-            <div className="market-head-l">
-              <div className="eyebrow">
-                <span className="skeleton mk-skel-pill" />
-                <span className="rule" />
-                <span className="skeleton mk-skel-micro" />
-              </div>
-              <span className="skeleton mk-skel-title" />
-              <div className="head-meta">
-                <span className="skeleton mk-skel-badge" />
-                <span className="skeleton mk-skel-badge" />
-              </div>
+        <div className="market-chart-card pcard">
+          <div className="pcard-head">
+            <span className="pcard-coin skeleton mk-skel-coin" />
+            <div className="pcard-head-copy">
+              <span className="skeleton mk-skel-title-sm" />
+              <span className="skeleton mk-skel-micro" />
+            </div>
+            <div className="pcard-head-actions">
+              <span className="skeleton mk-skel-icon" />
+              <span className="skeleton mk-skel-icon" />
             </div>
           </div>
 
-          <div className="chart-card">
-            <div className="chart-top">
-              <div className="chart-prices">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/btc.png" alt="" width={26} height={26} className="coin" />
-                <div className="chart-price-block">
-                  <span className="chart-price-k">Strike price</span>
-                  <span className="skeleton sk-price" />
-                </div>
-                <span className="chart-price-divider" />
-                <div className="chart-price-block">
-                  <span className="chart-price-k">Current price</span>
-                  <span className="skeleton sk-price" />
-                </div>
+          <div className="pcard-main">
+            <div className="pcard-stats">
+              <div className="pcard-stat">
+                <span className="skeleton mk-skel-stat-k" />
+                <span className="skeleton mk-skel-stat-v" />
               </div>
-              <div className="chart-clock">
-                <span className="clock-k">Closes in</span>
-                <div className="clock-ring">
-                  <span className="skeleton sk-clock" />
-                </div>
+              <div className="pcard-stat">
+                <span className="skeleton mk-skel-stat-k" />
+                <span className="skeleton mk-skel-stat-v" />
+              </div>
+              <div className="pcard-clock">
+                <span className="skeleton mk-skel-stat-k" />
+                <span className="skeleton mk-skel-stat-v short" />
               </div>
             </div>
-            <PriceChart strike={null} price={null} />
+            <div className="skeleton mk-skel-chart" />
+            <div className="pcard-foot">
+              <span className="skeleton mk-skel-micro short" />
+              <span className="skeleton mk-skel-micro short" />
+            </div>
           </div>
         </div>
 
         <div className="trade-side">
           <div className="order-card mk-skel-order">
-            <div className="order-head">
-              <span className="skeleton mk-skel-micro" />
-              <span className="skeleton mk-skel-micro" />
+            <div className="oc-head">
+              <div className="oc-head-copy">
+                <span className="skeleton mk-skel-micro" />
+                <span className="skeleton mk-skel-title-sm" />
+              </div>
             </div>
-            <span className="skeleton mk-skel-line" />
-            <span className="skeleton mk-skel-line short" />
-            <span className="skeleton mk-skel-input" />
-            <div className="mk-skel-sides">
-              <span className="skeleton mk-skel-side" />
-              <span className="skeleton mk-skel-side" />
+            <div className="oc-tabs">
+              <span className="skeleton mk-skel-tab-pill" />
+              <span className="skeleton mk-skel-tab-pill" />
             </div>
-            <span className="skeleton mk-skel-cta" />
+            <div className="oc-amount-row">
+              <span className="skeleton mk-skel-round" />
+              <span className="skeleton mk-skel-amount" />
+              <span className="skeleton mk-skel-round" />
+            </div>
+            <div className="oc-quick">
+              {Array.from({ length: 4 }, (_, i) => (
+                <span className="skeleton mk-skel-chip" key={i} />
+              ))}
+            </div>
+            <div className="skeleton mk-skel-payout" />
+            <div className="skeleton mk-skel-available" />
+            <span className="skeleton mk-skel-cta big" />
           </div>
         </div>
 
@@ -111,12 +115,12 @@ function MarketLoading() {
             <span className="skeleton mk-skel-tab" />
             <span className="skeleton mk-skel-tab" />
           </div>
-          <div className="dock-th">
-            <span>Trader</span>
-            <span>Call</span>
-            <span>In</span>
-          </div>
           <div className="dock-body">
+            <div className="dock-th">
+              <span>Trader</span>
+              <span>Call</span>
+              <span>In</span>
+            </div>
             {Array.from({ length: 6 }, (_, i) => (
               <div className="call-row" key={i}>
                 <span className="skeleton mk-skel-avatar" />
@@ -148,7 +152,7 @@ export default function TradePage() {
   // Direction is state, not a ref mutated during render: the odometer must
   // receive the new direction in the same render as the new price.
   const [priceDir, setPriceDir] = useState<"up" | "down">("up");
-  const [watched, setWatched] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -199,7 +203,7 @@ export default function TradePage() {
   const hasMarket = !!market;
   useEffect(() => {
     void load();
-    const iv = setInterval(() => void load(), hasMarket ? 15_000 : 5_000);
+    const iv = setInterval(() => void load(), hasMarket ? 5_000 : 3_000);
     return () => clearInterval(iv);
   }, [load, hasMarket]);
 
@@ -284,6 +288,7 @@ export default function TradePage() {
       });
       // Refresh in the background — the success state should not wait on RPC.
       void load();
+      setReloadToken((t) => t + 1);
       return true;
     } catch (e) {
       setNotice({ kind: "err", text: String((e as Error)?.message ?? e) });
@@ -305,6 +310,7 @@ export default function TradePage() {
         signature: sig,
       });
       void load();
+      setReloadToken((t) => t + 1);
       return true;
     } catch {
       return false;
@@ -341,7 +347,8 @@ export default function TradePage() {
     strikePrice && current ? ((current - strikePrice) / strikePrice) * 100 : null;
   const mins = Math.floor(left / 60);
   const secs = left % 60;
-  const totalVol = pool ? pool.reserve : 0n;
+  const totalVol =
+    pool && pool.reserve > pool.lpShares ? pool.reserve - pool.lpShares : 0n;
   const programUrl =
     "https://explorer.solana.com/address/9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m?cluster=devnet";
 
@@ -370,10 +377,11 @@ export default function TradePage() {
             <div className="pcard-head-actions">
               <button
                 type="button"
-                aria-label="Watch this market"
-                onClick={() => setWatched((v) => !v)}
+                aria-label="Refresh page"
+                title="Refresh page"
+                onClick={() => window.location.reload()}
               >
-                <Star size={15} strokeWidth={2} fill={watched ? "#ed6332" : "none"} />
+                <RotateCw size={15} strokeWidth={2} />
               </button>
               <a href={programUrl} target="_blank" rel="noreferrer" aria-label="Open in explorer">
                 <ExternalLink size={15} strokeWidth={2} />
@@ -415,9 +423,6 @@ export default function TradePage() {
                   />
                 </b>
               </div>
-              <span className="pcard-live">
-                <Radio size={11} strokeWidth={2.4} /> Live market
-              </span>
             </div>
 
             <PriceChart strike={strikePrice} price={btc} />
@@ -464,6 +469,7 @@ export default function TradePage() {
           claimable={claimable}
           onClaim={handleClaim}
           busy={busy}
+          reload={reloadToken}
         />
       </div>
     </div>

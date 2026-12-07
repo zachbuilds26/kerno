@@ -68,12 +68,14 @@ export default function RoundDock({
   claimable,
   onClaim,
   busy,
+  reload = 0,
 }: {
   market: MarketInfo | null;
   position: PositionInfo | null;
   claimable: ClaimInfo | null;
   onClaim: (onSent?: () => void) => Promise<boolean>;
   busy: boolean;
+  reload?: number;
 }) {
   const { program } = useMemo(() => createClient(), []);
   const CALL_PAGE_SIZE = 6;
@@ -119,11 +121,11 @@ export default function RoundDock({
     setCalls(allCalls);
     setRecent([m1, m2, m3].filter((m): m is MarketInfo => !!m));
     setLoading(false);
-  }, [program, marketKey]);
+  }, [program, marketKey, reload]);
 
   useEffect(() => {
     load();
-    const iv = setInterval(load, 30_000);
+    const iv = setInterval(load, 5_000);
     return () => clearInterval(iv);
   }, [load]);
 
