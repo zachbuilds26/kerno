@@ -7448,19 +7448,10 @@ details.dev[open] > summary {
   margin-left: auto;
 }
 
-.pcard-clock span {
-  font-family: var(--font-mono);
-  font-size: 9px;
-  color: var(--faint);
-}
-
-.pcard-clock span b {
-  color: var(--ink-2);
-}
-
 .pcard-timer {
   font-family: var(--font-mono);
-  font-size: 22px;
+  font-size: 28px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--lower);
 }
@@ -7596,7 +7587,7 @@ details.dev[open] > summary {
     padding-right: 18px;
   }
   .pcard-timer .odometer {
-    font-size: 30px;
+    font-size: 32px;
     font-weight: 700;
   }
 }
