@@ -2566,8 +2566,16 @@ select {
 
 @media (max-width: 560px) {
   .predict-scrim { place-items: end center; padding: 0; }
-  .predict-sheet { width: 100%; border-radius: 18px 18px 0 0; padding-bottom: 28px; }
-.wallet-picker { max-width: none; width: 100%; }
+  .predict-sheet {
+    width: 100%;
+    min-height: min(76vh, 660px);
+    max-height: 92vh;
+    overflow-y: auto;
+    border-radius: 20px 20px 0 0;
+    padding: 22px 20px calc(28px + env(safe-area-inset-bottom));
+    box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.55);
+  }
+  .wallet-picker { max-width: none; width: 100%; }
 }
 
 /* dock */

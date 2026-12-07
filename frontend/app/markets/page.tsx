@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWallet } from "@/components/WalletProvider";
 import {
   ArrowUpRight,
-  ChevronDown,
   ExternalLink,
   Radio,
   Star,
@@ -41,6 +40,7 @@ import { addActivity } from "@/lib/activity";
 import PriceChart from "@/components/PriceChart";
 import OrderPanel from "@/components/OrderPanel";
 import RoundDock from "@/components/trade/RoundDock";
+import Odometer from "@/components/Odometer";
 
 /** Full-page shimmer shown only on the first read of the live round. */
 function MarketLoading() {
@@ -358,7 +358,7 @@ export default function TradePage() {
             </span>
             <div className="pcard-head-copy">
               <b>
-                BTC Up or Down 15m <ChevronDown size={14} strokeWidth={2.4} />
+                BTC Up or Down 15m
               </b>
               <span>
                 Total Vol {formatUsdc(totalVol)}
@@ -384,8 +384,10 @@ export default function TradePage() {
           <div className="pcard-main">
             <div className="pcard-stats">
               <div className="pcard-stat">
-                <span>Price to Beat</span>
-                <b>{priceLabel}</b>
+                <span>Strike Price</span>
+                <b>
+                  <Odometer value={priceLabel} direction="down" />
+                </b>
               </div>
               <div className="pcard-stat">
                 <span>
@@ -397,12 +399,21 @@ export default function TradePage() {
                   )}
                 </span>
                 <b className={belowStrike ? "down" : "up"}>
-                  {current ? fmtUsd(current) : "—"}
+                  {current ? (
+                    <Odometer value={fmtUsd(current)} direction={priceDir} />
+                  ) : (
+                    "—"
+                  )}
                 </b>
               </div>
               <div className="pcard-clock">
                 <span>Min <b>{String(mins).padStart(2, "0")}</b> Sec <b>{String(secs).padStart(2, "0")}</b></span>
-                <b className="pcard-timer">{String(mins).padStart(2, "0")}:{String(secs).padStart(2, "0")}</b>
+                <b className="pcard-timer">
+                  <Odometer
+                    value={`${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`}
+                    direction="down"
+                  />
+                </b>
               </div>
               <span className="pcard-live">
                 <Radio size={11} strokeWidth={2.4} /> Live market
