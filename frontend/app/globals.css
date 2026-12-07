@@ -7552,10 +7552,30 @@ details.dev[open] > summary {
     font-size: 22px;
   }
   .pcard-stats {
-    gap: 14px;
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    align-items: end;
+    gap: 8px 10px;
+  }
+  .stat-strike {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .stat-current {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .pcard-clock {
+    grid-column: 3;
+    grid-row: 1;
+    margin-left: 0;
+    justify-self: end;
   }
   .pcard-live {
-    order: 3;
+    grid-column: 1 / 3;
+    grid-row: 2;
+    justify-self: start;
+    margin-top: 2px;
   }
   .line-chart {
     height: 260px;
@@ -7874,13 +7894,27 @@ details.dev[open] > summary {
   filter: drop-shadow(0 0 6px rgba(237, 99, 50, 0.7));
 }
 
-.pcard-stats-left {
-  display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 24px;
-}
 
 .pcard-clock {
   margin-left: auto;
+}
+
+.pcard-stat > span {
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .pcard-stats {
+    gap: 6px 6px;
+  }
+  .pcard-stat > span {
+    font-size: 7.5px;
+    letter-spacing: 0.08em;
+  }
+  .pcard-stat > b {
+    font-size: 18px;
+  }
+  .pcard-timer .odometer {
+    font-size: 20px;
+  }
 }
