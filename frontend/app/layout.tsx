@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import {
+  Hedvig_Letters_Serif,
   Instrument_Serif,
   Inter,
   JetBrains_Mono,
@@ -45,6 +46,13 @@ const instrument = Instrument_Serif({
   style: ["italic"],
 });
 
+// The price face used on Arcus for BTC values: serif with lining numerals.
+const hedvig = Hedvig_Letters_Serif({
+  subsets: ["latin"],
+  variable: "--font-hedvig",
+  weight: ["400"],
+});
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://trykerno.xyz"),
   title: "Kerno",
@@ -86,7 +94,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${onest.variable} ${josefin.variable} ${jetbrains.variable} ${instrument.variable}`}
+      className={`${inter.variable} ${onest.variable} ${josefin.variable} ${jetbrains.variable} ${instrument.variable} ${hedvig.variable}`}
     >
       <body>
         <WalletProvider>

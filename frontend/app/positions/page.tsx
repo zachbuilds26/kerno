@@ -19,6 +19,7 @@ import {
 import { formatUsdc } from "@/lib/fpmm";
 import { addActivity } from "@/lib/activity";
 import PositionsPanel from "@/components/PositionsPanel";
+import TraderAvatar from "@/components/TraderAvatar";
 
 interface Row {
   market: MarketInfo;
@@ -110,6 +111,7 @@ export default function PositionsPage() {
           <p>Fifteen-minute Bitcoin rounds, their outcome and what each one paid.</p>
           {wallet && (
             <span className="pos2-wallet">
+              <TraderAvatar address={wallet.publicKey.toBase58()} size={18} />
               {shortAddress(wallet.publicKey.toBase58(), 5, 5)} · Solana devnet
             </span>
           )}

@@ -5,7 +5,7 @@ import { ChevronLeft, X } from "lucide-react";
 import SuccessCheck from "@/components/SuccessCheck";
 import SlideToConfirm from "@/components/SlideToConfirm";
 import type { WalletLike } from "@/lib/kerno";
-import { formatUsdc, type Side } from "@/lib/fpmm";
+import { formatUsdc, formatUsdc2, type Side } from "@/lib/fpmm";
 
 const QUICK = ["1", "5", "10", "25"];
 
@@ -26,7 +26,8 @@ function PanelBody({
   title,
   subtitle,
   quote,
-  market,
+  trading,
+  phase,
   busy,
   insufficient,
   connected,
@@ -44,12 +45,13 @@ function PanelBody({
   title: string;
   subtitle: string;
   quote: Quote;
-  market: { isOpen: boolean } | null;
+  trading: boolean;
+  phase: "live" | "settling" | "opening";
   busy: boolean;
   insufficient: boolean;
   connected: boolean;
 }) {
-  const open = !!market?.isOpen;
+  const open = trading;
   const payout = quote && open ? (side === "up" ? quote.up : quote.down) : null;
   return (
     <>
@@ -66,6 +68,7 @@ function PanelBody({
         <button
           type="button"
           className={side === "up" ? "on" : ""}
+          disabled={!open}
           onClick={() => setSide("up")}
         >
           <span className="oc-tri">▲</span> Higher
@@ -73,6 +76,7 @@ function PanelBody({
         <button
           type="button"
           className={`down${side === "down" ? " on" : ""}`}
+          disabled={!open}
           onClick={() => setSide("down")}
         >
           <span className="oc-tri">▼</span> Lower
@@ -80,7 +84,11 @@ function PanelBody({
       </div>
 
       {!open && (
-        <div className="oc-closed">Market closed · next round opens shortly</div>
+        <div className="oc-closed">
+          {phase === "settling"
+            ? "Settling · this window is closed"
+            : "Market closed · next round opens shortly"}
+        </div>
       )}
 
       <div className="oc-amount-row">
@@ -179,7 +187,7 @@ export default function OrderPanel({
   onBuy: (side: Side, onSent?: () => void) => Promise<boolean>;
   onConnect: () => void;
   busy: boolean;
-  market: { isOpen: boolean } | null;
+  market: { isOpen: boolean; windowEnd?: number } | null;
   balance?: number | null;
   title: string;
   subtitle: string;
@@ -194,6 +202,17 @@ export default function OrderPanel({
     setSheet("none");
   }, []);
   const amt = Number(amount) || 0;
+
+  // A round is tradeable only while the window is open and its clock has not
+  // run out. After that the buttons wait for the keeper to settle (Settling)
+  // or for the next window (Opening).
+  const endPassed = market?.windowEnd != null && Date.now() / 1000 >= market.windowEnd;
+  const trading = !!market?.isOpen && !endPassed;
+  const phase: "live" | "settling" | "opening" = trading
+    ? "live"
+    : market?.isOpen
+      ? "settling"
+      : "opening";
 
   useEffect(() => {
     if (sheet === "none") return;
@@ -219,6 +238,18 @@ export default function OrderPanel({
   const downCents = odds.down;
   const insufficient = balance != null && amt > balance;
   const payout = quote ? (side === "up" ? quote.up : quote.down) : null;
+
+  // What this stake returns if the chosen side wins, at the current cents.
+  const winText = (s: Side) => {
+    if (amt <= 0) return "Enter an amount";
+    const cents = s === "up" ? upCents : downCents;
+    const fromQuote = quote ? (s === "up" ? quote.up : quote.down) : null;
+    const won =
+      fromQuote ??
+      BigInt(Math.round((amt * 100 / Math.max(1, cents)) * 1e6));
+    const stake = `$${amt.toFixed(2).replace(/\.00$/, "")}`;
+    return `${stake} wins ${formatUsdc2(won)}`;
+  };
 
   const predict = () => {
     if (!user) {
@@ -264,7 +295,8 @@ export default function OrderPanel({
       title={title}
       subtitle={subtitle}
       quote={quote}
-      market={market}
+      trading={trading}
+      phase={phase}
       busy={busy}
       insufficient={insufficient}
       connected={!!user}
@@ -279,24 +311,46 @@ export default function OrderPanel({
         <button
           type="button"
           className={`mtb-up${side === "up" ? " on" : ""}`}
-          disabled={!market?.isOpen}
+          disabled={!trading}
           onClick={() => {
             setSide("up");
             setSheet("order");
           }}
         >
-          Higher <span>{upCents}¢</span>
+          {trading ? (
+            <>
+              <span className="mtb-line">
+                Higher <span>{upCents}¢</span>
+              </span>
+              <small>{winText("up")}</small>
+            </>
+          ) : (
+            <span className="mtb-line">
+              {phase === "settling" ? "Settling" : "Opening"}
+            </span>
+          )}
         </button>
         <button
           type="button"
           className={`mtb-down${side === "down" ? " on" : ""}`}
-          disabled={!market?.isOpen}
+          disabled={!trading}
           onClick={() => {
             setSide("down");
             setSheet("order");
           }}
         >
-          Lower <span>{downCents}¢</span>
+          {trading ? (
+            <>
+              <span className="mtb-line">
+                Lower <span>{downCents}¢</span>
+              </span>
+              <small>{winText("down")}</small>
+            </>
+          ) : (
+            <span className="mtb-line">
+              {phase === "settling" ? "Settling" : "Opening"}
+            </span>
+          )}
         </button>
       </div>
 

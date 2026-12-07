@@ -18,6 +18,7 @@ import {
   type PositionInfo,
 } from "@/lib/kerno";
 import SuccessCheck from "@/components/SuccessCheck";
+import TraderAvatar from "@/components/TraderAvatar";
 import { formatUsdc, formatUsdc2 } from "@/lib/fpmm";
 
 type Tab = "all" | "results";
@@ -46,9 +47,7 @@ function CallRow({ call }: { call: Call }) {
   return (
     <div className="call-row">
       <div className="call-trader">
-        <span className={`call-avatar ${up ? "up" : "down"}`}>
-          {up ? <ArrowUp size={12} strokeWidth={2.8} /> : <ArrowDown size={12} strokeWidth={2.8} />}
-        </span>
+        <TraderAvatar address={call.user.toBase58()} size={24} />
         <b>{shortAddress(call.user.toBase58(), 6, 4)}</b>
       </div>
       <span>

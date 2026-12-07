@@ -2,12 +2,14 @@
 // a reference; CoinGecko is the fallback. The market itself still settles from
 // Pyth — this feed only draws the terminal chart.
 import dns from "node:dns";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 // Node resolves AAAA first on Windows; Binance's IPv6 path stalls ~4s here.
 dns.setDefaultResultOrder("ipv4first");
 
 export const dynamic = "force-dynamic";
+
+const INTERVALS = new Set(["1s", "1m", "5m", "15m"]);
 
 type Candle = {
   time: number; // unix seconds, start of the 1-minute bucket
@@ -42,12 +44,19 @@ function bucket(
   return [...map.values()].sort((a, b) => a.time - b.time).slice(-limit);
 }
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  // The terminal chart asks for 1s points; anything else defaults to 1m.
+  const requested = req.nextUrl.searchParams.get("interval") ?? "1m";
+  const interval = INTERVALS.has(requested) ? requested : "1m";
+  const limit = Math.min(
+    500,
+    Math.max(10, Number(req.nextUrl.searchParams.get("limit")) || 60),
+  );
   // Prefer Binance public market-data endpoints, which return real OHLC
   // klines. The free CoinGecko fallback below only has sparse samples.
   for (const url of [
-    "https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=60",
-    "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1m&limit=60",
+    `https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`,
+    `https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=${interval}&limit=${limit}`,
   ]) {
     try {
       const res = await fetch(url, {
