@@ -7,7 +7,7 @@ import SlideToConfirm from "@/components/SlideToConfirm";
 import type { WalletLike } from "@/lib/kerno";
 import { formatUsdc, type Side } from "@/lib/fpmm";
 
-const QUICK = ["5", "25", "100", "MAX"];
+const QUICK = ["1", "5", "10", "25"];
 
 type Quote = { up: bigint; down: bigint; indicative?: boolean } | null;
 type Odds = { up: number; down: number };
@@ -58,7 +58,7 @@ function PanelBody({
         <img src="/btc.png" alt="" width={30} height={30} />
         <div className="oc-head-copy">
           <span>{subtitle}</span>
-          <b>{title}</b>
+          <b>Bitcoin {side === "up" ? "higher" : "lower"}</b>
         </div>
       </div>
 
@@ -68,54 +68,76 @@ function PanelBody({
           className={side === "up" ? "on" : ""}
           onClick={() => setSide("up")}
         >
-          Higher <small>{upCents}¢</small>
+          <span className="oc-tri">▲</span> Higher
         </button>
         <button
           type="button"
           className={`down${side === "down" ? " on" : ""}`}
           onClick={() => setSide("down")}
         >
-          Lower <small>{downCents}¢</small>
+          <span className="oc-tri">▼</span> Lower
         </button>
       </div>
 
-      <div className="oc-amount-head">
-        <span>Payout</span>
-        <b>{payout ? formatUsdc(payout) : "—"}</b>
-      </div>
       {!open && (
         <div className="oc-closed">Market closed · next round opens shortly</div>
       )}
-      <div className="oc-input-row">
-        <span>$</span>
-        <input
-          className="oc-input"
+
+      <div className="oc-amount-row">
+        <button
+          type="button"
+          className="oc-round"
           disabled={!open}
-          inputMode="decimal"
-          value={amount}
-          onChange={(e) =>
-            setAmount(
-              e.target.value
-                .replace(/[^0-9.]/g, "")
-                .replace(/(\..*)\./g, "$1"),
-            )
-          }
-          aria-label="Amount in USDC"
-          placeholder="0"
-        />
-        <span className="oc-unit">USDC</span>
+          onClick={() => setAmount(String(Math.max(0, Math.round((amt - 1) * 100) / 100)))}
+          aria-label="Decrease amount"
+        >
+          −
+        </button>
+        <div className="oc-amount-field">
+          <span>$</span>
+          <input
+            className="oc-input"
+            disabled={!open}
+            inputMode="decimal"
+            value={amount}
+            onChange={(e) =>
+              setAmount(
+                e.target.value
+                  .replace(/[^0-9.]/g, "")
+                  .replace(/(\..*)\./g, "$1"),
+              )
+            }
+            aria-label="Amount in USDC"
+            placeholder="0"
+          />
+        </div>
+        <button
+          type="button"
+          className="oc-round"
+          disabled={!open}
+          onClick={() => setAmount(String(Math.round((amt + 1) * 100) / 100))}
+          aria-label="Increase amount"
+        >
+          +
+        </button>
       </div>
 
       <div className="oc-quick">
         {QUICK.map((q) => (
           <button key={q} type="button" disabled={!open} onClick={() => pick(q)}>
-            {q === "MAX" ? "Max" : `+$${q}`}
+            +${q}
           </button>
         ))}
       </div>
 
+      <div className="oc-payout">
+        <span>If you&apos;re right</span>
+        <b>{payout ? formatUsdc(payout) : "—"}</b>
+      </div>
+
       <div className="bet-available">
-        AVAILABLE : {balance == null ? "—" : balance.toFixed(2)} USDC
+        <span>You have</span>
+        <b>{balance == null ? "—" : `${balance.toFixed(2)} USDC`}</b>
       </div>
 
       <button
@@ -125,26 +147,11 @@ function PanelBody({
         onClick={onPredict}
       >
         {!connected
-          ? "Connect wallet"
+          ? "Sign in to bet"
           : insufficient
             ? "Insufficient balance"
-            : "Predict"}
+            : "Confirm prediction"}
       </button>
-
-      <div className="order-foot">
-        <div className="row">
-          <span>Platform fee · 1%</span>
-          <b>${(amt * 0.01).toFixed(2)}</b>
-        </div>
-        <div className="row">
-          <span>Network gas</span>
-          <b className="muted">~0.000015 SOL</b>
-        </div>
-        <div className="row">
-          <span>Max payout</span>
-          <b>{payout ? formatUsdc(payout) : "—"}</b>
-        </div>
-      </div>
     </>
   );
 }
@@ -286,7 +293,10 @@ export default function OrderPanel({
 
       {sheet !== "none" && (
         <div className="predict-scrim" onClick={() => setSheet("none")}>
-          <div className="predict-sheet" onClick={(e) => e.stopPropagation()}>
+          <div
+            className={`predict-sheet bet-sheet${sheet === "success" ? " success" : ""}`}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="ps-head">
               {sheet === "confirm" && (
                 <button
@@ -333,7 +343,7 @@ export default function OrderPanel({
                 <div className="ps-market">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/btc.png" alt="" width={24} height={24} />
-                  <span>{title}</span>
+                  <span>Bitcoin {side === "up" ? "higher" : "lower"}</span>
                 </div>
                 <div className="ps-row">
                   <span>Side</span>
@@ -348,6 +358,10 @@ export default function OrderPanel({
                 <div className="ps-row">
                   <span>Est. payout</span>
                   <b>{payout ? formatUsdc(payout) : "—"}</b>
+                </div>
+                <div className="ps-row">
+                  <span>Platform fee · 1%</span>
+                  <b>${(amt * 0.01).toFixed(2)}</b>
                 </div>
                 <div className="ps-row">
                   <span>Network gas</span>

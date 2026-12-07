@@ -7600,3 +7600,272 @@ details.dev[open] > summary {
   text-transform: none;
   letter-spacing: 0.01em;
 }
+
+/* ── Dock tabs: no card, large predict-style tabs ─────────────────────── */
+
+.trade-grid > .dock {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.dock-tabs {
+  border-bottom: 0;
+  gap: 24px;
+}
+
+.dock-tab {
+  position: relative;
+  flex: 1;
+  padding: 14px 8px;
+  border-bottom: 0;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  text-align: center;
+}
+
+.dock-tab.on {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.dock-tab.on::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+
+/* ── Dark brand trade card / drawer ───────────────────────────────────── */
+
+.order-card,
+.predict-sheet.bet-sheet:not(.success) {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-2);
+  color: var(--ink);
+  padding: 20px;
+}
+
+.order-card .oc-head-copy span,
+.predict-sheet.bet-sheet:not(.success) .oc-head-copy span {
+  font-family: var(--font-space);
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.order-card .oc-head-copy b,
+.predict-sheet.bet-sheet:not(.success) .oc-head-copy b {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.order-card .oc-tabs,
+.predict-sheet.bet-sheet:not(.success) .oc-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  margin-top: 16px;
+}
+
+.order-card .oc-tabs button,
+.predict-sheet.bet-sheet:not(.success) .oc-tabs button {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 700;
+  padding: 10px 8px;
+}
+
+.order-card .oc-tabs button.on,
+.predict-sheet.bet-sheet:not(.success) .oc-tabs button.on {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+}
+
+.oc-tri {
+  margin-right: 5px;
+  color: var(--higher);
+}
+
+.oc-tabs .down .oc-tri {
+  color: var(--lower);
+}
+
+.oc-amount-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 18px 0 12px;
+}
+
+.oc-round {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.oc-amount-field {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 40px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.oc-amount-field .oc-input {
+  width: 120px;
+  border: 0;
+  background: transparent;
+  text-align: center;
+  font: inherit;
+  color: var(--ink);
+  padding: 0;
+}
+
+.order-card .oc-quick,
+.predict-sheet.bet-sheet:not(.success) .oc-quick {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+}
+
+.order-card .oc-quick button,
+.predict-sheet.bet-sheet:not(.success) .oc-quick button {
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.oc-payout {
+  margin-top: 18px;
+  padding: 16px;
+  border: 1px solid var(--up-line);
+  border-radius: 14px;
+  background: var(--up-soft);
+  color: var(--ink);
+}
+
+.oc-payout span {
+  display: block;
+  font-family: var(--font-space);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.oc-payout b {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-size: 32px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.order-card .bet-available,
+.predict-sheet.bet-sheet:not(.success) .bet-available {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+  font-family: var(--font-space);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.order-card .bet-available b,
+.predict-sheet.bet-sheet:not(.success) .bet-available b {
+  color: var(--ink);
+}
+
+.order-card .cta-predict,
+.predict-sheet.bet-sheet:not(.success) .cta-predict {
+  height: 56px;
+  margin-top: 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--up);
+  color: #1b0b05;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.predict-sheet.bet-sheet:not(.success) .ps-head b {
+  color: var(--ink);
+}
+
+.predict-sheet.bet-sheet:not(.success) .ps-head button {
+  background: var(--surface-3);
+  color: var(--ink);
+}
+
+.predict-sheet.bet-sheet:not(.success) .ps-row {
+  border-bottom-color: var(--line-soft);
+  color: var(--muted);
+}
+
+.predict-sheet.bet-sheet:not(.success) .ps-row b {
+  color: var(--ink);
+}
+
+/* ── Clock label matches the price text ──────────────────────────────── */
+
+.pcard-clock .clock-k {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.pcard-timer {
+  font-size: 26px;
+}
+
+@media (max-width: 767px) {
+  .pcard-timer .odometer {
+    font-size: 22px;
+  }
+}
+
+.pcard-stat .pcard-live {
+  margin-top: 8px;
+}
