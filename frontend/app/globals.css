@@ -7869,3 +7869,18 @@ details.dev[open] > summary {
 .pcard-stat .pcard-live {
   margin-top: 8px;
 }
+
+.line-last {
+  filter: drop-shadow(0 0 6px rgba(237, 99, 50, 0.7));
+}
+
+.pcard-stats-left {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.pcard-clock {
+  margin-left: auto;
+}

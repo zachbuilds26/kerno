@@ -383,28 +383,33 @@ export default function TradePage() {
 
           <div className="pcard-main">
             <div className="pcard-stats">
-              <div className="pcard-stat">
-                <span>Strike Price</span>
-                <b>
-                  <Odometer value={priceLabel} direction="down" />
-                </b>
-              </div>
-              <div className="pcard-stat">
-                <span>
-                  Current Price{" "}
-                  {changePct != null && (
-                    <em className={changePct >= 0 ? "up" : "down"}>
-                      {changePct >= 0 ? "▲" : "▼"} {Math.abs(changePct).toFixed(2)}%
-                    </em>
-                  )}
+              <div className="pcard-stats-left">
+                <div className="pcard-stat">
+                  <span>Strike Price</span>
+                  <b>
+                    <Odometer value={priceLabel} direction="down" />
+                  </b>
+                </div>
+                <div className="pcard-stat">
+                  <span>
+                    Current Price{" "}
+                    {changePct != null && (
+                      <em className={changePct >= 0 ? "up" : "down"}>
+                        {changePct >= 0 ? "▲" : "▼"} {Math.abs(changePct).toFixed(2)}%
+                      </em>
+                    )}
+                  </span>
+                  <b className={belowStrike ? "down" : "up"}>
+                    {current ? (
+                      <Odometer value={fmtUsd(current)} direction={priceDir} />
+                    ) : (
+                      "—"
+                    )}
+                  </b>
+                </div>
+                <span className="pcard-live">
+                  <Radio size={11} strokeWidth={2.4} /> Live market
                 </span>
-                <b className={belowStrike ? "down" : "up"}>
-                  {current ? (
-                    <Odometer value={fmtUsd(current)} direction={priceDir} />
-                  ) : (
-                    "—"
-                  )}
-                </b>
               </div>
               <div className="pcard-clock">
                 <span className="clock-k">Closes in</span>
@@ -415,9 +420,6 @@ export default function TradePage() {
                   />
                 </b>
               </div>
-              <span className="pcard-live">
-                <Radio size={11} strokeWidth={2.4} /> Live market
-              </span>
             </div>
 
             <PriceChart strike={strikePrice} price={btc} />

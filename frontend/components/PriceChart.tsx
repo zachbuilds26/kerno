@@ -79,7 +79,7 @@ export default function PriceChart({
 
   useEffect(() => {
     if (price == null || !Number.isFinite(price) || price <= 0) return;
-    const bucket = Math.floor(Date.now() / 1000 / 15) * 15;
+    const bucket = Math.floor(Date.now() / 1000 / 5) * 5;
     setPoints((prev) => {
       const next = prev.slice();
       const last = next[next.length - 1];
@@ -93,23 +93,22 @@ export default function PriceChart({
     lastTime.current = bucket;
   }, [price]);
 
-  // Ease between point sets so the line visibly moves up/down with the price.
+  // Interpolate every point from wherever it currently is to its new value.
+  // New points start from the previous last value, so the line extends rather
+  // than snapping. Cancelling the old frame keeps rapid updates smooth.
   useEffect(() => {
     if (!points.length) return;
     const from = displayRef.current;
-    if (!from.length || from.length !== points.length) {
-      displayRef.current = points;
-      setDisplay(points);
-      return;
-    }
+    const byTime = new Map(from.map((p) => [p.time, p.value]));
+    const fallback = from[from.length - 1]?.value ?? points[0].value;
     const start = performance.now();
     let raf = 0;
     const tick = (now: number) => {
-      const k = Math.min(1, (now - start) / 700);
+      const k = Math.min(1, (now - start) / 500);
       const eased = 1 - Math.pow(1 - k, 3);
-      const next = points.map((p, i) => {
-        const prev = from[i] ?? p;
-        return { time: p.time, value: prev.value + (p.value - prev.value) * eased };
+      const next = points.map((p) => {
+        const old = byTime.get(p.time) ?? fallback;
+        return { time: p.time, value: old + (p.value - old) * eased };
       });
       displayRef.current = next;
       setDisplay(next);
@@ -125,8 +124,10 @@ export default function PriceChart({
   const plotH = height - pad.top - pad.bottom;
 
   const model = useMemo(() => {
-    if (!display.length) return null;
-    const values = display.map((p) => p.value);
+    if (!points.length) return null;
+    // Scale comes from the target data, so the axis does not jitter during
+    // the interpolated transition.
+    const values = points.map((p) => p.value);
     if (strike != null && Number.isFinite(strike)) values.push(strike);
     let min = Math.min(...values);
     let max = Math.max(...values);
@@ -137,20 +138,23 @@ export default function PriceChart({
     const padY = (max - min) * 0.18;
     min -= padY;
     max += padY;
-    const first = display[0].time;
-    const last = display[display.length - 1].time;
+    const first = points[0].time;
+    const last = points[points.length - 1].time;
     const span = Math.max(1, last - first);
-    const xy = display.map((p) => ({
-      x: pad.left + ((p.time - first) / span) * plotW,
-      y: pad.top + ((max - p.value) / (max - min)) * plotH,
-    }));
+    const xy = points.map((p, i) => {
+      const value = display[i]?.value ?? p.value;
+      return {
+        x: pad.left + ((p.time - first) / span) * plotW,
+        y: pad.top + ((max - value) / (max - min)) * plotH,
+      };
+    });
     const ticks = Array.from({ length: 5 }, (_, i) => max - ((max - min) * i) / 4);
     const timeTicks = Array.from({ length: 5 }, (_, i) => {
       const t = first + (span * i) / 4;
       return { x: pad.left + (i / 4) * plotW, time: t };
     });
     return { xy, min, max, ticks, timeTicks, first, last };
-  }, [display, strike, plotW, plotH]);
+  }, [points, display, strike, plotW, plotH]);
 
   const d = model ? smoothPath(model.xy) : "";
   const last = model?.xy[model.xy.length - 1];
