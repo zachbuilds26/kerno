@@ -36,6 +36,8 @@ export default function PriceChart({
   const wrapRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(760);
   const [points, setPoints] = useState<Point[]>([]);
+  const [display, setDisplay] = useState<Point[]>([]);
+  const displayRef = useRef<Point[]>([]);
   const lastTime = useRef(0);
 
   useEffect(() => {
@@ -91,14 +93,40 @@ export default function PriceChart({
     lastTime.current = bucket;
   }, [price]);
 
+  // Ease between point sets so the line visibly moves up/down with the price.
+  useEffect(() => {
+    if (!points.length) return;
+    const from = displayRef.current;
+    if (!from.length || from.length !== points.length) {
+      displayRef.current = points;
+      setDisplay(points);
+      return;
+    }
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - start) / 700);
+      const eased = 1 - Math.pow(1 - k, 3);
+      const next = points.map((p, i) => {
+        const prev = from[i] ?? p;
+        return { time: p.time, value: prev.value + (p.value - prev.value) * eased };
+      });
+      displayRef.current = next;
+      setDisplay(next);
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [points]);
+
   const height = 320;
   const pad = { top: 18, right: 58, bottom: 28, left: 10 };
   const plotW = Math.max(10, width - pad.left - pad.right);
   const plotH = height - pad.top - pad.bottom;
 
   const model = useMemo(() => {
-    if (!points.length) return null;
-    const values = points.map((p) => p.value);
+    if (!display.length) return null;
+    const values = display.map((p) => p.value);
     if (strike != null && Number.isFinite(strike)) values.push(strike);
     let min = Math.min(...values);
     let max = Math.max(...values);
@@ -109,10 +137,10 @@ export default function PriceChart({
     const padY = (max - min) * 0.18;
     min -= padY;
     max += padY;
-    const first = points[0].time;
-    const last = points[points.length - 1].time;
+    const first = display[0].time;
+    const last = display[display.length - 1].time;
     const span = Math.max(1, last - first);
-    const xy = points.map((p) => ({
+    const xy = display.map((p) => ({
       x: pad.left + ((p.time - first) / span) * plotW,
       y: pad.top + ((max - p.value) / (max - min)) * plotH,
     }));
@@ -122,7 +150,7 @@ export default function PriceChart({
       return { x: pad.left + (i / 4) * plotW, time: t };
     });
     return { xy, min, max, ticks, timeTicks, first, last };
-  }, [points, strike, plotW, plotH]);
+  }, [display, strike, plotW, plotH]);
 
   const d = model ? smoothPath(model.xy) : "";
   const last = model?.xy[model.xy.length - 1];

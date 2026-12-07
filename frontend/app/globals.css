@@ -2566,16 +2566,8 @@ select {
 
 @media (max-width: 560px) {
   .predict-scrim { place-items: end center; padding: 0; }
-  .predict-sheet {
-    width: 100%;
-    min-height: min(76vh, 660px);
-    max-height: 92vh;
-    overflow-y: auto;
-    border-radius: 20px 20px 0 0;
-    padding: 22px 20px calc(28px + env(safe-area-inset-bottom));
-    box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.55);
-  }
-  .wallet-picker { max-width: none; width: 100%; }
+  .predict-sheet { width: 100%; border-radius: 18px 18px 0 0; padding-bottom: 28px; }
+.wallet-picker { max-width: none; width: 100%; }
 }
 
 /* dock */
@@ -7577,4 +7569,43 @@ details.dev[open] > summary {
   .line-chart {
     height: 260px;
   }
+}
+
+@media (max-width: 767px) {
+  .trade-page {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .trade-grid {
+    gap: 10px;
+  }
+  .market-chart-card,
+  .trade-grid > .dock {
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+  }
+  .trade-side {
+    border-left: 0;
+    padding-left: 0;
+  }
+  .pcard-head,
+  .pcard-main,
+  .pcard-foot {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .pcard-timer .odometer {
+    font-size: 30px;
+    font-weight: 700;
+  }
+}
+
+.pcard-clock .clock-k {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-2);
+  text-transform: none;
+  letter-spacing: 0.01em;
 }

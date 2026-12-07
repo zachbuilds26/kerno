@@ -45,7 +45,7 @@ import Odometer from "@/components/Odometer";
 /** Full-page shimmer shown only on the first read of the live round. */
 function MarketLoading() {
   return (
-    <div className="app mk-loading" aria-busy="true" aria-label="Loading live round">
+    <div className="app trade-page mk-loading" aria-busy="true" aria-label="Loading live round">
       <div className="trade-grid">
         <div className="market-chart-card">
           <div className="market-head">
@@ -348,7 +348,7 @@ export default function TradePage() {
   if (loading) return <MarketLoading />;
 
   return (
-    <div className="app">
+    <div className="app trade-page">
       <div className="trade-grid">
         <div className="market-chart-card pcard">
           <div className="pcard-head">
@@ -407,7 +407,7 @@ export default function TradePage() {
                 </b>
               </div>
               <div className="pcard-clock">
-                <span>Min <b>{String(mins).padStart(2, "0")}</b> Sec <b>{String(secs).padStart(2, "0")}</b></span>
+                <span className="clock-k">Closes in</span>
                 <b className="pcard-timer">
                   <Odometer
                     value={`${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`}
