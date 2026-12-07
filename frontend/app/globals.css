@@ -1807,6 +1807,28 @@ select {
 
 .chart-card { grid-area: chart; min-width: 0; }
 
+.market-chart-card {
+  grid-area: chart;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.market-chart-card .chart-card {
+  grid-area: auto;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.market-chart-card .market-head {
+  margin-bottom: 0;
+  padding: 18px 18px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
 .trade-side {
   grid-area: side;
   min-width: 0;
@@ -1817,11 +1839,6 @@ select {
 .trade-grid > .dock {
   grid-area: dock;
   min-width: 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-  overflow: visible;
 }
 
 .chart-holder { min-width: 0; overflow: hidden; }

@@ -35,45 +35,47 @@ import Odometer from "@/components/Odometer";
 function MarketLoading() {
   return (
     <div className="app mk-loading" aria-busy="true" aria-label="Loading live round">
-      <div className="market-head">
-        <div className="market-head-l">
-          <div className="eyebrow">
-            <span className="skeleton mk-skel-pill" />
-            <span className="rule" />
-            <span className="skeleton mk-skel-micro" />
-          </div>
-          <span className="skeleton mk-skel-title" />
-          <div className="head-meta">
-            <span className="skeleton mk-skel-badge" />
-            <span className="skeleton mk-skel-badge" />
-          </div>
-        </div>
-      </div>
-
       <div className="trade-grid">
-        <div className="chart-card">
-          <div className="chart-top">
-            <div className="chart-prices">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/btc.png" alt="" width={26} height={26} className="coin" />
-              <div className="chart-price-block">
-                <span className="chart-price-k">Strike price</span>
-                <span className="skeleton sk-price" />
+        <div className="market-chart-card">
+          <div className="market-head">
+            <div className="market-head-l">
+              <div className="eyebrow">
+                <span className="skeleton mk-skel-pill" />
+                <span className="rule" />
+                <span className="skeleton mk-skel-micro" />
               </div>
-              <span className="chart-price-divider" />
-              <div className="chart-price-block">
-                <span className="chart-price-k">Current price</span>
-                <span className="skeleton sk-price" />
-              </div>
-            </div>
-            <div className="chart-clock">
-              <span className="clock-k">Closes in</span>
-              <div className="clock-ring">
-                <span className="skeleton sk-clock" />
+              <span className="skeleton mk-skel-title" />
+              <div className="head-meta">
+                <span className="skeleton mk-skel-badge" />
+                <span className="skeleton mk-skel-badge" />
               </div>
             </div>
           </div>
-          <PriceChart strike={null} price={null} />
+
+          <div className="chart-card">
+            <div className="chart-top">
+              <div className="chart-prices">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/btc.png" alt="" width={26} height={26} className="coin" />
+                <div className="chart-price-block">
+                  <span className="chart-price-k">Strike price</span>
+                  <span className="skeleton sk-price" />
+                </div>
+                <span className="chart-price-divider" />
+                <div className="chart-price-block">
+                  <span className="chart-price-k">Current price</span>
+                  <span className="skeleton sk-price" />
+                </div>
+              </div>
+              <div className="chart-clock">
+                <span className="clock-k">Closes in</span>
+                <div className="clock-ring">
+                  <span className="skeleton sk-clock" />
+                </div>
+              </div>
+            </div>
+            <PriceChart strike={null} price={null} />
+          </div>
         </div>
 
         <div className="trade-side">
@@ -321,68 +323,70 @@ export default function TradePage() {
 
   return (
     <div className="app">
-      {market ? (
-        <WindowHeader info={market} phase={settling ? "Settling" : "Live round"} />
-      ) : (
-        <div className="market-head">
-          <div className="market-head-l">
-            <div className="eyebrow">
-              <span className="pill-live">Opening</span>
-              <span className="rule" /> Bitcoin · 15-minute market
-            </div>
-            <h1>Bitcoin up or down?</h1>
-            <div className="head-meta">
-              <span className="badge">Next round opens shortly</span>
-            </div>
-          </div>
-        </div>
-      )}
-
       <div className="trade-grid">
-        <div className="chart-card">
-          <div className="chart-top">
-            <div className="chart-prices">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/btc.png" alt="" width={26} height={26} className="coin" />
-              <div className="chart-price-block">
-                <span className="chart-price-k">Strike price</span>
-                {market ? (
-                  <b className="chart-price-v">
-                    <Odometer value={priceLabel} direction="down" />
-                  </b>
-                ) : (
-                  <span className="skeleton sk-price" />
-                )}
-              </div>
-              <span className="chart-price-divider" />
-              <div className="chart-price-block">
-                <span className="chart-price-k">Current price</span>
-                {btc ? (
-                  <b
-                    className={`chart-price-v live ${belowStrike ? "below" : "above"}`}
-                  >
-                    <Odometer value={fmtUsd(btc)} direction={priceDir} />
-                  </b>
-                ) : (
-                  <span className="skeleton sk-price" />
-                )}
+        <div className="market-chart-card">
+          {market ? (
+            <WindowHeader info={market} phase={settling ? "Settling" : "Live round"} />
+          ) : (
+            <div className="market-head">
+              <div className="market-head-l">
+                <div className="eyebrow">
+                  <span className="pill-live">Opening</span>
+                  <span className="rule" /> Bitcoin · 15-minute market
+                </div>
+                <h1>Bitcoin up or down?</h1>
+                <div className="head-meta">
+                  <span className="badge">Next round opens shortly</span>
+                </div>
               </div>
             </div>
-            <div className="chart-clock">
-              <span className="clock-k">Closes in</span>
-              <div className="clock-ring">
-                {market ? (
-                  <span className="clock-n">
-                    <Odometer value={clock} direction="down" />
-                  </span>
-                ) : (
-                  <span className="skeleton sk-clock" />
-                )}
-              </div>
-            </div>
-          </div>
+          )}
 
-          <PriceChart strike={strikePrice} price={btc} />
+          <div className="chart-card">
+            <div className="chart-top">
+              <div className="chart-prices">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/btc.png" alt="" width={26} height={26} className="coin" />
+                <div className="chart-price-block">
+                  <span className="chart-price-k">Strike price</span>
+                  {market ? (
+                    <b className="chart-price-v">
+                      <Odometer value={priceLabel} direction="down" />
+                    </b>
+                  ) : (
+                    <span className="skeleton sk-price" />
+                  )}
+                </div>
+                <span className="chart-price-divider" />
+                <div className="chart-price-block">
+                  <span className="chart-price-k">Current price</span>
+                  {btc ? (
+                    <b
+                      className={`chart-price-v live ${belowStrike ? "below" : "above"}`}
+                    >
+                      <Odometer value={fmtUsd(btc)} direction={priceDir} />
+                    </b>
+                  ) : (
+                    <span className="skeleton sk-price" />
+                  )}
+                </div>
+              </div>
+              <div className="chart-clock">
+                <span className="clock-k">Closes in</span>
+                <div className="clock-ring">
+                  {market ? (
+                    <span className="clock-n">
+                      <Odometer value={clock} direction="down" />
+                    </span>
+                  ) : (
+                    <span className="skeleton sk-clock" />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <PriceChart strike={strikePrice} price={btc} />
+          </div>
         </div>
 
         <div className="trade-side">
