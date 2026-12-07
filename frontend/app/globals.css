@@ -7618,6 +7618,7 @@ details.dev[open] > summary {
 
 @media (max-width: 767px) {
   .trade-page {
+    padding-top: 0;
     padding-left: 0;
     padding-right: 0;
   }
@@ -7629,6 +7630,10 @@ details.dev[open] > summary {
     border-left: 0;
     border-right: 0;
     border-radius: 0;
+  }
+  /* The header already ends in a hairline: the card sits flush under it. */
+  .market-chart-card {
+    border-top: 0;
   }
   .trade-side {
     border-left: 0;
