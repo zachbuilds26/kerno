@@ -174,7 +174,8 @@ the e2e; Rust unit suite 31/31).
 | Gift is cash | Bonus-funded fills book like wallet-funded buys (no separate credit basis) | `buy_with_bonus.rs` |
 | Init authority | `initialize_config` requires the hardcoded `ADMIN` key | `initialize_config.rs`, `state.rs` |
 
-Verified: Rust unit suite 35/35.
+Verified: Rust unit suite 35/35; the full devnet e2e lifecycle passed after
+the program upgrade (window 1996402).
 
 ## 5. Sign-off
 

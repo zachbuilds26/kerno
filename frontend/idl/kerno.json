@@ -40,7 +40,22 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -282,7 +297,22 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "policy",
@@ -566,7 +596,22 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "policy",
@@ -802,7 +847,22 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -1118,7 +1178,7 @@
     {
       "name": "collect_fees",
       "docs": [
-        "S2: admin — flush the pending treasury slice to the platform wallet."
+        "S2: admin — flush the pending treasury slice to the Treasury vault."
       ],
       "discriminator": [
         164,
@@ -1137,7 +1197,22 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -1459,7 +1534,22 @@
         },
         {
           "name": "config",
-          "writable": true
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "price_update",
@@ -1594,7 +1684,22 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -1821,13 +1926,47 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "policy",
           "docs": [
-            "Late-window policy (S2)."
-          ]
+            "Late-window policy."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  108,
+                  105,
+                  99,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config"
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -2158,7 +2297,22 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "price_update",
@@ -2279,6 +2433,179 @@
       "args": [
         {
           "name": "window_id",
+          "type": "u64"
+        }
+      ]
+    },
+    {
+      "name": "withdraw_treasury",
+      "docs": [
+        "Admin: move collected fees from the Treasury vault to the admin wallet."
+      ],
+      "discriminator": [
+        40,
+        63,
+        122,
+        158,
+        144,
+        216,
+        83,
+        96
+      ],
+      "accounts": [
+        {
+          "name": "authority",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "name": "treasury",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  116,
+                  114,
+                  101,
+                  97,
+                  115,
+                  117,
+                  114,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config"
+              }
+            ]
+          }
+        },
+        {
+          "name": "authority_usdc",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "account",
+                "path": "authority"
+              },
+              {
+                "kind": "const",
+                "value": [
+                  6,
+                  221,
+                  246,
+                  225,
+                  215,
+                  101,
+                  161,
+                  147,
+                  217,
+                  203,
+                  225,
+                  70,
+                  206,
+                  235,
+                  121,
+                  172,
+                  28,
+                  180,
+                  133,
+                  237,
+                  95,
+                  91,
+                  55,
+                  145,
+                  58,
+                  140,
+                  245,
+                  133,
+                  126,
+                  255,
+                  0,
+                  169
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "usdc_mint"
+              }
+            ],
+            "program": {
+              "kind": "const",
+              "value": [
+                140,
+                151,
+                37,
+                143,
+                78,
+                36,
+                137,
+                241,
+                187,
+                61,
+                16,
+                41,
+                20,
+                142,
+                13,
+                131,
+                11,
+                90,
+                19,
+                153,
+                218,
+                255,
+                16,
+                132,
+                4,
+                142,
+                123,
+                216,
+                219,
+                233,
+                248,
+                89
+              ]
+            }
+          }
+        },
+        {
+          "name": "usdc_mint"
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "associated_token_program",
+          "address": "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
+        }
+      ],
+      "args": [
+        {
+          "name": "amount",
           "type": "u64"
         }
       ]
@@ -2522,6 +2849,19 @@
       ]
     },
     {
+      "name": "TreasuryWithdrawn",
+      "discriminator": [
+        143,
+        181,
+        157,
+        169,
+        87,
+        155,
+        170,
+        46
+      ]
+    },
+    {
       "name": "WindowOpened",
       "discriminator": [
         159,
@@ -2549,7 +2889,7 @@
     {
       "code": 6002,
       "name": "InvalidFeeSplit",
-      "msg": "Fee split invalid: lp_bps + treasury_bps must be <= fee_bps <= 10000"
+      "msg": "Fee split invalid: lp_bps + treasury_bps must equal fee_bps (fee_bps <= 1000)"
     },
     {
       "code": 6003,
@@ -2695,6 +3035,16 @@
       "code": 6031,
       "name": "InvalidPrice",
       "msg": "Pyth price is non-positive or has an unreasonable confidence interval"
+    },
+    {
+      "code": 6032,
+      "name": "OpenPriceTooEarly",
+      "msg": "Open price was published before the window started"
+    },
+    {
+      "code": 6033,
+      "name": "ClosePriceTooLate",
+      "msg": "Close price was published too long after window end"
     }
   ],
   "types": [
@@ -2800,7 +3150,7 @@
           {
             "name": "amount_in",
             "docs": [
-              "USDC base units paid by the user (post-fee share proceeds go to pool)."
+              "USDC base units paid by the user and added to the pool reserve."
             ],
             "type": "u64"
           },
@@ -2869,7 +3219,8 @@
             "name": "bonus_refund",
             "docs": [
               "Push only: the slice of the stake that came from signup credit, sent",
-              "back to the BonusVault (the wallet's credit is restored)."
+              "back to the BonusVault. The wallet's credit record is not restored",
+              "(docs/audit-notes.md R1)."
             ],
             "type": "u64"
           },
@@ -2921,7 +3272,8 @@
           {
             "name": "pm_amm_program",
             "docs": [
-              "Reserved program slot, zeroed. Kept so the deployed Config layout is unchanged."
+              "Reserved program slot (stored, unused). Kept so the deployed `Config`",
+              "layout is unchanged."
             ],
             "type": "pubkey"
           },
@@ -2963,7 +3315,8 @@
           {
             "name": "bonus_enabled",
             "docs": [
-              "Master switch for the signup bonus (admin can freeze it)."
+              "Master switch for the signup bonus (checked by the bonus",
+              "instructions; set at init)."
             ],
             "type": "bool"
           },
@@ -3261,14 +3614,15 @@
           {
             "name": "up_cost",
             "docs": [
-              "Total USDC paid in for UP shares (used for push refunds / stats)."
+              "USDC cost basis of the outstanding UP shares (Push-refund floor and",
+              "stats; reduced pro-rata when shares are sold)."
             ],
             "type": "u64"
           },
           {
             "name": "down_cost",
             "docs": [
-              "Total USDC paid in for DOWN shares."
+              "USDC cost basis of the outstanding DOWN shares."
             ],
             "type": "u64"
           },
@@ -3353,7 +3707,7 @@
           {
             "name": "fee_ramp_bps",
             "docs": [
-              "Extra fee (bps of the base fee) a fill pays at the end of the window:",
+              "Extra fee (bps of notional) a fill pays at the end of the window:",
               "the time-ramp that makes late flow pay for LPs' risk. 0 = flat fee."
             ],
             "type": "u16"
@@ -3464,8 +3818,9 @@
           {
             "name": "paid_out",
             "docs": [
-              "Total USDC paid out to claimers so far — used by `remove_liquidity`",
-              "(S2) to keep withdrawals behind the outstanding payout obligation."
+              "Total USDC paid out by claims (payouts + Push bonus refunds) — used by",
+              "`remove_liquidity` to keep withdrawals behind the outstanding",
+              "payout obligation."
             ],
             "type": "u64"
           },
@@ -3520,9 +3875,9 @@
           {
             "name": "bonus_cost",
             "docs": [
-              "Of the above, the slice that came from the signup credit. On a Push it",
-              "goes back to the BonusVault (not to the user), so credit can never be",
-              "laundered into withdrawable cash."
+              "Stake funded by the signup credit, tracked separately from",
+              "`up_cost`/`down_cost`. On a Push it goes back to the BonusVault (not",
+              "to the user), so credit can never be laundered into withdrawable cash."
             ],
             "type": "u64"
           },
@@ -3722,6 +4077,29 @@
           {
             "name": "amount_out",
             "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "TreasuryWithdrawn",
+      "docs": [
+        "Treasury withdrawal (admin): fees leave the Treasury vault for a wallet."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "amount",
+            "type": "u64"
+          },
+          {
+            "name": "to",
+            "type": "pubkey"
+          },
+          {
+            "name": "authority",
+            "type": "pubkey"
           }
         ]
       }

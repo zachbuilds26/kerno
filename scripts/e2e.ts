@@ -674,17 +674,20 @@ async function main() {
     fail("buy DOWN", e);
   }
 
-  // The position must record the two funding sources separately — that is
-  // what lets a Push refund cash to the wallet and credit to the vault.
+  // The gift is cash: a gift-funded buy lands in the side's cost basis, and
+  // no separate credit basis is tracked.
   const pos: any = await (program.account as any).position.fetch(positionPda);
   // NOTE: `>=` (not `==`) because re-runs append to the same position.
-  if (Number(pos.bonusCost) < BUY) {
-    fail("position.bonus_cost", `expected ≥ ${BUY}, got ${pos.bonusCost}`);
+  if (Number(pos.upCost) < BUY) {
+    fail("position.up_cost", `expected ≥ ${BUY}, got ${pos.upCost}`);
   }
   if (Number(pos.downCost) < BUY) {
     fail("position.down_cost", `expected ≥ ${BUY}, got ${pos.downCost}`);
   }
-  log("position funding split", `bonus ${Number(pos.bonusCost)} / cash ${Number(pos.downCost)}`);
+  if (Number(pos.bonusCost) !== 0) {
+    fail("position.bonus_cost", `expected 0 for new buys, got ${pos.bonusCost}`);
+  }
+  log("position cost basis", `up ${Number(pos.upCost)} / down ${Number(pos.downCost)}`);
 
   // ── 5b. gas sponsorship: the sponsor (admin) fee-pays the demo's buy ──
   // The demo signs the tx; the admin is the fee payer — the user pays $0 SOL.
@@ -849,9 +852,19 @@ async function main() {
     console.log(`  … waiting ${waitSecs}s for window ${windowId} to end`);
     await sleep(waitSecs * 1000);
   }
+  // The keeper settles windows too (settlement is permissionless), so the
+  // round may already be closed by the time we get here.
+  const isSettled = async () => {
+    const m: any = await (program.account as any).market.fetch(marketPda).catch(() => null);
+    return !!m && String(Object.keys(m.status)[0]).toLowerCase() !== "open";
+  };
   // Settle with a retry: transient RPC failures (e.g. blockhash fetch) are
   // common right after window end — retry a few times with short backoff.
   for (let attempt = 1; ; attempt++) {
+    if (await isSettled()) {
+      log("settle_window", "already settled by another crank");
+      break;
+    }
     try {
       // Fetched AFTER window_end: the program requires publish_time ≥ window_end.
       const sig = await crankWithPyth(connection, admin, (priceUpdate) =>
@@ -873,6 +886,10 @@ async function main() {
       log("settle_window", `sig=${sig.slice(0, 16)}…`);
       break;
     } catch (e) {
+      if (await isSettled()) {
+        log("settle_window", "settled by another crank while retrying");
+        break;
+      }
       if (attempt >= 4) fail("settle_window", e);
       console.log(`  ! settle_window attempt ${attempt} failed, retrying in 10s…`);
       await sleep(10_000);
