@@ -96,4 +96,8 @@ pub enum KernoError {
     // ── Oracle price sanity ────────────────────────────────────────────────
     #[msg("Pyth price is non-positive or has an unreasonable confidence interval")]
     InvalidPrice,
+    #[msg("Open price was published before the window started")]
+    OpenPriceTooEarly,
+    #[msg("Close price was published too long after window end")]
+    ClosePriceTooLate,
 }

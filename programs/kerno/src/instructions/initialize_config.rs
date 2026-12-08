@@ -6,7 +6,7 @@ use anchor_spl::token::{Mint, Token, TokenAccount};
 use crate::errors::KernoError;
 use crate::events::ConfigInitialized;
 use crate::state::{
-    Config, BONUS_VAULT_SEED, CONFIG_SEED, SPONSOR_SEED, TREASURY_SEED,
+    Config, ADMIN, BONUS_VAULT_SEED, CONFIG_SEED, SPONSOR_SEED, TREASURY_SEED,
 };
 
 #[derive(Accounts)]
@@ -86,6 +86,12 @@ pub fn initialize_config(
     gas_sponsor: bool,
     bonus_amount: u64,
 ) -> Result<()> {
+    // One-time setup: only the platform admin may create the config, so a
+    // fresh deployment cannot be front-run.
+    require!(
+        ctx.accounts.authority.key() == ADMIN,
+        KernoError::NotAuthority
+    );
     require!(fee_bps > 0, KernoError::ZeroFee);
     require!(
         fee_bps <= crate::state::MAX_FEE_BPS

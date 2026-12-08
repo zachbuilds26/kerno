@@ -78,6 +78,11 @@ pub mod kerno {
         instructions::collect_fees::collect_fees(ctx)
     }
 
+    /// Admin: move collected fees from the Treasury vault to the admin wallet.
+    pub fn withdraw_treasury(ctx: Context<WithdrawTreasury>, amount: u64) -> Result<()> {
+        instructions::withdraw_treasury::withdraw_treasury(ctx, amount)
+    }
+
     /// Permissionless crank: open the current 15-min window + capture Pyth OPEN.
     pub fn open_window(ctx: Context<OpenWindow>, window_id: u64) -> Result<()> {
         instructions::open_window::open_window(ctx, window_id)

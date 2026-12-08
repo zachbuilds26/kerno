@@ -6,11 +6,10 @@
 //! `BonusVault → pool_vault` (signed by the config PDA) instead of
 //! `user_usdc → pool_vault`.
 //!
-//! This is what makes the bonus *bet-only*: the credit lives in the vault
-//! until it is placed on a market, so it can never be withdrawn as cash.
-//! Winnings from a bonus-funded position are ordinary cash (that is the
-//! point of a free bet); a Push returns the stake to the vault, though the
-//! wallet's credit record is not restored (see docs/audit-notes.md R1).
+//! The gift is cash: the fill is booked exactly like a wallet-funded buy, so
+//! its stake joins the position's cost basis and a Push refund goes back to
+//! the wallet. The vault is only where the gift is minted; it is not a
+//! separate "credit" currency.
 
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};
@@ -104,7 +103,7 @@ pub struct BuyWithBonus<'info> {
 
 /// # Arguments
 /// * `side`      — 0 = UP, 1 = DOWN
-/// * `amount_in` — credit to spend (fee included), must be <= `remaining`
+/// * `amount_in` — gift USDC to spend, must be <= `remaining`
 pub fn buy_with_bonus(ctx: Context<BuyWithBonus>, side: u8, amount_in: u64) -> Result<()> {
     let side = Side::from_u8(side)?;
 
@@ -137,7 +136,7 @@ pub fn buy_with_bonus(ctx: Context<BuyWithBonus>, side: u8, amount_in: u64) -> R
         ctx.bumps.position,
         side,
         amount_in,
-        true,
+        false,
         fee_bps,
     )?;
 

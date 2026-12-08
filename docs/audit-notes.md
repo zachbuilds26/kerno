@@ -162,6 +162,20 @@ Shipped with the S2 build (`d710a25`):
 Verified: devnet S2 lifecycle (sell, remove_liquidity, collect_fees exercised in
 the e2e; Rust unit suite 31/31).
 
+## 4.8 (2026-12-08) Post-audit hardening
+
+| Item | Change | File |
+|---|---|---|
+| Fee charged to the trader | Shares are quoted on `amount_in - fee_total`; only the net enters the reserve | `instructions/buy.rs` |
+| Settlement pinned to the round | Open price must be published at/after window start; close within 120s of window end (admin may settle later after a 10-minute grace) | `open_window.rs`, `settle_window.rs` |
+| Treasury withdrawal | New admin-only `withdraw_treasury` moves fees from the Treasury vault to the admin wallet | `instructions/withdraw_treasury.rs` |
+| LP floor | `remove_liquidity` protects the pending treasury slice | `remove_liquidity.rs` |
+| LP redemption | Pro-rata of pool value (reserve + accrued LP fees − pending), not 1:1 | `remove_liquidity.rs` |
+| Gift is cash | Bonus-funded fills book like wallet-funded buys (no separate credit basis) | `buy_with_bonus.rs` |
+| Init authority | `initialize_config` requires the hardcoded `ADMIN` key | `initialize_config.rs`, `state.rs` |
+
+Verified: Rust unit suite 35/35.
+
 ## 5. Sign-off
 
 - [ ] Full test suite green (`anchor test` + devnet e2e)

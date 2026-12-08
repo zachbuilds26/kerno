@@ -27,6 +27,7 @@ pub mod remove_liquidity;
 pub mod sell;
 pub mod set_policy;
 pub mod settle_window;
+pub mod withdraw_treasury;
 
 // Anchor's `#[program]` codegen emits `pub use crate::__client_accounts_*::*`
 // at the **crate root**, but `#[derive(Accounts)]` places those modules inside
@@ -47,3 +48,4 @@ pub use remove_liquidity::*;
 pub use sell::*;
 pub use set_policy::*;
 pub use settle_window::*;
+pub use withdraw_treasury::*;

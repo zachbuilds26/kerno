@@ -103,6 +103,12 @@ pub fn open_window(ctx: Context<OpenWindow>, window_id: u64) -> Result<()> {
         (price.conf as u128) <= (price.price as u128) * 100,
         KernoError::InvalidPrice
     );
+    // Pin the open price to this round: an update older than the window start
+    // belongs to a previous round and must not set this one's strike.
+    require!(
+        price.publish_time >= window_start,
+        KernoError::OpenPriceTooEarly
+    );
 
     // Effects — market record (immutable oracle fields from here on).
     let market = &mut ctx.accounts.market;

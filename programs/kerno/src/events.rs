@@ -104,6 +104,14 @@ pub struct FeesCollected {
     pub authority: Pubkey,
 }
 
+/// Treasury withdrawal (admin): fees leave the Treasury vault for a wallet.
+#[event]
+pub struct TreasuryWithdrawn {
+    pub amount: u64,
+    pub to: Pubkey,
+    pub authority: Pubkey,
+}
+
 /// Config initialized (one-time).
 #[event]
 pub struct ConfigInitialized {

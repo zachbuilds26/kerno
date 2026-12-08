@@ -69,12 +69,13 @@ pub struct RemoveLiquidity<'info> {
 }
 
 /// The minimum reserve that must remain after a withdrawal: outstanding
-/// obligations only. `paid_out` is cumulative, so it must be subtracted —
-/// keeping it as a floor would permanently lock the LP's residual funds.
+/// obligations plus the treasury's pending slice. `paid_out` is cumulative,
+/// so it must be subtracted — keeping it as a floor would permanently lock
+/// the LP's residual funds.
 fn withdrawal_floor(pool: &Pool, market: &Market) -> u64 {
     let paid = pool.paid_out;
     let refund_floor = market.up_cost.saturating_add(market.down_cost);
-    match market.outcome {
+    let obligations = match market.outcome {
         Outcome::Up => market.up_shares.saturating_sub(paid),
         Outcome::Down => market.down_shares.saturating_sub(paid),
         Outcome::Push => refund_floor.saturating_sub(paid),
@@ -84,7 +85,39 @@ fn withdrawal_floor(pool: &Pool, market: &Market) -> u64 {
             .up_shares
             .max(market.down_shares)
             .max(refund_floor),
+    };
+    // Fees already earned by the treasury are owed on top of the positions.
+    obligations.saturating_add(pool.pending_treasury_fees)
+}
+
+/// Splits a redemption of `amount` LP shares into the cash part (principal
+/// plus pool gains) and the accrued-fee part. One share is worth the pool's
+/// reserve plus accrued LP fees, minus the treasury's pending slice.
+fn redeem_parts(
+    reserve: u64,
+    pending: u64,
+    fees: u64,
+    lp_shares: u64,
+    amount: u64,
+) -> Result<(u64, u64)> {
+    require!(lp_shares > 0, KernoError::InsufficientLiquidity);
+    let value = reserve.saturating_add(fees).saturating_sub(pending);
+    let gross = mul_div(amount, value, lp_shares)?;
+    let fees_part = mul_div(amount, fees, lp_shares)?;
+    Ok((gross.saturating_sub(fees_part), fees_part))
+}
+
+/// `a × b / d` with checked `u128` intermediates.
+fn mul_div(a: u64, b: u64, d: u64) -> Result<u64> {
+    if d == 0 {
+        return Err(error!(KernoError::DivisionByZero));
     }
+    let v = (a as u128)
+        .checked_mul(b as u128)
+        .ok_or(KernoError::Overflow)?
+        .checked_div(d as u128)
+        .ok_or(KernoError::DivisionByZero)?;
+    u64::try_from(v).map_err(|_| error!(KernoError::Overflow))
 }
 
 pub fn remove_liquidity(ctx: Context<RemoveLiquidity>, amount: u64) -> Result<()> {
@@ -98,18 +131,25 @@ pub fn remove_liquidity(ctx: Context<RemoveLiquidity>, amount: u64) -> Result<()
 
     let pool = &ctx.accounts.pool;
     let market = &ctx.accounts.market;
-    let reserve_after = pool
-        .reserve
-        .checked_sub(amount)
-        .ok_or(KernoError::InsufficientLiquidity)?;
-    require!(
-        reserve_after >= withdrawal_floor(pool, market),
-        KernoError::InsufficientLiquidity
-    );
+    let (cash_wanted, fees_part) = redeem_parts(
+        pool.reserve,
+        pool.pending_treasury_fees,
+        pool.lp_fees_accrued,
+        pool.lp_shares,
+        amount,
+    )?;
+    // Never withdraw into the position obligations or the treasury's slice.
+    let cash = cash_wanted.min(pool.reserve.saturating_sub(withdrawal_floor(pool, market)));
+    let payout = cash.saturating_add(fees_part);
+    require!(payout > 0, KernoError::InsufficientLiquidity);
 
     // ── Effects: pool loses USDC + LP shares, LP position loses shares ─
     let pool = &mut ctx.accounts.pool;
-    pool.reserve = reserve_after;
+    pool.reserve = pool
+        .reserve
+        .checked_sub(cash)
+        .ok_or(KernoError::InsufficientLiquidity)?;
+    pool.lp_fees_accrued = pool.lp_fees_accrued.saturating_sub(fees_part);
     pool.lp_shares = pool
         .lp_shares
         .checked_sub(amount)
@@ -134,19 +174,20 @@ pub fn remove_liquidity(ctx: Context<RemoveLiquidity>, amount: u64) -> Result<()
             },
             &[seeds],
         ),
-        amount,
+        payout,
     )?;
 
     emit!(LiquidityRemoved {
         window_id: market.window_id,
         lp: ctx.accounts.lp.key(),
-        amount,
+        amount: payout,
         pool_reserve: pool.reserve,
     });
 
     msg!(
-        "remove_liquidity: {} from window {} (reserve={})",
+        "remove_liquidity: {} shares -> {} USDC from window {} (reserve={})",
         amount,
+        payout,
         market.window_id,
         pool.reserve
     );
@@ -209,6 +250,25 @@ mod tests {
         let m = test_market(Outcome::Push, 500, 500);
         assert_eq!(withdrawal_floor(&test_pool(1_000, 0), &m), 1_000);
         assert_eq!(withdrawal_floor(&test_pool(1_000, 400), &m), 600);
+
+        // The treasury's pending slice is protected on top of the positions.
+        let m = test_market(Outcome::Up, 600, 400);
+        let mut pool = test_pool(1_000, 0);
+        pool.pending_treasury_fees = 120;
+        assert_eq!(withdrawal_floor(&pool, &m), 720);
+    }
+
+    #[test]
+    fn redemption_shares_the_pool_value() {
+        // reserve 1000, pending 100, fees 50, 1000 shares; redeem 500.
+        // value = 950 -> gross 475, fees part 25, cash 450.
+        assert_eq!(redeem_parts(1_000, 100, 50, 1_000, 500).unwrap(), (450, 25));
+        // Gains: reserve above the deposited principal flows to the LP.
+        assert_eq!(redeem_parts(2_000, 0, 0, 1_000, 500).unwrap(), (1_000, 0));
+        // Losses: the LP takes the hit too.
+        assert_eq!(redeem_parts(400, 0, 0, 1_000, 500).unwrap(), (200, 0));
+        // Zero shares can never be redeemed.
+        assert!(redeem_parts(1_000, 0, 0, 0, 500).is_err());
     }
 
     #[test]

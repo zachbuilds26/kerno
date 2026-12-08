@@ -22,6 +22,12 @@ use crate::state::{
     POOL_VAULT_SEED, TREASURY_SEED,
 };
 
+/// How late after `window_end` the close price may be published on the normal
+/// path. Pyth updates roughly once a second, so two minutes is ample.
+const CLOSE_PRICE_TOLERANCE_SECS: i64 = 120;
+/// After this much delay the admin may settle with a later price (fallback).
+const LATE_SETTLE_GRACE_SECS: i64 = 600;
+
 #[derive(Accounts)]
 #[instruction(window_id: u64)]
 pub struct SettleWindow<'info> {
@@ -107,6 +113,26 @@ pub fn settle_window(ctx: Context<SettleWindow>, window_id: u64) -> Result<()> {
         price.publish_time >= ctx.accounts.market.window_end,
         KernoError::ClosePriceTooEarly
     );
+    // The close must be the price from right after the whistle, not one from
+    // minutes later. If the round has been stuck past the grace period (keeper
+    // outage), the admin may settle with a later price so it can never freeze.
+    let is_admin = ctx.accounts.crank.key() == ctx.accounts.config.authority;
+    let stuck = now >= ctx
+        .accounts
+        .market
+        .window_end
+        .saturating_add(LATE_SETTLE_GRACE_SECS);
+    if !(is_admin && stuck) {
+        require!(
+            price.publish_time
+                <= ctx
+                    .accounts
+                    .market
+                    .window_end
+                    .saturating_add(CLOSE_PRICE_TOLERANCE_SECS),
+            KernoError::ClosePriceTooLate
+        );
+    }
     require!(price.price > 0, KernoError::InvalidPrice);
     require!(
         (price.conf as u128) <= (price.price as u128) * 100,

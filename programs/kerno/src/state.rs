@@ -17,6 +17,13 @@ pub const WINDOW_SECS: i64 = 900;
 /// Basis points denominator.
 pub const BPS: u64 = 10_000;
 
+/// The platform admin. A fresh deployment can only be initialized by this
+/// key, so nobody can front-run `initialize_config` and take the config.
+pub const ADMIN: Pubkey = Pubkey::new_from_array([
+    138, 16, 121, 73, 168, 246, 172, 207, 76, 88, 111, 9, 199, 94, 214, 62, 3, 157, 216, 8, 111,
+    199, 20, 155, 12, 168, 190, 34, 126, 204, 38, 153,
+]);
+
 /// Platform fee on every fill: 100 bps (1%).
 pub const FEE_BPS: u64 = 100;
 /// Cap for the effective fee of any fill: 10% of notional.
