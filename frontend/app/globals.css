@@ -380,6 +380,22 @@ select {
 .notice button {
   margin-left: auto;
   flex: none;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--faint);
+  cursor: pointer;
+  appearance: none;
+}
+
+.notice button:hover {
+  color: var(--ink);
+  background: transparent;
 }
 
 /* ── page shell ─────────────────────────────────────────────────────────── */

@@ -332,7 +332,7 @@ export default function TradePage() {
         null,
         onSent,
       );
-      setNotice({ kind: "ok", text: `Bought $${value.toFixed(2)} of ${side.toUpperCase()} · ${sig.slice(0, 8)}…` });
+      setNotice({ kind: "ok", text: `Bought $${value.toFixed(2)} of ${side.toUpperCase()} · tx ${sig.slice(0, 8)}…` });
       addActivity({
         type: "prediction",
         amount: value,
