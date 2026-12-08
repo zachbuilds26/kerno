@@ -1,42 +1,134 @@
 "use client";
 
-import { X } from "lucide-react";
-import { useWallet } from "@/components/WalletProvider";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowRight, Check, X } from "lucide-react";
+import { BrandMark } from "@/components/Brand";
 
-/** First-connect gift notice: bottom sheet on mobile, centred card on desktop. */
+const KEY = "kerno.onboarded.v1";
+
+const SLIDES = [
+  {
+    title: "Welcome to Kerno",
+    body: "Fifteen-minute Bitcoin markets on Solana. New wallets start with $100 USDC and a little SOL on us.",
+    cta: "Show me how",
+  },
+  {
+    title: "Pick a side",
+    body: "Every round opens a fresh Bitcoin window. Call Higher or Lower, set your amount, and confirm before the clock hits zero.",
+    cta: "Next",
+  },
+  {
+    title: "Settle and claim",
+    body: "The Pyth close settles each round. Winners claim straight from Positions, and your wallet keeps custody the whole time.",
+    cta: "Start trading",
+  },
+];
+
+/** First-visit walkthrough: three short slides, remembered on the device. */
 export default function WelcomeBonus() {
-  const { welcomeOpen, closeWelcome } = useWallet();
-  if (!welcomeOpen) return null;
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem(KEY)) setOpen(true);
+    } catch {
+      /* storage can be blocked; just skip the walkthrough */
+    }
+  }, []);
+
+  const close = () => {
+    try {
+      localStorage.setItem(KEY, "1");
+    } catch {
+      /* ignore */
+    }
+    setOpen(false);
+  };
+
+  if (!open) return null;
+  const slide = SLIDES[step];
 
   return (
-    <div className="predict-scrim" onClick={closeWelcome}>
-      <div
-        className="predict-sheet welcome-sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Welcome to Kerno"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="ps-head">
-          <b>Welcome to Kerno</b>
-          <button type="button" aria-label="Close" onClick={closeWelcome}>
-            <X size={18} />
-          </button>
-        </div>
-        <div className="wb-center">
-          <span className="wb-lead">You just got</span>
-          <span className="wb-amount">
-            $100 <span className="wb-unit">USDC</span>
-          </span>
-        </div>
-        <p className="wb-copy">
-          Real devnet USDC in your wallet — not credit. Deposit it, withdraw it,
-          or put it on a Bitcoin round. We also sent a little SOL for network
-          fees, though gas is always on us.
-        </p>
-        <button type="button" className="cta-predict wb-got-it" onClick={closeWelcome}>
-          Got it
+    <div
+      className="onboard"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Welcome to Kerno"
+    >
+      <div className="onboard-card">
+        <button
+          type="button"
+          className="onboard-x"
+          aria-label="Close"
+          onClick={close}
+        >
+          <X size={18} />
         </button>
+
+        <span className="onboard-logo">
+          <BrandMark size={44} />
+        </span>
+        <span className="onboard-kicker">KERNO · SOLANA DEVNET</span>
+        <h2>{slide.title}</h2>
+        <p>{slide.body}</p>
+
+        <div className="onboard-visual" aria-hidden="true">
+          {step === 0 && (
+            <>
+              <span className="onboard-gift">
+                $100 <small>USDC welcome gift</small>
+              </span>
+              <span className="onboard-gift sol">
+                + SOL <small>for fees</small>
+              </span>
+            </>
+          )}
+          {step === 1 && (
+            <div className="onboard-sides">
+              <span className="up">Higher 52¢</span>
+              <span className="down">Lower 48¢</span>
+            </div>
+          )}
+          {step === 2 && (
+            <div className="onboard-settled">
+              <span className="ok">
+                <Check size={12} strokeWidth={3} />
+              </span>
+              Round settled on-chain
+              <b>Claim in Positions</b>
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className="onboard-cta"
+          onClick={() => {
+            if (step < SLIDES.length - 1) {
+              setStep(step + 1);
+              return;
+            }
+            close();
+            router.push("/markets");
+          }}
+        >
+          {slide.cta} <ArrowRight size={16} strokeWidth={2.6} />
+        </button>
+
+        <div className="onboard-dots">
+          {SLIDES.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              className={i === step ? "on" : ""}
+              aria-label={`Slide ${i + 1}`}
+              onClick={() => setStep(i)}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );

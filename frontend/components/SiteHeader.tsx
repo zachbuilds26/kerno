@@ -13,6 +13,7 @@ import {
   Wallet,
 } from "lucide-react";
 import Brand, { BrandMark, BrandWordmark } from "@/components/Brand";
+import TraderAvatar from "@/components/TraderAvatar";
 import { useWallet } from "@/components/WalletProvider";
 import WalletPicker from "@/components/WalletPicker";
 import { shortAddress } from "@/lib/kerno";
@@ -114,9 +115,11 @@ export default function SiteHeader() {
                   type="button"
                   className="btn-launch btn-connect account-pill"
                   aria-expanded={accountOpen}
+                  aria-label="Wallet menu"
                   onClick={() => setAccountOpen((v) => !v)}
                 >
-                  {shortAddress(address, 4, 4)}
+                  <TraderAvatar address={address} size={22} />
+                  <span className="acct-addr">{shortAddress(address, 4, 4)}</span>
                   <ChevronDown size={13} strokeWidth={2.4} />
                 </button>
                 {accountOpen && (
