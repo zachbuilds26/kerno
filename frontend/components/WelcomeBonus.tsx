@@ -1,24 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
-import { ArrowRight, Check, X } from "lucide-react";
-import { BrandMark } from "@/components/Brand";
+import { usePathname, useRouter } from "next/navigation";
+import { ArrowRight, ArrowUpDown, BadgeCheck, Check, Gift, X } from "lucide-react";
 
 const KEY = "kerno.onboarded.v1";
 
 const SLIDES = [
   {
+    icon: Gift,
     title: "Welcome to Kerno",
     body: "Fifteen-minute Bitcoin markets on Solana. New wallets start with $100 USDC and a little SOL on us.",
     cta: "Show me how",
   },
   {
+    icon: ArrowUpDown,
     title: "Pick a side",
     body: "Every round opens a fresh Bitcoin window. Call Higher or Lower, set your amount, and confirm before the clock hits zero.",
     cta: "Next",
   },
   {
+    icon: BadgeCheck,
     title: "Settle and claim",
     body: "The Pyth close settles each round. Winners claim straight from Positions, and your wallet keeps custody the whole time.",
     cta: "Start trading",
@@ -28,6 +30,7 @@ const SLIDES = [
 /** First-visit walkthrough: three short slides, remembered on the device. */
 export default function WelcomeBonus() {
   const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
 
@@ -48,8 +51,11 @@ export default function WelcomeBonus() {
     setOpen(false);
   };
 
-  if (!open) return null;
+  // The landing and docs pages have their own introduction: don't interrupt
+  // them, and don't mark the walkthrough as seen either.
+  if (!open || pathname === "/" || pathname.startsWith("/docs")) return null;
   const slide = SLIDES[step];
+  const Icon = slide.icon;
 
   return (
     <div
@@ -69,7 +75,7 @@ export default function WelcomeBonus() {
         </button>
 
         <span className="onboard-logo">
-          <BrandMark size={44} />
+          <Icon size={34} strokeWidth={1.8} />
         </span>
         <span className="onboard-kicker">KERNO · SOLANA DEVNET</span>
         <h2>{slide.title}</h2>

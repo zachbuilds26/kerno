@@ -40,6 +40,7 @@ type Call = {
   user: PositionInfo["user"];
   side: "up" | "down";
   cost: bigint;
+  payout: bigint;
 };
 
 function CallRow({ call }: { call: Call }) {
@@ -50,13 +51,14 @@ function CallRow({ call }: { call: Call }) {
         <TraderAvatar address={call.user.toBase58()} size={24} />
         <b>{shortAddress(call.user.toBase58(), 6, 4)}</b>
       </div>
-      <span>
+      <span className="call-side-cell">
         <span className={`call-pill ${up ? "up" : "down"}`}>
           {up ? <ArrowUp size={11} strokeWidth={2.8} /> : <ArrowDown size={11} strokeWidth={2.8} />}
           {up ? " Higher" : " Lower"}
         </span>
       </span>
       <span className="call-amt">{formatUsdc(call.cost)}</span>
+      <span className="call-payout">{formatUsdc2(call.payout)}</span>
     </div>
   );
 }
@@ -146,6 +148,7 @@ export default function RoundDock({
           user: p.user,
           side: "up",
           cost: p.upCost,
+          payout: p.upShares,
         });
       }
       if (p.downShares > 0n) {
@@ -154,6 +157,7 @@ export default function RoundDock({
           user: p.user,
           side: "down",
           cost: p.downCost,
+          payout: p.downShares,
         });
       }
     }
@@ -213,7 +217,8 @@ export default function RoundDock({
           <div className="dock-th" aria-hidden="true">
             <span>Trader</span>
             <span>Call</span>
-            <span>In</span>
+            <span className="r">In</span>
+            <span className="r">Payout</span>
           </div>
         )}
         {loading && <div className="loading">reading the round…</div>}

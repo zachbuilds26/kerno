@@ -198,6 +198,7 @@ export default function PortfolioPage() {
 
   return (
     <div className="app page pf2">
+      <h1 className="pf2-heading">Portfolio</h1>
       <div className="pf2-net">
         <div className="pf2-net-head">
           <span>Net Worth</span>
