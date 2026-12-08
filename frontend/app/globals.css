@@ -2596,9 +2596,10 @@ select {
 /* dock */
 .dock {
   border: 1px solid var(--line);
-  border-radius: var(--r);
+  border-radius: 18px;
   background: var(--surface);
   overflow: hidden;
+  padding: 10px;
 }
 
 .dock-tabs {
@@ -5227,8 +5228,14 @@ details.dev[open] > summary {
   width: 70%;
   height: 13px;
   border-radius: 2px;
-  background: #1a1a1d;
-  animation: pos2-pulse 1.4s ease-in-out infinite;
+  background: linear-gradient(
+    100deg,
+    rgba(244, 241, 234, 0.05) 20%,
+    rgba(244, 241, 234, 0.14) 45%,
+    rgba(244, 241, 234, 0.05) 70%
+  );
+  background-size: 220% 100%;
+  animation: skeleton-shimmer 1.3s linear infinite;
 }
 
 .pos2-skeleton span:first-child .sk {
@@ -7710,11 +7717,13 @@ details.dev[open] > summary {
   .trade-grid {
     gap: 10px;
   }
-  .market-chart-card,
-  .trade-grid > .dock {
+  .market-chart-card {
     border-left: 0;
     border-right: 0;
     border-radius: 0;
+  }
+  .trade-grid > .dock {
+    margin: 0 12px;
   }
   /* The header already ends in a hairline: the card sits flush under it. */
   .market-chart-card {
@@ -7748,16 +7757,16 @@ details.dev[open] > summary {
 /* ── Dock tabs: no card, large predict-style tabs ─────────────────────── */
 
 .trade-grid > .dock {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  overflow: visible;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  overflow: hidden;
 }
 
 .dock-tabs {
-  display: inline-flex;
+  display: flex;
   gap: 4px;
-  margin-bottom: 10px;
+  margin: 0 0 8px;
   padding: 4px;
   border: 1px solid var(--line);
   border-radius: 999px;
@@ -7766,7 +7775,7 @@ details.dev[open] > summary {
 
 .dock-tab {
   position: static;
-  flex: none;
+  flex: 1;
   padding: 8px 16px;
   border: 0;
   border-radius: 999px;
@@ -7775,7 +7784,7 @@ details.dev[open] > summary {
   font-size: 13px;
   font-weight: 700;
   color: var(--muted);
-  text-align: left;
+  text-align: center;
   text-transform: none;
 }
 
@@ -8317,12 +8326,12 @@ details.dev[open] > summary {
   .call-row {
     grid-template-columns: minmax(0, 1.2fr) 82px 44px 58px;
     gap: 8px;
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: 6px;
+    padding-right: 6px;
   }
   .dock-row3 {
-    padding-left: 16px;
-    padding-right: 16px;
+    padding-left: 6px;
+    padding-right: 6px;
   }
   .dock-th {
     font-size: 7.5px;
@@ -8436,4 +8445,17 @@ details.dev[open] > summary {
   .pos2-head > span:last-child {
     background: #141416;
   }
+}
+
+/* Positions W/L split */
+.pos2-stat b.wl .up { color: var(--higher); }
+.pos2-stat b.wl .down { color: var(--lower); }
+.pos2-stat b.wl .sep { margin: 0 2px; color: var(--muted); }
+
+/* Payout box prompt when no amount is entered */
+.oc-payout b.is-hint {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
 }

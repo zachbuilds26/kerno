@@ -3,7 +3,7 @@
 // Positions — every prediction the connected wallet has made, with outcomes
 // and one-tap claims.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Layers, Trophy, Wallet } from "lucide-react";
+import { Wallet } from "lucide-react";
 import { useWallet } from "@/components/WalletProvider";
 import {
   claim as claimTx,
@@ -94,11 +94,19 @@ export default function PositionsPage() {
     (n, r) => (r.market.status === "open" ? n + sideCount(r) : n),
     0,
   );
-  const won = rows.filter(
-    (r) =>
-      (r.market.outcome === "up" && r.position.upShares > 0n) ||
-      (r.market.outcome === "down" && r.position.downShares > 0n),
-  ).length;
+  let won = 0;
+  let lost = 0;
+  for (const r of rows) {
+    if (r.market.status !== "settled" || r.market.outcome === "push") continue;
+    if (r.position.upShares > 0n) {
+      if (r.market.outcome === "up") won++;
+      else lost++;
+    }
+    if (r.position.downShares > 0n) {
+      if (r.market.outcome === "down") won++;
+      else lost++;
+    }
+  }
   const claimable = rows.filter((r) => !!r.claimable && !r.position.claimed);
   const value = claimable.reduce((s, r) => s + (r.claimable?.amount ?? 0n), 0n);
 
@@ -116,7 +124,7 @@ export default function PositionsPage() {
         </div>
         <div className="pos2-stats">
           <div className="pos2-stat">
-            <span className="pos2-stat-label"><Layers size={11} /> Total predictions</span>
+            <span className="pos2-stat-label">Total predictions</span>
             <b>{calls}</b>
             <small>across all rounds</small>
           </div>
@@ -126,8 +134,12 @@ export default function PositionsPage() {
             <small>waiting for the close</small>
           </div>
           <div className="pos2-stat">
-            <span className="pos2-stat-label"><Trophy size={11} /> Won</span>
-            <b className="up">{won}</b>
+            <span className="pos2-stat-label">W/L</span>
+            <b className="wl">
+              <span className="up">{won}</span>
+              <span className="sep">/</span>
+              <span className="down">{lost}</span>
+            </b>
             <small>settled in the money</small>
           </div>
           <div className="pos2-stat">

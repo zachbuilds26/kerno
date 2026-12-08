@@ -5,7 +5,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useWallet } from "@/components/WalletProvider";
 import {
-  ArrowUpRight,
   ExternalLink,
   RotateCw,
 } from "lucide-react";
@@ -343,8 +342,6 @@ export default function TradePage() {
       timeZone: "UTC",
     });
   const current = btc;
-  const changePct =
-    strikePrice && current ? ((current - strikePrice) / strikePrice) * 100 : null;
   const mins = Math.floor(left / 60);
   const secs = left % 60;
   const totalVol =
@@ -398,14 +395,7 @@ export default function TradePage() {
                 </b>
               </div>
               <div className="pcard-stat stat-current">
-                <span>
-                  Current Price{" "}
-                  {changePct != null && (
-                    <em className={changePct >= 0 ? "up" : "down"}>
-                      {changePct >= 0 ? "▲" : "▼"} {Math.abs(changePct).toFixed(2)}%
-                    </em>
-                  )}
-                </span>
+                <span>Current Price</span>
                 <b className={belowStrike ? "down" : "up"}>
                   {current ? (
                     <Odometer value={fmtUsd(current)} direction={priceDir} />
@@ -433,7 +423,6 @@ export default function TradePage() {
               </span>
               <span>{market ? `Window ${market.windowId.toString()}` : "Opening"}</span>
               <span>Pyth BTC/USD · Solana devnet</span>
-              <ArrowUpRight size={13} strokeWidth={2.2} />
             </div>
           </div>
         </div>

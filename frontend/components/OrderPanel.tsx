@@ -140,7 +140,9 @@ function PanelBody({
 
       <div className="oc-payout">
         <span>If you&apos;re right</span>
-        <b>{payout ? formatUsdc(payout) : "—"}</b>
+        <b className={payout ? "" : "is-hint"}>
+          {payout ? formatUsdc(payout) : amt <= 0 ? "Enter an amount" : "—"}
+        </b>
       </div>
 
       <div className="bet-available">
