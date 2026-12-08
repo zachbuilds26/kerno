@@ -7808,7 +7808,9 @@ details.dev[open] > summary {
 .predict-sheet.bet-sheet:not(.success) {
   border: 1px solid var(--line);
   border-radius: 16px;
-  background: var(--surface-2);
+  background:
+    radial-gradient(120% 90px at 18% 0%, rgba(237, 99, 50, 0.09), transparent 72%),
+    var(--surface-2);
   color: var(--ink);
   padding: 20px;
 }
@@ -7832,30 +7834,54 @@ details.dev[open] > summary {
 .predict-sheet.bet-sheet:not(.success) .oc-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 5px;
-  padding: 5px;
-  border-radius: 999px;
-  background: var(--surface-3);
+  gap: 8px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
   margin-top: 16px;
 }
 
 .order-card .oc-tabs button,
 .predict-sheet.bet-sheet:not(.success) .oc-tabs button {
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-3);
   color: var(--ink-2);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
-  padding: 10px 8px;
+  padding: 10px 12px;
 }
 
-.order-card .oc-tabs button.on,
-.predict-sheet.bet-sheet:not(.success) .oc-tabs button.on {
-  background: var(--surface);
-  color: var(--ink);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+.order-card .oc-tabs button small,
+.predict-sheet.bet-sheet:not(.success) .oc-tabs button small {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--faint);
+}
+
+.order-card .oc-tabs button.up.on,
+.predict-sheet.bet-sheet:not(.success) .oc-tabs button.up.on {
+  border-color: rgba(46, 207, 135, 0.45);
+  background: rgba(46, 207, 135, 0.1);
+  color: var(--higher);
+}
+
+.order-card .oc-tabs button.down.on,
+.predict-sheet.bet-sheet:not(.success) .oc-tabs button.down.on {
+  border-color: rgba(255, 91, 71, 0.45);
+  background: rgba(255, 91, 71, 0.1);
+  color: var(--lower);
+}
+
+.order-card .oc-tabs button.on small,
+.predict-sheet.bet-sheet:not(.success) .oc-tabs button.on small {
+  color: inherit;
 }
 
 .oc-tri {
@@ -7916,44 +7942,62 @@ details.dev[open] > summary {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
 }
 
 .order-card .oc-quick button,
 .predict-sheet.bet-sheet:not(.success) .oc-quick button {
-  padding: 8px 14px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface-3);
-  color: var(--ink);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 700;
+  padding: 6px 12px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
   cursor: pointer;
 }
 
+.order-card .oc-quick button:hover,
+.predict-sheet.bet-sheet:not(.success) .oc-quick button:hover {
+  border-style: solid;
+  color: var(--ink);
+}
+
+.oc-receipt {
+  margin-top: 16px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-3);
+}
+
 .oc-payout {
-  margin-top: 18px;
-  padding: 16px;
-  border: 1px solid var(--up-line);
-  border-radius: 14px;
-  background: var(--up-soft);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  padding: 12px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
   color: var(--ink);
 }
 
 .oc-payout span {
-  display: block;
-  font-family: var(--font-space);
-  font-size: 12px;
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
 .oc-payout b {
-  display: block;
-  margin-top: 4px;
+  margin: 0;
   font-family: var(--font-hedvig), serif;
-  font-size: 32px;
+  font-size: 22px;
   font-weight: 500;
   font-feature-settings: "lnum", "tnum", "zero";
   color: var(--ink);
@@ -7962,17 +8006,24 @@ details.dev[open] > summary {
 .order-card .bet-available,
 .predict-sheet.bet-sheet:not(.success) .bet-available {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
-  margin-top: 16px;
-  font-family: var(--font-space);
-  font-size: 13px;
+  gap: 12px;
+  margin: 0;
+  padding: 10px 0;
+  border-top: 1px dashed var(--line);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
 .order-card .bet-available b,
 .predict-sheet.bet-sheet:not(.success) .bet-available b {
-  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-2);
 }
 
 .order-card .cta-predict,
@@ -8464,6 +8515,25 @@ details.dev[open] > summary {
 .dock-skel-line.short { width: 42px; }
 .dock-skel-pill { width: 54px; height: 16px; border-radius: 999px; }
 .dock-skel-side { width: 20px; height: 20px; border-radius: 999px; }
+
+/* Devnet tag above the app header logo */
+.brand-mark {
+  position: relative;
+  display: inline-flex;
+}
+
+.brand-devnet {
+  position: absolute;
+  top: -7px;
+  right: -10px;
+  font-family: var(--font-mono);
+  font-size: 7px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--up);
+}
 
 /* Markets page heading */
 .trade-heading { margin: 24px 0 16px; }

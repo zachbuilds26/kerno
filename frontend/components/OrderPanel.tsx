@@ -67,11 +67,11 @@ function PanelBody({
       <div className="oc-tabs">
         <button
           type="button"
-          className={side === "up" ? "on" : ""}
+          className={`up${side === "up" ? " on" : ""}`}
           disabled={!open}
           onClick={() => setSide("up")}
         >
-          <span className="oc-tri">▲</span> Higher
+          <span className="oc-tri">▲</span> Higher <small>{upCents}¢</small>
         </button>
         <button
           type="button"
@@ -79,7 +79,7 @@ function PanelBody({
           disabled={!open}
           onClick={() => setSide("down")}
         >
-          <span className="oc-tri">▼</span> Lower
+          <span className="oc-tri">▼</span> Lower <small>{downCents}¢</small>
         </button>
       </div>
 
@@ -138,16 +138,18 @@ function PanelBody({
         ))}
       </div>
 
-      <div className="oc-payout">
-        <span>If you&apos;re right</span>
-        <b className={payout ? "" : "is-hint"}>
-          {payout ? formatUsdc(payout) : amt <= 0 ? "$0 wins $0" : "—"}
-        </b>
-      </div>
+      <div className="oc-receipt">
+        <div className="oc-payout">
+          <span>If you&apos;re right</span>
+          <b className={payout ? "" : "is-hint"}>
+            {payout ? formatUsdc(payout) : amt <= 0 ? "$0 wins $0" : "—"}
+          </b>
+        </div>
 
-      <div className="bet-available">
-        <span>You have</span>
-        <b>{balance == null ? "—" : `${balance.toFixed(2)} USDC`}</b>
+        <div className="bet-available">
+          <span>You have</span>
+          <b>{balance == null ? "—" : `${balance.toFixed(2)} USDC`}</b>
+        </div>
       </div>
 
       <button

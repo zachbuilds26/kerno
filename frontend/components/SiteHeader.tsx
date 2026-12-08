@@ -10,8 +10,8 @@ import {
   CircleArrowUpLeftExit,
   Copy,
   TrendingUp,
-  Wallet,
 } from "lucide-react";
+import { FaWallet } from "react-icons/fa6";
 import Brand, { BrandMark } from "@/components/Brand";
 import { useWallet } from "@/components/WalletProvider";
 import WalletPicker from "@/components/WalletPicker";
@@ -80,7 +80,10 @@ export default function SiteHeader() {
             <Brand />
           ) : (
             <Link href="/" className="brand" aria-label="Kerno home">
-              <BrandMark size={30} />
+              <span className="brand-mark">
+                <BrandMark size={30} />
+                {!isDocs && <span className="brand-devnet">devnet</span>}
+              </span>
               {isDocs && <span>KERNO</span>}
             </Link>
           )}
@@ -146,7 +149,7 @@ export default function SiteHeader() {
                 className="btn-launch btn-connect"
                 onClick={() => setPickerOpen(true)}
               >
-                <Wallet size={13} strokeWidth={2.4} /> Connect
+                <FaWallet size={12} aria-hidden="true" /> Connect
               </button>
             )}
           </div>
