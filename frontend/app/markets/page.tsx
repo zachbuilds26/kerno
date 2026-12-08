@@ -20,7 +20,6 @@ import {
   getPoolInfo,
   getPosition,
   getUsdcAtaBalance,
-  listMarkets,
   marketPda,
   windowIdNow,
   type ClaimInfo,
@@ -210,23 +209,6 @@ export default function TradePage() {
     return () => clearInterval(iv);
   }, [load, hasMarket]);
 
-  // All-time volume: every USDC staked on every market (cost paid in).
-  const [allVol, setAllVol] = useState<bigint | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const loadVol = async () => {
-      const all = await listMarkets(program);
-      if (!alive || all.length === 0) return;
-      setAllVol(all.reduce((s, m) => s + m.upCost + m.downCost, 0n));
-    };
-    void loadVol();
-    const iv = setInterval(loadVol, 60_000);
-    return () => {
-      alive = false;
-      clearInterval(iv);
-    };
-  }, [program]);
-
   useEffect(() => {
     const iv = setInterval(() => setTick((t) => t + 1), 1000);
     return () => clearInterval(iv);
@@ -340,6 +322,8 @@ export default function TradePage() {
   };
 
   const left = market ? countdownToWindowEnd(market.windowEnd) : 0;
+  // Volume for this live round: everything staked on either side so far.
+  const totalVol = market ? market.upCost + market.downCost : 0n;
   const settling = !!market && market.isOpen && left === 0;
   const clock = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
   const openPrice = market ? btcPrice(market.openPrice, market.openExp) : 0;
@@ -385,7 +369,7 @@ export default function TradePage() {
                 BTC Up or Down 15m
               </b>
               <span>
-                Total Vol {allVol == null ? "…" : formatUsdc(allVol)}
+                Total Vol {formatUsdc(totalVol)}
                 {market
                   ? ` · ${fmtTime(market.windowStart)} – ${fmtTime(market.windowEnd)} UTC`
                   : " · next round opening"}

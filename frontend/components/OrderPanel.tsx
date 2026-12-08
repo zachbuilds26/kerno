@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bitcoin, ChevronLeft, X } from "lucide-react";
+import { FaArrowDown, FaArrowUp } from "react-icons/fa6";
 import SuccessCheck from "@/components/SuccessCheck";
 import SlideToConfirm from "@/components/SlideToConfirm";
 import type { WalletLike } from "@/lib/kerno";
 import { formatUsdc, formatUsdc2, type Side } from "@/lib/fpmm";
 
-const QUICK = ["1", "5", "10", "25"];
+const QUICK = ["2", "5", "10", "MAX"];
 
 type Quote = { up: bigint; down: bigint; indicative?: boolean } | null;
 type Odds = { up: number; down: number };
@@ -71,7 +72,8 @@ function PanelBody({
           disabled={!open}
           onClick={() => setSide("up")}
         >
-          <span className="oc-tri">▲</span> Higher <small>{upCents}¢</small>
+          <FaArrowUp className="oc-tri" aria-hidden="true" /> Higher{" "}
+          <small>{upCents}¢</small>
         </button>
         <button
           type="button"
@@ -79,7 +81,8 @@ function PanelBody({
           disabled={!open}
           onClick={() => setSide("down")}
         >
-          <span className="oc-tri">▼</span> Lower <small>{downCents}¢</small>
+          <FaArrowDown className="oc-tri" aria-hidden="true" /> Lower{" "}
+          <small>{downCents}¢</small>
         </button>
       </div>
 
@@ -133,21 +136,21 @@ function PanelBody({
       <div className="oc-quick">
         {QUICK.map((q) => (
           <button key={q} type="button" disabled={!open} onClick={() => pick(q)}>
-            +${q}
+            {q === "MAX" ? "MAX" : `+$${q}`}
           </button>
         ))}
       </div>
 
       <div className="oc-receipt">
         <div className="oc-payout">
-          <span>If you&apos;re right</span>
+          <span>Payout</span>
           <b className={payout ? "" : "is-hint"}>
             {payout ? formatUsdc(payout) : amt <= 0 ? "$0 wins $0" : "—"}
           </b>
         </div>
 
         <div className="bet-available">
-          <span>You have</span>
+          <span>Balance</span>
           <b>{balance == null ? "—" : `${balance.toFixed(2)} USDC`}</b>
         </div>
       </div>

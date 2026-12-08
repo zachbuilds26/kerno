@@ -131,6 +131,14 @@ export default function PortfolioPage() {
   }, [welcomeVersion]);
 
   const address = wallet?.publicKey.toBase58() ?? "";
+  const recipientIsSelf = useMemo(() => {
+    if (!wallet) return false;
+    try {
+      return new PublicKey(recipient.trim()).equals(wallet.publicKey);
+    } catch {
+      return false;
+    }
+  }, [recipient, wallet]);
 
   const openWithdraw = () => {
     if (!wallet) {
@@ -164,17 +172,21 @@ export default function PortfolioPage() {
       setError("Amount exceeds your USDC balance.");
       return;
     }
+    let to: PublicKey;
     try {
-      new PublicKey(recipient.trim());
+      to = new PublicKey(recipient.trim());
     } catch {
       setError("Enter a valid recipient wallet address.");
+      return;
+    }
+    if (to.equals(wallet.publicKey)) {
+      setError("You can't send USDC from your wallet to the same wallet.");
       return;
     }
     setWithdrawing(true);
     setError(null);
     try {
       const source = getAssociatedTokenAddressSync(USDC_MINT, wallet.publicKey);
-      const to = new PublicKey(recipient.trim());
       const destination = getAssociatedTokenAddressSync(USDC_MINT, to);
       const ix = [];
       if (!(await connection.getAccountInfo(destination))) {
@@ -452,16 +464,28 @@ export default function PortfolioPage() {
                   <input
                     value={recipient}
                     onChange={(e) => setRecipient(e.target.value)}
+                    onFocus={(e) =>
+                      e.currentTarget.scrollIntoView({
+                        block: "center",
+                        behavior: "smooth",
+                      })
+                    }
                     placeholder="Recipient wallet address"
                     spellCheck={false}
                     aria-label="Recipient address"
                   />
                 </label>
-                {error && <div className="ps-error">{error}</div>}
+                {recipientIsSelf ? (
+                  <div className="ps-error">
+                    You can&apos;t send USDC from your wallet to the same wallet.
+                  </div>
+                ) : (
+                  error && <div className="ps-error">{error}</div>
+                )}
                 <button
                   type="button"
                   className="cta-predict"
-                  disabled={withdrawing}
+                  disabled={withdrawing || recipientIsSelf}
                   onClick={doWithdraw}
                 >
                   {withdrawing ? "Withdrawing…" : "Withdraw"}

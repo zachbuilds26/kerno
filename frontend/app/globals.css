@@ -7836,9 +7836,16 @@ details.dev[open] > summary {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   padding: 0;
+  border: 0;
   border-radius: 0;
   background: none;
-  margin-top: 16px;
+  margin: 16px 0 0;
+}
+
+.order-card .oc-tabs button:focus,
+.predict-sheet.bet-sheet:not(.success) .oc-tabs button:focus {
+  outline: none;
+  box-shadow: none;
 }
 
 .order-card .oc-tabs button,
@@ -7921,7 +7928,7 @@ details.dev[open] > summary {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  font-family: var(--font-display);
+  font-family: var(--font-hedvig), serif;
   font-size: 40px;
   font-weight: 700;
   color: var(--ink);
@@ -8524,20 +8531,21 @@ details.dev[open] > summary {
 
 .brand-devnet {
   position: absolute;
-  top: -7px;
-  right: -10px;
-  font-family: var(--font-mono);
-  font-size: 7px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
+  left: calc(100% + 6px);
+  top: -4px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
   line-height: 1;
-  text-transform: uppercase;
+  text-transform: lowercase;
   color: var(--up);
+  pointer-events: none;
 }
 
-/* Markets page heading */
-.trade-heading { margin: 24px 0 16px; }
+/* Markets page heading - phones only */
+.trade-heading { display: none; }
 
 @media (max-width: 767px) {
-  .trade-heading { margin: 18px 16px 14px; }
+  .trade-heading { display: block; margin: 18px 16px 14px; }
 }
