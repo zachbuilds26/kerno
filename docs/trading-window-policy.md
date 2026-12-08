@@ -73,6 +73,10 @@ lp_bps/100, so at the base fee it's 50 bps (0.5%), at the 4.75% expiry fee
 it's 237.5 bps (2.375%) — and `lp_fee + treasury_fee == fee_total` holds by
 construction.
 
+The fee is the trader's: shares are quoted on `net_in = amount_in −
+fee_total`, and only `net_in` enters the pool reserve. The trader still pays
+`amount_in`, so the fee never comes out of LP capital.
+
 ### 2.4 Residual, accepted
 
 - A trader with a real edge still gets a good price early in the window —

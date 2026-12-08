@@ -33,6 +33,7 @@ import {
   formatUsdc,
   indicativeQuote,
   marginalPrices,
+  netOfFee,
   quoteFpmm,
   type Side,
 } from "@/lib/fpmm";
@@ -286,18 +287,21 @@ export default function TradePage() {
     // scaled value overflows) is NaN/Infinity, and BigInt() throws on both.
     if (!Number.isFinite(micro) || micro <= 0) return null;
     const amt = BigInt(micro);
+    // The program charges the fee out of the payment before pricing shares.
+    const net = netOfFee(amt);
+    if (net <= 0n) return null;
     // No seeded liquidity on devnet yet — show an indicative payout from a
     // balanced reference curve rather than a dead "wins —".
     if (!pool || !market || pool.reserve === 0n) {
       return {
-        up: indicativeQuote(amt, "up"),
-        down: indicativeQuote(amt, "down"),
+        up: indicativeQuote(net, "up"),
+        down: indicativeQuote(net, "down"),
         indicative: true,
       };
     }
     return {
-      up: quoteFpmm(pool.reserve, market.upShares, market.downShares, amt, "up"),
-      down: quoteFpmm(pool.reserve, market.upShares, market.downShares, amt, "down"),
+      up: quoteFpmm(pool.reserve, market.upShares, market.downShares, net, "up"),
+      down: quoteFpmm(pool.reserve, market.upShares, market.downShares, net, "down"),
       indicative: false,
     };
   }, [pool, market, amount]);

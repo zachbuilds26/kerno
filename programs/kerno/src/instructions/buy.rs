@@ -132,8 +132,10 @@ pub(crate) fn apply_fill(
     // `fee_bps` is the *effective* fee (flat or time-ramped). `lp_bps` is the
     // LP's fraction of the base fee, scaled up to the effective fee; the
     // treasury takes the remainder (`lp + treasury == fee_bps` at init), so
-    // the split always sums to `fee_total` exactly.
-    let fee_total = mul_bps(amount_in, fee_bps)?;
+    // the split always sums to `fee_total` exactly. The fee is the trader's:
+    // shares are priced on `amount_in - fee_total`, so the pool never loses
+    // value for it.
+    let (fee_total, net_in) = fee_and_net(amount_in, fee_bps)?;
     let (lp_fee, treasury_fee) = split_fee(fee_total, config.lp_bps, config.fee_bps)?;
 
     // ── AMM quote ──────────────────────────────────────────────────────
@@ -142,7 +144,7 @@ pub(crate) fn apply_fill(
             reserve: pool.reserve,
             up_shares: market.up_shares,
             down_shares: market.down_shares,
-            amount_in,
+            amount_in: net_in,
         },
         side,
     )?;
@@ -188,11 +190,12 @@ pub(crate) fn apply_fill(
         }
     }
 
-    // Full amount enters the pool; the treasury slice stays pending here
+    // Only the net amount enters the AMM reserve: the fee is carved out of
+    // the trader's payment first. The treasury slice stays pending here
     // until settlement (see settle_window for the sweep + solvency cap).
     pool.reserve = pool
         .reserve
-        .checked_add(amount_in)
+        .checked_add(net_in)
         .ok_or(KernoError::Overflow)?;
     pool.pending_treasury_fees = pool
         .pending_treasury_fees
@@ -213,8 +216,9 @@ pub(crate) fn apply_fill(
 
 /// # Arguments
 /// * `side`      — 0 = UP, 1 = DOWN
-/// * `amount_in` — USDC base units to spend (fee included; full amount
-///   lands in the pool, treasury slice swept at settlement)
+/// * `amount_in` — USDC base units to spend. The platform fee is deducted
+///   first, so only the net amount buys shares; the treasury slice is swept
+///   at settlement.
 pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
     let side = Side::from_u8(side)?;
 
@@ -287,6 +291,16 @@ pub fn buy(ctx: Context<Buy>, side: u8, amount_in: u64) -> Result<()> {
     Ok(())
 }
 
+/// Splits a trader's payment into the platform fee and the amount that
+/// actually buys shares. The fee rounds down, so the trader never pays more
+/// than `fee_bps`.
+fn fee_and_net(amount: u64, fee_bps: u16) -> Result<(u64, u64)> {
+    let fee = mul_bps(amount, fee_bps)?;
+    let net = amount.checked_sub(fee).ok_or(KernoError::Overflow)?;
+    require!(net > 0, KernoError::ZeroAmount);
+    Ok((fee, net))
+}
+
 /// `amount × bps / 10_000` with checked u128 math.
 fn mul_bps(amount: u64, bps: u16) -> Result<u64> {
     let v = (amount as u128)
@@ -325,6 +339,19 @@ fn mul_bps_scaled(amount: u64, frac: u16, base_bps: u16) -> Result<u64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fee_is_carved_out_of_the_traders_payment() {
+        // 1% of 10 USDC is 0.10, leaving 9.90 to buy shares.
+        assert_eq!(fee_and_net(10_000_000, 100).unwrap(), (100_000, 9_900_000));
+        // Floor rounding keeps the fee on the trader's side of the split.
+        assert_eq!(fee_and_net(9_999, 100).unwrap(), (99, 9_900));
+        assert_eq!(fee_and_net(100, 0).unwrap(), (0, 100));
+        // A payment smaller than the fee denominator still buys something,
+        // and the fee can never exceed the payment (fee_bps <= 10%).
+        assert_eq!(fee_and_net(150, 600).unwrap(), (9, 141));
+        assert_eq!(fee_and_net(1, 1_000).unwrap(), (0, 1));
+    }
 
     #[test]
     fn fee_split_sums_to_the_total() {

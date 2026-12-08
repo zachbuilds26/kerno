@@ -68,6 +68,14 @@ export function indicativeQuote(amountIn: bigint, side: Side): bigint {
   return quoteFpmm(reserve, reserve / 2n, reserve / 2n, amountIn, side);
 }
 
+/** Base platform fee. The program deducts it from the payment before pricing
+ *  shares (`fee_and_net`), so quotes must use the net amount. */
+export const FEE_BPS = 100n;
+
+export function netOfFee(amount: bigint, feeBps: bigint = FEE_BPS): bigint {
+  return amount - (amount * feeBps) / 10_000n;
+}
+
 export function formatUsdc(amount: bigint): string {
   const negative = amount < 0n;
   const abs = negative ? -amount : amount;
