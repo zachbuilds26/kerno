@@ -8,7 +8,7 @@ export const DOCS_GROUPS: DocsGroup[] = [
   {
     title: "Start here",
     links: [
-      { id: "overview", label: "What is Kerno" },
+      { id: "overview", label: "What Kerno is" },
       { id: "how-it-works", label: "How it works" },
       { id: "round-lifecycle", label: "Round lifecycle" },
     ],

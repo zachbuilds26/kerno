@@ -37,7 +37,7 @@ pub struct SetPolicy<'info> {
 
 /// # Arguments
 /// * `trade_cutoff_secs` — no buys once `window_end - now <= this` (0 = never)
-/// * `fee_ramp_bps` — extra fee (bps of the base fee) at the end of the
+/// * `fee_ramp_bps` — extra fee (bps of notional) at the end of the
 ///   window; 0 = flat fee
 /// * `fee_ramp_window_secs` — the fee ramps from the base to the full
 ///   `fee_ramp_bps` over the last this many seconds of the window

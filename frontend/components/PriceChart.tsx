@@ -1,6 +1,6 @@
 "use client";
 
-// Live BTC/USD line chart, modelled on predict.fun's canvas chart: a rolling
+// Live BTC/USD line chart drawn on canvas: a rolling
 // time window with a smoothly advancing cursor, straight price segments, a
 // dashed target line with a right-side tag, a dashed last-price line and a
 // pulsing endpoint, plus a hover crosshair and wheel zoom.
@@ -28,13 +28,6 @@ const fmtPrice = (v: number) =>
 const fmtPrice2 = (v: number) =>
   `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const fmtTime = (t: number) =>
-  new Date(t * 1000).toLocaleTimeString("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    timeZone: "UTC",
-  });
-const fmtDateTime = (t: number) =>
   new Date(t * 1000).toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
@@ -350,7 +343,7 @@ export default function PriceChart({
       ctx.fillText(fmtPrice2(hp), tagX, 12);
       ctx.fillStyle = COLORS.readoutTime;
       ctx.font = `11px ${font}`;
-      ctx.fillText(fmtDateTime(ht), tagX, 26);
+      ctx.fillText(fmtTime(ht), tagX, 26);
     }
   }, []);
 
@@ -379,7 +372,7 @@ export default function PriceChart({
     return () => ro.disconnect();
   }, []);
 
-  // Wheel zoom, exactly like the reference: 30s base, +1s per 10 deltaY.
+  // Wheel zoom: 30s base window, +1s per 10 deltaY.
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
@@ -407,7 +400,12 @@ export default function PriceChart({
   }, [draw]);
 
   return (
-    <div className="line-chart" ref={wrapRef} aria-label="Live BTC line chart">
+    <div
+      className="line-chart"
+      ref={wrapRef}
+      role="img"
+      aria-label="Live BTC line chart"
+    >
       <canvas
         ref={canvasRef}
         className="line-canvas"

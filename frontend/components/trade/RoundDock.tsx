@@ -1,8 +1,7 @@
 "use client";
 
-// The round dock — everything that happened in this 15-minute window:
-// every call placed, your own calls, the last few settled rounds, and the
-// biggest wallets in this round.
+// The round dock — every call placed in this 15-minute window, plus the
+// settled rounds since UTC midnight.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Check, CircleDollarSign, Equal, X } from "lucide-react";
 import {
@@ -41,15 +40,16 @@ type Call = {
   payout: bigint;
 };
 
-function CallRow({ call }: { call: Call }) {
+function CallRow({ call, mine }: { call: Call; mine?: boolean }) {
   const up = call.side === "up";
   return (
-    <div className="call-row">
+    <div className={`call-row${mine ? " is-you" : ""}`}>
       <div className="call-trader">
         <span className={`call-avatar ${up ? "up" : "down"}`}>
           {up ? <ArrowUp size={12} strokeWidth={2.8} /> : <ArrowDown size={12} strokeWidth={2.8} />}
         </span>
         <b>{shortAddress(call.user.toBase58(), 6, 4)}</b>
+        {mine && <span className="call-you">you</span>}
       </div>
       <span className="call-side-cell">
         <span className={`call-pill ${up ? "up" : "down"}`}>
@@ -98,6 +98,14 @@ export default function RoundDock({
   marketRef.current = market;
   const marketKey = market ? `${market.windowId.toString()}:${market.market.toBase58()}` : "";
   const firstLoad = useRef(true);
+
+  // A claim belongs to one window: clear its state when the round changes.
+  useEffect(() => {
+    setClaimed(false);
+    setClaimedAmount(0n);
+    setClaimOpen(false);
+    setClaimError(null);
+  }, [marketKey]);
 
   const load = useCallback(async () => {
     const current = marketRef.current;
@@ -150,6 +158,15 @@ export default function RoundDock({
   useEffect(() => {
     if (resultPage >= resultPages) setResultPage(0);
   }, [resultPage, resultPages]);
+
+  useEffect(() => {
+    if (!claimOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setClaimOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [claimOpen]);
 
   const sortedCalls = useMemo(() => {
     // A Position account aggregates both sides of one wallet's calls in a
@@ -259,7 +276,7 @@ export default function RoundDock({
 
         {!loading && tab === "all" && (
           <>
-            {calls.length === 0 ? (
+            {sortedCalls.length === 0 ? (
               <div className="empty">
                 <b>No live predictions yet.</b>
                 Nobody has called this round yet. Be the first.
@@ -269,7 +286,11 @@ export default function RoundDock({
                 {sortedCalls
                   .slice(callPage * CALL_PAGE_SIZE, (callPage + 1) * CALL_PAGE_SIZE)
                   .map((p) => (
-                    <CallRow key={p.key} call={p} />
+                    <CallRow
+                      key={p.key}
+                      call={p}
+                      mine={!!position && p.user.equals(position.user)}
+                    />
                   ))}
                 {callPages > 1 && (
                   <div className="dock-pager">

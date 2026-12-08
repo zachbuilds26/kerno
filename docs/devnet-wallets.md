@@ -11,9 +11,9 @@ Public keys only — secret key files stay in `wallets/` and are gitignored.
 ## New users
 
 On first connect, `/api/welcome` sends **$100 devnet USDC + 0.02 SOL** to the
-wallet (the SOL avoids "network fee" warnings in some wallet apps). Users never
-need SOL to trade: `/api/sponsor` co-signs as fee payer, so buys and claims are
-gas-free.
+wallet (0.005 SOL when the admin balance is low; the SOL avoids "network fee"
+warnings in some wallet apps). Users never need SOL to trade: `/api/sponsor`
+co-signs as fee payer, so buys and claims are gas-free.
 
 ## Top up devnet SOL
 
@@ -27,6 +27,7 @@ Web faucets (pick Devnet):
 - <https://faucet.helius.dev>
 
 Devnet faucets rate-limit aggressively. If one is dry, wait a few minutes or try
-another. The keeper needs only a few thousand lamports per round, so a single
-SOL lasts a very long time; the sponsor balance is the one to watch because it
+another. The keeper pays rent for the market, pool and pool-vault accounts it
+creates every window (~0.005 SOL per window, ~0.5 SOL/day at 96 windows), so top
+the admin up regularly; the sponsor balance is the other one to watch because it
 pays for every user transaction.

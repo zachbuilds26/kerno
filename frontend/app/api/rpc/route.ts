@@ -1,4 +1,4 @@
-// Same-origin JSON-RPC proxy. OrbitFlare's devnet endpoint does not answer
+// Same-origin JSON-RPC proxy. The upstream devnet endpoint does not answer
 // CORS preflight, so the browser cannot call it directly. The license key
 // stays server-side in RPC_URL and never reaches the client bundle.
 import { NextRequest, NextResponse } from "next/server";
@@ -12,7 +12,7 @@ const NO_STORE = { "cache-control": "no-store, private" };
 export async function POST(req: NextRequest) {
   try {
     const body = await req.text();
-    if (body.length > MAX_BODY) {
+    if (Buffer.byteLength(body, "utf8") > MAX_BODY) {
       return NextResponse.json(
         { jsonrpc: "2.0", error: { code: -32600, message: "request too large" }, id: null },
         { status: 413, headers: NO_STORE },

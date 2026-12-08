@@ -1,7 +1,6 @@
 # Builds the Kerno program in GitHub Actions and drops the artifacts into
 # .\target\ — the local Windows host cannot link the MSVC-hosted Solana
-# toolchain because the Windows SDK import libs are missing (see
-# docs/REBOOT-RESUME.md §Build).
+# toolchain because the Windows SDK import libs are missing.
 #
 # Usage:  pwsh -File scripts\ci-build.ps1            # push current commit + wait
 #         pwsh -File scripts\ci-build.ps1 -NoPush    # reuse the last run

@@ -1,19 +1,28 @@
 {
   "name": "kerno",
   "version": "1.0.0",
-  "description": "> **BTC settles every 15 minutes. Now you can prove it.** > A self-custodial 15-minute BTC up/down prediction market on Solana.",
-  "main": "index.js",
+  "private": true,
+  "description": "Kerno: a 15-minute BTC up/down prediction market on Solana.",
   "directories": {
     "doc": "docs"
   },
   "scripts": {
     "test": "cargo test --manifest-path Cargo.toml",
-    "postinstall": "node scripts/fix-jito-web3.cjs"
+    "postinstall": "node scripts/fix-jito-web3.cjs",
+    "keeper": "tsx scripts/keeper.ts",
+    "keeper:supervisor": "tsx scripts/keeper-supervisor.ts",
+    "e2e": "tsx --env-file=.env scripts/e2e.ts",
+    "verify:live": "tsx --env-file=.env scripts/verify-live.ts",
+    "verify:sponsor": "tsx --env-file=.env scripts/verify-sponsor.ts",
+    "smoke:frontend": "tsx scripts/frontend-smoke.ts"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "@coral-xyz/anchor": "^0.32.1",
     "@pythnetwork/price-service-client": "^1.11.0",

@@ -1,6 +1,8 @@
 # Trading-window policy (S2) — `Policy` PDA
 
-Problem: a 15-minute BTC up/down market converges to certainty near expiry.
+## 1. The problem
+
+A 15-minute BTC up/down market converges to certainty near expiry.
 With 30 seconds left and BTC up $80, the fair price of UP is ~0.98–0.99.
 Anyone can buy UP and collect the remaining cents risk-free. In a market with
 an order book, a seller is voluntarily offering 0.97 for 30 seconds of risk.
@@ -16,7 +18,7 @@ compensates LPs for carrying that risk.
 ## 2. The policy, as shipped
 
 Two independent, cheap guards. The policy lives in its own PDA so `Config`
-keeps its layout (see §3.3).
+keeps its layout (see §3.1).
 
 ### 2.1 Trading cutoff
 
@@ -53,8 +55,8 @@ basis points):
 | 601s (mid-window) | 1.0% |
 | 181s (ramp not started) | 1.0% |
 | 180s | 1.0% |
-| 179s | 1.0% + 2 = 2.0% |
-| 45s (typical cutoff) | 1.0% + 375 = 4.75% |
+| 179s | 1.0% + 0.02% = 1.02% |
+| 45s (typical cutoff) | 1.0% + 3.75% = 4.75% |
 | 0s | 6.0% |
 
 ### 2.3 Fee split under the ramp
@@ -80,22 +82,10 @@ construction.
 - Matched betting on the $100 signup credit (bounded per wallet; see
   `docs/audit-notes.md` §4.6).
 - **LVR gap remains reduced but not eliminated**: the cutoff + fee ramp bound
-  the arbitrage (see §3.4 for the S3 exposure caps that bound worst-case LP
+  the arbitrage (see §3.2 for the S3 exposure caps that bound worst-case LP
   loss further).
 
-## 3.4 Exposure caps (deferred to mainnet)
-
-Exposure caps were designed as `Config.exposure_cap_per_side`, but adding a
-field to `Config` changes its Borsh layout. The devnet `Config` was created by
-the S2 binary and is already live, so a binary that expects the extra field
-fails with `AccountDidNotDeserialize` (3003) on **every** instruction — the
-keeper stops opening and settling rounds. The field and its checks were
-therefore removed from the devnet build; the `Config` layout is frozen at S2.
-
-Exposure caps can be reintroduced only alongside a fresh `Config` (mainnet
-launch), where `initialize_config` can set the cap at creation time.
-
-## 3.3 Why the policy is a PDA, not `Config` fields
+## 3.1 Why the policy is a PDA, not `Config` fields
 
 `Config` is created once, early, and its layout is now **frozen for
 compatibility**: accounts on devnet (and future mainnet) were created by the
@@ -112,7 +102,19 @@ Policy: [b"policy", config] — trade_cutoff_secs, fee_ramp_bps,
 - `set_policy` (admin) creates or updates it (`init_if_needed`).
 - Zero migration needed, no redeploy-time state fixup on mainnet.
 
-## 3.4 Implementation sketch (as built)
+## 3.2 Exposure caps (deferred to mainnet)
+
+Exposure caps were designed as `Config.exposure_cap_per_side`, but adding a
+field to `Config` changes its Borsh layout. The devnet `Config` was created by
+the S2 binary and is already live, so a binary that expects the extra field
+fails with `AccountDidNotDeserialize` (3003) on **every** instruction — the
+keeper stops opening and settling rounds. The field and its checks were
+therefore removed from the devnet build; the `Config` layout is frozen at S2.
+
+Exposure caps can be reintroduced only alongside a fresh `Config` (mainnet
+launch), where `initialize_config` can set the cap at creation time.
+
+## 3.3 Implementation sketch (as built)
 
 `state.rs`
 
@@ -143,8 +145,8 @@ emits `PolicySet`.
 
 `errors.rs` — appended `TradingClosed` + `InvalidCutoff`.
 
-Unit tests (`state.rs`, 9 new): flat fee, ramp zero until span start, linear
+Unit tests (`state.rs`, 8 new): flat fee, ramp zero until span start, linear
 growth, monotonic, cap, pair/cutoff validation, cutoff boundaries.
 
-e2e: `setPolicy(45, 500, 180)` after init; `buy`/`buy_with_bonus` pass the
-`policy` account.
+e2e: `setPolicy(45, 0, 0)` after init (cutoff on, ramp disabled);
+`buy`/`buy_with_bonus` pass the `policy` account.

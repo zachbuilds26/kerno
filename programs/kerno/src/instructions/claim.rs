@@ -121,7 +121,10 @@ pub fn claim(ctx: Context<Claim>) -> Result<()> {
         .reserve
         .checked_sub(total_out)
         .ok_or(KernoError::InsufficientLiquidity)?;
-    pool.paid_out = pool.paid_out.saturating_add(payout);
+    // Everything that left the vault counts, including the Push bonus refund
+    // (it went back to the BonusVault), so `remove_liquidity`'s floor tracks
+    // the real outstanding obligation instead of over-reserving forever.
+    pool.paid_out = pool.paid_out.saturating_add(total_out);
 
     let market_key = market.key();
     let bump = pool.bump;

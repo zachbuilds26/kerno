@@ -44,11 +44,11 @@ deterministic on-chain quote, so the same market can settle in seconds.
 | Platform fee | **100 bps (1%) on every fill**, flat |
 | Fee split | **50 bps → LPs (stays in the pool)** · **50 bps → Treasury PDA** |
 | Trading cutoff | Buys stop **45s** before `window_end` (`TradingClosed`) |
-| Gas | **Platform-sponsored** — users need no SOL; first connect also receives 0.1 devnet SOL |
+| Gas | **Platform-sponsored** — users need no SOL; first connect also receives 0.02 devnet SOL |
 | Push rule | `close == open` → full stake refund |
 | Brand accent | **`#ed6332`** orange (hover `#ff8961`, dark text `#1b0b05`) |
-| Display font | **Fraunces** (self-hosted, `--font-display`) |
-| UI font | **Space Grotesk** for small labels; **Onest** for body and CTAs |
+| Display font | **Fraunces** (self-hosted via `@font-face`, `--font-display`) |
+| UI font | **Josefin Sans** for headings/labels; **Onest** for body and CTAs |
 | Landing | Hero-only, built in Next.js |
 | App | Next.js App Router, injected Solana wallets |
 | Responsive | Desktop and mobile, tested at 390px and 1440px |
@@ -79,11 +79,13 @@ Window settles
 
 | Role | Font | Usage |
 |---|---|---|
-| Display | **Fraunces** | Hero headline, section titles, large numbers |
-| UI / labels | **Space Grotesk** | Eyebrows, countdowns, small captions, numeric labels |
+| Display | **Fraunces** (`@font-face`) | Hero headline, section titles, editorial accents |
+| Headings / numbers | **Josefin Sans** | Headings, eyebrows, countdowns, large numbers |
 | Body / CTA | **Onest** | Paragraphs, buttons, drawer copy |
+| Mono | **JetBrains Mono** | Addresses, code, small numeric labels |
+| Price | **Hedvig Letters Serif** | BTC price values |
 
-- Fonts are self-hosted through `next/font` — zero layout shift.
+- Fonts are self-hosted (Fraunces via `@font-face`, the rest through `next/font`) — zero layout shift.
 - **No blue or cyan anywhere**, including hover, focus, and tap highlights.
 
 **Color tokens:**
@@ -104,8 +106,8 @@ Window settles
 
 Hero-only, rendered from `app/page.tsx`:
 
-1. **Header** — centred wordmark, no Launch App button.
-2. **Hero** — headline, subhead, primary CTA into `/markets`.
+1. **Header / footer** — global site chrome (the same `SiteHeader` as the app).
+2. **Hero** — headline, subhead, primary CTA into `/markets`, secondary CTA into `/docs`.
 3. **Powered by** — single-row marquee (Solana, Pyth, CoinMarketCap, OrbitFlare)
    inside the hero, behind the beams.
 
@@ -118,6 +120,9 @@ Sections below the hero remain in the repo but are not rendered.
 | `/markets` | Window header + UTC countdown · live BTC chart · Higher/Lower order panel · payout and fee preview · positions · round dock (All calls / Round results) |
 | `/portfolio` | Net Worth card with Deposit/Withdraw · Assets / Activities tabs · real 24h PnL · Solana-branded SOL asset |
 | `/positions` | Open positions, settled winners, claim flow |
+| `/docs` | Product docs: rounds, pricing, payouts, claims, oracle, contracts |
+
+Legacy `/trade` and `/landing` routes redirect to `/markets` and `/`.
 
 **Mobile:** bottom tab bar with exactly three icons — Markets, Portfolio,
 Positions. Wallet picker and all confirm/claim/success drawers are bottom
@@ -134,22 +139,30 @@ unaided, on a phone-sized viewport.
 
 | Account | Seeds | Purpose |
 |---|---|---|
-| `Config` | `[b"config"]` | authority, pyth_feed_id, usdc_mint, fee_bps, lp_bps, treasury_bps, sponsor flag |
-| `Policy` | `[b"policy", config]` | trade cutoff and fee policy, kept out of `Config` so its layout stays frozen |
+| `Config` | `[b"config"]` | authority, pyth_feed_id, usdc_mint, fee split, gas-sponsor flag, signup-bonus settings |
+| `Policy` | `[b"policy", config]` | trade cutoff and fee ramp, kept out of `Config` so its layout stays frozen |
 | `Treasury` | `[b"treasury", config]` | USDC token account for platform fees |
-| `SponsorVault` | `[b"sponsor", config]` | reserve for gas sponsorship |
-| `Market` | `[b"market", window_id.to_le_bytes()]` | one per 15-min window |
-| `Pool` | `[b"pool", market]` | AMM reserves / program-owned USDC vault |
-| `Position` | `[b"position", market, user]` | per user per window: up_shares, down_shares, cost, claimed |
+| `SponsorVault` | `[b"sponsor", config]` | reserved USDC account for on-chain sponsorship |
+| `BonusVault` | `[b"bonus_vault", config]` | USDC backing the one-time signup credit |
+| `Market` | `[b"market", window_id.to_le_bytes()]` | one per 15-min window: oracle record, shares, costs |
+| `Pool` | `[b"pool", market]` | AMM reserves and fee accounting |
+| `PoolVault` | `[b"pool_vault", market]` | program-owned USDC vault (authority = `Pool`) |
+| `Position` | `[b"position", market, user]` | per user per window: up/down shares, cost, bonus cost, claimed |
+| `LpPosition` | `[b"lp", pool, user]` | LP share balance in one pool |
+| `BonusCredit` | `[b"bonus", user]` | one-time signup credit (granted / remaining) |
 
 ### 4.2 Market state machine
 
 ```
 [crank: open_window]        [user: buy/sell]          [crank: settle_window]     [user: claim]
-  Uninitialized ──► Open/Trading ───────────────► Settled(Up|Down|Push) ─────► position closed
+  Uninitialized ──► Open ───────────────────────► Settled(Up|Down|Push) ─────► position.claimed
   captures Pyth OPEN price   100 bps fee split     captures Pyth CLOSE price   winners paid $1/share
                                                    push: full refund
 ```
+
+`MarketStatus` is `Uninitialized → Open → Settled`; `Outcome` is
+`Pending → Up | Down | Push`. Claiming is tracked per `Position`, not on the
+market.
 
 - **Open** only between `window_start` and `window_start + 900`.
 - `window_id = unix_ts / 900` — predictable, no init race.
@@ -159,16 +172,18 @@ unaided, on a phone-sized viewport.
 
 | # | Instruction | Who | Notes |
 |---|---|---|---|
-| 1 | `initialize_config(...)` | admin | one-time |
-| 2 | `open_window(window_id)` | anyone | posts Pyth update → stores `open_price` |
+| 1 | `initialize_config(...)` | admin | one-time: fee split, feed, mint, PDAs, bonus amount |
+| 2 | `open_window(window_id)` | anyone | posts Pyth update → stores `open_price`, creates pool + vault |
 | 3 | `buy(side, amount_in)` | user | USDC in → shares out at AMM price; fee split; sponsored fee payer; closed 45s before end |
 | 4 | `settle_window(window_id)` | anyone | posts Pyth update → `close_price` → Higher/Lower/Push |
 | 5 | `claim()` | user | winners: `$1 × shares`; push: stake refunded |
-| 6 | `add_liquidity()` | LP | LP shares, 1:1 with USDC |
+| 6 | `add_liquidity(amount)` | LP | LP shares, 1:1 with USDC |
 | 7 | `sell(side, shares)` | user | early exit at the marginal price |
 | 8 | `remove_liquidity(amount)` | LP | withdraw behind the payout obligation |
 | 9 | `collect_fees()` | admin | flush pending treasury slice |
 | 10 | `set_policy(cutoff, ramp, span)` | admin | create/update the `Policy` PDA |
+| 11 | `buy_with_bonus(side, amount_in)` | user | spend the signup credit; same AMM/fee path as `buy` |
+| 12 | `claim_bonus()` | user | open the one-time `BonusCredit` PDA (bet-only, never withdrawable) |
 
 ### 4.4 AMM
 
@@ -186,16 +201,19 @@ the pool insolvent — it simply moves the marginal price toward $1.
 ### 4.5 Oracle rules
 
 - Pyth **pull oracle** — each crank posts a signed price update.
-- Store `open_price` / `close_price` as `(i64, u8 expo)` in `Market`.
+- Store `open_price` / `close_price` as `(i64, i32 expo)` in `Market`.
 - `close > open → Higher` · `close < open → Lower` · `equal → Push`.
 - Chart data may come from Hermes; **settlement is always on-chain Pyth**.
 
 ### 4.6 Gas sponsorship
 
 - Sponsor keypair is the **fee payer** on user transactions; the user still signs.
-- Guards: sponsor only transactions with `amount_in > 0`; per-wallet rate cap.
-- On first connect the app sends 0.1 devnet SOL and $100 devnet USDC, so a fresh
-  wallet can trade immediately.
+- Guards: `/api/sponsor` only co-signs allowlisted Kerno instructions (plus
+  compute budget and USDC ATA creation), caps the transaction at 4 KiB, and
+  rate-limits per IP (12/min). See `docs/sponsorship.md`.
+- On first connect the app sends 0.02 devnet SOL and $100 devnet USDC, so a fresh
+  wallet can trade immediately. The program also has a separate one-time $100
+  bet-only credit (`claim_bonus` / `buy_with_bonus`), exercised by the e2e.
 
 ---
 
@@ -208,26 +226,36 @@ kerno/
 ├── programs/kerno/            ← on-chain program
 │   └── src/
 │       ├── lib.rs
-│       ├── state.rs           (Config, Policy, Market, Pool, Position, enums)
+│       ├── state.rs           (Config, Policy, Market, Pool, Position, LpPosition, BonusCredit, enums)
 │       ├── errors.rs
 │       ├── events.rs
 │       ├── instructions/      (one file per instruction)
 │       └── amm/               (trait + fpmm)
 ├── frontend/                  ← Next.js app + landing
-│   ├── app/                   (/, /markets, /portfolio, /positions)
+│   ├── app/                   (/, /markets, /portfolio, /positions, /docs)
 │   ├── components/            (SiteHeader, OrderPanel, RoundDock, drawers, …)
 │   └── lib/                   (kerno client, fpmm quotes, activity)
 ├── scripts/
-│   ├── setup-devnet.ts
 │   ├── keeper.ts              (open / seed / settle, aligned to :00/:15/:30/:45)
-│   └── e2e.ts                 (full lifecycle on devnet)
+│   ├── keeper-supervisor.ts   (restart wrapper used by the hosted deploy)
+│   ├── e2e.ts                 (full lifecycle on devnet)
+│   ├── verify-live.ts         (buy → settle → claim against the live app client)
+│   ├── verify-sponsor.ts      (exercises /api/sponsor co-signing)
+│   ├── frontend-smoke.ts      (read-only client smoke test)
+│   ├── ci-build.ps1 / deploy.ps1
+│   └── fix-jito-web3.cjs      (postinstall dependency fix)
 └── docs/
     ├── audit-notes.md
-    ├── trading-window-policy.md
-    └── submission-checklist.md
+    ├── devnet-wallets.md
+    ├── keeper-runbook.md
+    ├── pyth-integration.md
+    ├── rpc-providers.md
+    ├── sponsorship.md
+    ├── submission-checklist.md
+    └── trading-window-policy.md
 ```
 
-**Tooling:** Rust stable, Solana CLI, Anchor, Node 20+, pnpm.
+**Tooling:** Rust stable, Solana CLI, Anchor, Node 20+, npm.
 
 ---
 
@@ -248,8 +276,10 @@ kerno/
 ## 7. Testing strategy
 
 1. **Rust unit tests** — fee math, AMM quote math, push/refund, state guards.
-2. **TS integration** — full lifecycle against a local validator.
-3. **Devnet e2e** (`scripts/e2e.ts`) — open → buy both sides → settle → claim.
+2. **Devnet e2e** (`scripts/e2e.ts`) — policy, bonus credit, cash + credit buys,
+   sponsorship, sell, liquidity, fees, settle → claim.
+3. **Live verification** (`scripts/verify-live.ts`, `scripts/verify-sponsor.ts`,
+   `scripts/frontend-smoke.ts`) — the client path against the deployed program.
 4. **Audit checklist** (`docs/audit-notes.md`) — signer/PDA checks, checked
    arithmetic, owner checks, CPI safety, fee invariants, double-settle/claim.
 5. **Keeper soak** — multiple windows, alignment and failure recovery.
@@ -278,9 +308,9 @@ kerno/
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Devnet RPC flaky | Demo fails live | OrbitFlare endpoint + retry logic in keeper and client |
-| Keeper process dies | Windows look dead | Restart wrapper; permissionless UI crank buttons |
+| Keeper process dies | Windows look dead | Supervisor restarts it; cranks stay permissionless (CLI) even if the keeper is down |
 | Small pool, low volume | Both sides sit near 50¢ | Pool seeded at $2k so each bet visibly moves price |
-| Gas sponsor drained | Sponsorship off | Sponsor only `amount_in > 0`; per-wallet rate cap |
+| Gas sponsor drained | Sponsorship off | Instruction allowlist + 4 KiB cap; 12 sponsorships/min per IP |
 | Pyth devnet receiver mismatch | Crank fails | Feed ID verified per cluster and stored in `.env` |
 | Judges test at odd hours | Empty windows | Keeper runs 24/7 |
 
@@ -302,6 +332,6 @@ kerno/
 | Metric | Target |
 |---|---|
 | Backend complete + audited | ✅ |
-| App (desktop + mobile) | ✅ bet and claim unaided on both |
-| Landing page | ✅ published and responsive |
-| Main-track submission | ✅ before Dec 15, 2026 |
+| App (desktop + mobile) | bet and claim unaided on both |
+| Landing page | published and responsive |
+| Main-track submission | submitted before Dec 15, 2026 |

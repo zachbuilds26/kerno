@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpDown, BadgeCheck, Check, Gift, X } from "lucide-react";
 
@@ -42,14 +42,23 @@ export default function WelcomeBonus() {
     }
   }, []);
 
-  const close = () => {
+  const close = useCallback(() => {
     try {
       localStorage.setItem(KEY, "1");
     } catch {
       /* ignore */
     }
     setOpen(false);
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open, close]);
 
   // The landing and docs pages have their own introduction: don't interrupt
   // them, and don't mark the walkthrough as seen either.

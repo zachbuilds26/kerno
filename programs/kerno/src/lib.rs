@@ -73,7 +73,7 @@ pub mod kerno {
         instructions::remove_liquidity::remove_liquidity(ctx, amount)
     }
 
-    /// S2: admin — flush the pending treasury slice to the platform wallet.
+    /// S2: admin — flush the pending treasury slice to the Treasury vault.
     pub fn collect_fees(ctx: Context<CollectFees>) -> Result<()> {
         instructions::collect_fees::collect_fees(ctx)
     }

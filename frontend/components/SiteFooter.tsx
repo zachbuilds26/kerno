@@ -35,7 +35,7 @@ const COLS = [
 
 export default function SiteFooter() {
   const pathname = usePathname();
-  // The landing page is being rebuilt from scratch — keep only the header.
+  // The landing page has its own layout and intentionally omits the app footer.
   if (pathname === "/") return null;
   return (
     <footer className="site-footer">

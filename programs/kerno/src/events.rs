@@ -26,7 +26,7 @@ pub struct Bought {
     pub user: Pubkey,
     /// 0 = UP, 1 = DOWN (mirrors the `side` arg).
     pub side: u8,
-    /// USDC base units paid by the user (post-fee share proceeds go to pool).
+    /// USDC base units paid by the user and added to the pool reserve.
     pub amount_in: u64,
     /// Shares credited to the position.
     pub shares: u64,
@@ -60,7 +60,8 @@ pub struct Claimed {
     pub outcome: Outcome,
     pub payout: u64,
     /// Push only: the slice of the stake that came from signup credit, sent
-    /// back to the BonusVault (the wallet's credit is restored).
+    /// back to the BonusVault. The wallet's credit record is not restored
+    /// (docs/audit-notes.md R1).
     pub bonus_refund: u64,
     pub up_shares: u64,
     pub down_shares: u64,

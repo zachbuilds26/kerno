@@ -107,7 +107,11 @@ export default function SlideToConfirm({
         onPointerDown={begin}
         onPointerMove={move}
         onPointerUp={end}
-        onPointerCancel={end}
+        onPointerCancel={() => {
+          // A cancelled gesture (system swipe, lost capture) is not a confirm.
+          setX(0);
+          setDragging(false);
+        }}
         onKeyDown={key}
       >
         <ArrowRight size={16} strokeWidth={2.4} />

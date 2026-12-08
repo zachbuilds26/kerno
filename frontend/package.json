@@ -11,11 +11,8 @@
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.32.1",
-    "@pythnetwork/price-service-client": "^1.11.0",
-    "@pythnetwork/pyth-solana-receiver": "^0.17.0",
     "@solana/spl-token": "^0.4.15",
     "@solana/web3.js": "^1.99.0",
-    "lightweight-charts": "^5.0.1",
     "lucide-react": "^1.78.0",
     "next": "15.5.29",
     "react": "^19.1.4",

@@ -70,7 +70,8 @@ pub struct Config {
     pub usdc_mint: Pubkey,
     /// Pyth BTC/USD feed id (32 bytes) — the ONLY feed this program trusts.
     pub pyth_feed_id: [u8; 32],
-    /// Reserved program slot, zeroed. Kept so the deployed `Config` layout is unchanged.
+    /// Reserved program slot (stored, unused). Kept so the deployed `Config`
+    /// layout is unchanged.
     pub pm_amm_program: Pubkey,
     /// Total fee in bps taken from every fill (100 = 1%).
     pub fee_bps: u16,
@@ -82,7 +83,8 @@ pub struct Config {
     pub gas_sponsor: bool,
     /// USDC a fresh wallet can claim once from the BonusVault ($100).
     pub bonus_amount: u64,
-    /// Master switch for the signup bonus (admin can freeze it).
+    /// Master switch for the signup bonus (checked by the bonus
+    /// instructions; set at init).
     pub bonus_enabled: bool,
     /// Wallets that have claimed — UI stats + a rough sybil cost signal.
     pub bonus_claimed: u64,
@@ -119,7 +121,7 @@ pub struct Policy {
     /// No buys once `window_end - now <= trade_cutoff_secs` — the pool stops
     /// selling "already-decided" tickets near expiry (`TradingClosed`).
     pub trade_cutoff_secs: u16,
-    /// Extra fee (bps of the base fee) a fill pays at the end of the window:
+    /// Extra fee (bps of notional) a fill pays at the end of the window:
     /// the time-ramp that makes late flow pay for LPs' risk. 0 = flat fee.
     pub fee_ramp_bps: u16,
     /// Ramp duration: the fee ramps from the base up to the full
@@ -233,9 +235,10 @@ pub struct Market {
     pub up_shares: u64,
     /// Total DOWN shares minted.
     pub down_shares: u64,
-    /// Total USDC paid in for UP shares (used for push refunds / stats).
+    /// USDC cost basis of the outstanding UP shares (Push-refund floor and
+    /// stats; reduced pro-rata when shares are sold).
     pub up_cost: u64,
-    /// Total USDC paid in for DOWN shares.
+    /// USDC cost basis of the outstanding DOWN shares.
     pub down_cost: u64,
 
     /// PDA bump for this market account.
@@ -292,8 +295,9 @@ pub struct Pool {
     /// Swept to the Treasury on a decisive outcome; absorbed by the pool
     /// on a Push so refunds are always whole.
     pub pending_treasury_fees: u64,
-    /// Total USDC paid out to claimers so far — used by `remove_liquidity`
-    /// (S2) to keep withdrawals behind the outstanding payout obligation.
+    /// Total USDC paid out by claims (payouts + Push bonus refunds) — used by
+    /// `remove_liquidity` to keep withdrawals behind the outstanding
+    /// payout obligation.
     pub paid_out: u64,
     pub bump: u8,
 }
@@ -327,9 +331,9 @@ pub struct Position {
     /// USDC actually paid for those shares (push refunds this).
     pub up_cost: u64,
     pub down_cost: u64,
-    /// Of the above, the slice that came from the signup credit. On a Push it
-    /// goes back to the BonusVault (not to the user), so credit can never be
-    /// laundered into withdrawable cash.
+    /// Stake funded by the signup credit, tracked separately from
+    /// `up_cost`/`down_cost`. On a Push it goes back to the BonusVault (not
+    /// to the user), so credit can never be laundered into withdrawable cash.
     pub bonus_cost: u64,
     /// Set BEFORE payout transfer (checks-effects-interactions) — claim is one-shot.
     pub claimed: bool,

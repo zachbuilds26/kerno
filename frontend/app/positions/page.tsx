@@ -34,15 +34,28 @@ export default function PositionsPage() {
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const firstLoad = useRef(true);
+  const loadSeq = useRef(0);
+  const walletKey = wallet?.publicKey.toBase58() ?? "";
+
+  // A new wallet starts from a clean table: never show the previous account's
+  // positions while its own read is in flight.
+  useEffect(() => {
+    firstLoad.current = true;
+    setRows([]);
+  }, [walletKey]);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     if (!wallet) {
       setRows([]);
+      setLoading(false);
       return;
     }
     if (firstLoad.current) setLoading(true);
     const positions = await listUserPositions(program, wallet.publicKey);
     const markets = await getMarkets(program, positions.map((p) => p.market));
+    // Drop answers that arrived after a newer load (or a wallet switch).
+    if (seq !== loadSeq.current) return;
     setRows(
       positions
         .map((position) => {
@@ -59,7 +72,7 @@ export default function PositionsPage() {
   }, [program, wallet]);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load, refresh]);
 
   const handleClaim = async (
@@ -140,7 +153,7 @@ export default function PositionsPage() {
               <span className="sep">/</span>
               <span className="down">{lost}</span>
             </b>
-            <small>settled in the money</small>
+            <small>wins / losses</small>
           </div>
           <div className="pos2-stat">
             <span className="pos2-stat-label">Claimable</span>
@@ -163,17 +176,19 @@ export default function PositionsPage() {
           <div className="pos2-scroll">
             <div className="pos2-row pos2-head">
               <span>#</span><span>MARKET</span><span>SIDE</span>
+              <span className="r">CLAIMABLE</span>
               <span className="pos2-col-shares r">SHARES</span>
               <span className="pos2-col-cost r">COST</span>
               <span className="pos2-col-status">STATUS</span>
-              <span className="r">CLAIMABLE</span><span className="r" />
+              <span className="r" />
             </div>
             <div className="pos2-body">
               {Array.from({ length: 5 }, (_, i) => (
                 <div className="pos2-row pos2-skeleton" key={i}>
                   <span className="sk" /><span className="sk" /><span className="sk" />
+                  <span className="sk" />
                   <span className="pos2-col-shares sk" /><span className="pos2-col-cost sk" />
-                  <span className="pos2-col-status sk" /><span className="sk" /><span className="sk" />
+                  <span className="pos2-col-status sk" /><span className="sk" />
                 </div>
               ))}
             </div>

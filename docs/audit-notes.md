@@ -1,8 +1,8 @@
 # Kerno — Threat model & audit notes
 
-**Status:** template created S0 · to be completed at **S3 gate (Nov 27–28)** · code freeze after sign-off
+**Status:** threat model and findings recorded · three independent pre-deployment audits completed 2026-11-20 · sign-off checklist (§5) still open
 
-Program: `kerno` · Cluster: devnet · Reviewer(s): ___
+Program: `kerno` · Cluster: devnet · Reviewer(s): three independent internal audit passes
 
 ---
 
@@ -10,12 +10,12 @@ Program: `kerno` · Cluster: devnet · Reviewer(s): ___
 
 | Asset | Where it lives | Attacker goal |
 |---|---|---|
-| User stakes (USDC) | `Pool` PDA token account | Drain vault, steal others' stakes |
+| User stakes (USDC) | `PoolVault` token account (authority = `Pool` PDA) | Drain vault, steal others' stakes |
 | Platform fees | `Treasury` PDA token account | Unauthorized withdrawal |
-| Gas sponsorship reserve | `SponsorVault` PDA | Drain via spam txs |
+| Gas sponsorship budget | sponsor keypair (server-side); `SponsorVault` PDA reserved | Drain via spam txs |
 | Market integrity | `Market` PDA prices/result | Manipulate resolution, double-settle |
 | User positions | `Position` PDAs | Claim more than owed, claim twice |
-| Config authority | `Config.admin` | Hijack fee/fee-payer/oracle settings |
+| Config authority | `Config.authority` | Hijack fee/fee-payer/oracle settings |
 
 ## 2. Trust assumptions
 
@@ -27,14 +27,14 @@ Program: `kerno` · Cluster: devnet · Reviewer(s): ___
 ## 3. Checklist (complete at S3)
 
 ### Access control
-- [ ] Every admin instruction requires `admin` signer, checked against `Config.admin`
+- [ ] Every admin instruction requires the `authority` signer, checked against `Config.authority`
 - [ ] CPI signers use PDA seeds; no arbitrary `signer` accounts accepted
 - [ ] Token accounts: `owner == program`, correct mint, correct vault PDA
 - [ ] No instruction lets an outsider mutate `Config` fields
 
 ### Arithmetic
 - [ ] All math `checked_*` / `checked_*_const`; no `+ - *` on untrusted input
-- [ ] Fee math: `lp_bps + treasury_bps <= fee_bps <= 10_000` enforced at init
+- [ ] Fee math: `fee_bps > 0`, `fee_bps <= 1_000` and `lp_bps + treasury_bps == fee_bps` enforced at init
 - [ ] Share/payout rounding favors the pool (never users) — round down user payouts
 - [ ] No precision loss on Pyth `expo` scaling (i64 × 10^expo handled with i128 or careful bounds)
 
@@ -59,15 +59,16 @@ Program: `kerno` · Cluster: devnet · Reviewer(s): ___
 - [ ] Rounding attack: 1-lamport bets repeated to drain via round-down
 - [ ] Fee bypass: alternate instruction paths that move USDC without fee
 
-### Gas sponsorship
-- [ ] Sponsor only pays for txs with `amount_in > 0`
-- [ ] Per-wallet rate cap enforced (count or timestamp in `Position`/`Config`)
-- [ ] Sponsor can be paused (`gas_sponsor` flag) without breaking bets (user can self-pay)
+### Gas sponsorship (server-side co-signer, see `docs/sponsorship.md`)
+- [x] Sponsor only co-signs txs whose fee payer is the sponsor key
+- [x] Instruction allowlist (Kerno program, compute budget, idempotent USDC ATA creation) + 4 KiB transaction cap
+- [x] Per-IP rate cap (12/min) in `/api/sponsor`
+- [ ] Pause switch: unsetting the sponsor key disables sponsorship, but the UI has no self-pay fallback yet
 
 ### Idempotency / ops
 - [ ] Re-running cranks is a clean error, never corrupts state
 - [ ] Keeper crash mid-window: next crank recovers correctly
-- [ ] Indexer never trusts client data — reads only on-chain state/events
+- [ ] UI never trusts server-provided market data — reads only on-chain state/events
 
 ## 4. Findings log
 
@@ -84,7 +85,7 @@ fixed and regression-tested.
 | L2 | LOW | All Pyth SDK errors were flattened to `PriceTooOld`, hiding `MismatchedFeedId` / unverified updates | **Fixed** (`MismatchedFeedId → WrongFeedId`) |
 | F1b | MEDIUM (by design) | Settle requires a Pyth update published **at/after** `window_end`; a quiet feed stalls settlement until the next publish | **Documented** in `docs/keeper-runbook.md` (fail-closed by design; keeper retries) |
 | F2 | INFO | `quote_fpmm` returns `Err(Overflow)` instead of clamping on `u64::MAX`-scale pools | Accepted (unreachable size, fails closed) |
-| F3 | INFO | Weak/tautological FPMM tests; dead `is_settleable`, `status_u8`, `FeesCollected` | **Fixed** (7 new property tests); dead code left for S2 |
+| F3 | INFO | Weak/tautological FPMM tests; dead `is_settleable`, `status_u8`, `FeesCollected` | **Partially fixed**: 7 new property tests, `FeesCollected` is used by `collect_fees`; `is_settleable` and `status_u8` are still unused (harmless) |
 
 Verified-safe highlights: every PDA is seed-pinned (`init`/`init_if_needed`
 reuse paths re-check owner + market), Pyth accounts are owner-checked by
@@ -159,7 +160,7 @@ Shipped with the S2 build (`d710a25`):
 | Errors | `TradingClosed`, `InvalidCutoff` (appended) | `errors.rs` |
 
 Verified: devnet S2 lifecycle (sell, remove_liquidity, collect_fees exercised in
-the e2e; `state.rs` unit tests 32/32).
+the e2e; Rust unit suite 31/31).
 
 ## 5. Sign-off
 

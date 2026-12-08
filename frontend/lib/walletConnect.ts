@@ -58,10 +58,6 @@ export function getProvider(): WalletProvider | null {
   );
 }
 
-export function hasWallet(): boolean {
-  return !!getProvider();
-}
-
 export type WalletOption = { id: string; name: string; provider: WalletProvider };
 
 /** Detected injected Solana wallets, in a stable display order. */

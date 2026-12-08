@@ -99,8 +99,6 @@ pub fn initialize_config(
     );
 
     let config = &mut ctx.accounts.config;
-    require!(config.fees_valid(), KernoError::InvalidFeeSplit);
-
     config.authority = ctx.accounts.authority.key();
     config.usdc_mint = ctx.accounts.usdc_mint.key();
     config.pyth_feed_id = pyth_feed_id;
@@ -117,6 +115,10 @@ pub fn initialize_config(
     config.sponsor_bump = ctx.bumps.sponsor_vault;
     config.bonus_vault_bump = ctx.bumps.bonus_vault;
     config.windows_opened = 0;
+
+    // Defensive: the stored split must satisfy the invariant checked above.
+    // (Must run AFTER the fields are written — a fresh `init` account is zeroed.)
+    require!(config.fees_valid(), KernoError::InvalidFeeSplit);
 
     emit!(ConfigInitialized {
         authority: config.authority,

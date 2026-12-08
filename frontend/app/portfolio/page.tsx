@@ -1,7 +1,7 @@
 "use client";
 
 // Portfolio — net worth and the connected wallet's devnet asset balances.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Bitcoin,
@@ -21,6 +21,7 @@ import {
 import { useWallet } from "@/components/WalletProvider";
 import {
   USDC_MINT,
+  confirmSignature,
   createClient,
   getMarkets,
   getPoolInfo,
@@ -37,7 +38,7 @@ const usd = (n: number) =>
   `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function PortfolioPage() {
-  const { connection } = useMemo(() => createClient(), []);
+  const { connection, program } = useMemo(() => createClient(), []);
   const { wallet, connect, welcomeVersion } = useWallet();
   const [usdc, setUsdc] = useState(0);
   const [sol, setSol] = useState(0);
@@ -53,13 +54,16 @@ export default function PortfolioPage() {
   const [recipient, setRecipient] = useState("");
   const [withdrawing, setWithdrawing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const loadSeq = useRef(0);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
-    const { program } = createClient();
+    const seq = ++loadSeq.current;
     if (!wallet) {
       setUsdc(0);
       setSol(0);
       setPnl(0n);
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -69,7 +73,9 @@ export default function PortfolioPage() {
         connection.getBalance(wallet.publicKey).catch(() => 0),
         listUserPositions(program, wallet.publicKey).catch(() => [] as PositionInfo[]),
       ]);
-      const markets = await getMarkets(program, positions.map((p) => p.market));
+      const markets = await getMarkets(program, positions.map((p) => p.market)).catch(
+        () => new Map<string, MarketInfo>(),
+      );
       // Wallet PnL: what every position is worth now (the decided payout once a
       // round is settled, the marked value while it is open) minus what was
       // paid for it. Claimed winners stay counted - their payout is fixed by
@@ -114,13 +120,16 @@ export default function PortfolioPage() {
         }
         walletPnl += value - cost;
       }
+      // A slower read for the previous wallet must not overwrite the current
+      // one after an account switch.
+      if (seq !== loadSeq.current) return;
       setUsdc(bal);
       setSol(lamports / 1e9);
       setPnl(walletPnl);
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
-  }, [connection, wallet, welcomeVersion]);
+  }, [connection, program, wallet, welcomeVersion]);
 
   useEffect(() => {
     void load();
@@ -129,6 +138,26 @@ export default function PortfolioPage() {
   useEffect(() => {
     setActivities(getActivities());
   }, [welcomeVersion]);
+
+  useEffect(
+    () => () => {
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+    },
+    [],
+  );
+
+  // Both sheets are modal, so Escape must close them like the backdrop does.
+  useEffect(() => {
+    if (!depositOpen && !withdrawOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setDepositOpen(false);
+        setWithdrawOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [depositOpen, withdrawOpen]);
 
   const address = wallet?.publicKey.toBase58() ?? "";
   const recipientIsSelf = useMemo(() => {
@@ -155,7 +184,8 @@ export default function PortfolioPage() {
     try {
       await navigator.clipboard.writeText(address);
       setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(false), 1800);
     } catch {
       setError("Could not copy. Select the address manually.");
     }
@@ -214,21 +244,9 @@ export default function PortfolioPage() {
       tx.lastValidBlockHeight = lastValidBlockHeight;
       const signed = await wallet.signTransaction(tx);
       const signature = await connection.sendRawTransaction(signed.serialize());
-      let ok = false;
-      for (let i = 0; i < 40; i++) {
-        const statuses = await connection.getSignatureStatuses([signature]);
-        const status = statuses.value[0];
-        if (status?.err) throw new Error("Transfer failed on chain");
-        if (
-          status?.confirmationStatus === "confirmed" ||
-          status?.confirmationStatus === "finalized"
-        ) {
-          ok = true;
-          break;
-        }
-        await new Promise((r) => setTimeout(r, 500));
-      }
-      if (!ok) throw new Error("Transfer was not confirmed");
+      // Same tolerant HTTP poll as every other transaction: a single RPC
+      // hiccup must not report failure for a transfer that is already sent.
+      await confirmSignature(connection, signature);
       addActivity({
         type: "withdraw",
         amount: value,
@@ -269,7 +287,15 @@ export default function PortfolioPage() {
         <div className="pf2-actions">
           <button
             className="pf2-btn primary"
-            onClick={() => (wallet ? setDepositOpen(true) : connect())}
+            onClick={() => {
+              if (!wallet) {
+                void connect();
+                return;
+              }
+              setError(null);
+              setCopied(false);
+              setDepositOpen(true);
+            }}
           >
             <Download size={14} /> Deposit
           </button>
@@ -410,6 +436,7 @@ export default function PortfolioPage() {
             <button type="button" className="cta-predict" onClick={copyAddress}>
               <Copy size={14} /> {copied ? "Copied" : "Copy address"}
             </button>
+            {error && <div className="ps-error">{error}</div>}
           </div>
         </div>
       )}
@@ -452,7 +479,10 @@ export default function PortfolioPage() {
                     className="oc-input"
                     inputMode="decimal"
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value.replace(/[^0-9.]/g, ""))}
+                    onChange={(e) => {
+                      setAmount(e.target.value.replace(/[^0-9.]/g, ""));
+                      setError(null);
+                    }}
                     placeholder="0"
                     aria-label="Amount to withdraw"
                   />
@@ -463,7 +493,10 @@ export default function PortfolioPage() {
                   To
                   <input
                     value={recipient}
-                    onChange={(e) => setRecipient(e.target.value)}
+                    onChange={(e) => {
+                      setRecipient(e.target.value);
+                      setError(null);
+                    }}
                     onFocus={(e) =>
                       e.currentTarget.scrollIntoView({
                         block: "center",

@@ -94,6 +94,3 @@ export function formatShares(shares: bigint): string {
   return `${negative ? "-" : ""}${whole.toString()}${frac === "00" ? "" : `.${frac}`}`;
 }
 
-export function formatPrice(price: number): string {
-  return `$${price.toFixed(2)}`;
-}

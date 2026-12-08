@@ -31,6 +31,10 @@ const MINT = new PublicKey(
 
 const LEDGER = path.join(process.cwd(), "..", "data", "welcome.json");
 const hits = new Map<string, { at: number; count: number }>();
+// Two connects for the same wallet can overlap (double click, two tabs): the
+// ledger is only written after the mint confirms, so without this lock both
+// requests would see "no ATA yet" and mint twice.
+const inFlight = new Set<string>();
 
 const json = (body: unknown, status = 200) =>
   NextResponse.json(body, {
@@ -84,16 +88,26 @@ export async function POST(req: NextRequest) {
     return json({ error: "too many requests" }, 429);
   }
   hits.set(ip, { at: now, count: hit && now - hit.at < 60_000 ? hit.count + 1 : 1 });
+  if (hits.size > 5000) {
+    for (const [k, v] of hits) if (now - v.at > 60_000) hits.delete(k);
+  }
 
+  let locked: string | null = null;
   try {
     const body = (await req.json()) as { wallet?: string };
     if (!body.wallet) return json({ error: "missing wallet" }, 400);
     const recipient = new PublicKey(body.wallet);
+    const walletKey = recipient.toBase58();
 
     const ledger = readLedger();
-    if (ledger[recipient.toBase58()]) {
+    if (ledger[walletKey]) {
       return json({ firstTime: false });
     }
+    if (inFlight.has(walletKey)) {
+      return json({ error: "welcome gift already in progress" }, 409);
+    }
+    inFlight.add(walletKey);
+    locked = walletKey;
 
     const key = admin();
     const connection = new Connection(
@@ -108,9 +122,10 @@ export async function POST(req: NextRequest) {
     if (await connection.getAccountInfo(destination)) {
       return json({ firstTime: false });
     }
-    // Some wallets still warn about "network fees" when the fee payer is our
-    // sponsor, so a brand-new wallet also receives a little devnet SOL. Keep it
-    // small (0.02) so one admin balance covers hundreds of new wallets.
+    // Some wallets still warn about "network fees" when the fee payer is a
+    // service key, so a brand-new wallet also receives a little devnet SOL.
+    // 0.02 SOL normally, 0.005 when the admin balance is low, so one admin
+    // balance still covers hundreds of new wallets.
     const adminSol = await connection.getBalance(key.publicKey);
     const solGift = adminSol > LAMPORTS_PER_SOL ? 20_000_000 : 5_000_000;
     const tx = new Transaction().add(
@@ -138,7 +153,7 @@ export async function POST(req: NextRequest) {
     // Best-effort cache only: a read-only serverless filesystem must not turn a
     // successful mint into an error response.
     try {
-      ledger[recipient.toBase58()] = signature;
+      ledger[walletKey] = signature;
       fs.mkdirSync(path.dirname(LEDGER), { recursive: true });
       fs.writeFileSync(LEDGER, JSON.stringify(ledger, null, 2));
     } catch {
@@ -151,5 +166,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : "welcome gift unavailable" }, 500);
+  } finally {
+    if (locked) inFlight.delete(locked);
   }
 }

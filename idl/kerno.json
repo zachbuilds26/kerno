@@ -40,7 +40,22 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -282,7 +297,22 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "policy",
@@ -566,7 +596,22 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "policy",
@@ -802,7 +847,22 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -1118,7 +1178,7 @@
     {
       "name": "collect_fees",
       "docs": [
-        "S2: admin — flush the pending treasury slice to the platform wallet."
+        "S2: admin — flush the pending treasury slice to the Treasury vault."
       ],
       "discriminator": [
         164,
@@ -1137,7 +1197,22 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -1459,7 +1534,22 @@
         },
         {
           "name": "config",
-          "writable": true
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "price_update",
@@ -1594,7 +1684,22 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -1821,13 +1926,47 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "policy",
           "docs": [
-            "Late-window policy (S2)."
-          ]
+            "Late-window policy."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  108,
+                  105,
+                  99,
+                  121
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "config"
+              }
+            ]
+          }
         },
         {
           "name": "market",
@@ -2158,7 +2297,22 @@
           "signer": true
         },
         {
-          "name": "config"
+          "name": "config",
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  99,
+                  111,
+                  110,
+                  102,
+                  105,
+                  103
+                ]
+              }
+            ]
+          }
         },
         {
           "name": "price_update",
@@ -2549,7 +2703,7 @@
     {
       "code": 6002,
       "name": "InvalidFeeSplit",
-      "msg": "Fee split invalid: lp_bps + treasury_bps must be <= fee_bps <= 10000"
+      "msg": "Fee split invalid: lp_bps + treasury_bps must equal fee_bps (fee_bps <= 1000)"
     },
     {
       "code": 6003,
@@ -2800,7 +2954,7 @@
           {
             "name": "amount_in",
             "docs": [
-              "USDC base units paid by the user (post-fee share proceeds go to pool)."
+              "USDC base units paid by the user and added to the pool reserve."
             ],
             "type": "u64"
           },
@@ -2869,7 +3023,8 @@
             "name": "bonus_refund",
             "docs": [
               "Push only: the slice of the stake that came from signup credit, sent",
-              "back to the BonusVault (the wallet's credit is restored)."
+              "back to the BonusVault. The wallet's credit record is not restored",
+              "(docs/audit-notes.md R1)."
             ],
             "type": "u64"
           },
@@ -2921,7 +3076,8 @@
           {
             "name": "pm_amm_program",
             "docs": [
-              "Reserved program slot, zeroed. Kept so the deployed Config layout is unchanged."
+              "Reserved program slot (stored, unused). Kept so the deployed `Config`",
+              "layout is unchanged."
             ],
             "type": "pubkey"
           },
@@ -2963,7 +3119,8 @@
           {
             "name": "bonus_enabled",
             "docs": [
-              "Master switch for the signup bonus (admin can freeze it)."
+              "Master switch for the signup bonus (checked by the bonus",
+              "instructions; set at init)."
             ],
             "type": "bool"
           },
@@ -3261,14 +3418,15 @@
           {
             "name": "up_cost",
             "docs": [
-              "Total USDC paid in for UP shares (used for push refunds / stats)."
+              "USDC cost basis of the outstanding UP shares (Push-refund floor and",
+              "stats; reduced pro-rata when shares are sold)."
             ],
             "type": "u64"
           },
           {
             "name": "down_cost",
             "docs": [
-              "Total USDC paid in for DOWN shares."
+              "USDC cost basis of the outstanding DOWN shares."
             ],
             "type": "u64"
           },
@@ -3353,7 +3511,7 @@
           {
             "name": "fee_ramp_bps",
             "docs": [
-              "Extra fee (bps of the base fee) a fill pays at the end of the window:",
+              "Extra fee (bps of notional) a fill pays at the end of the window:",
               "the time-ramp that makes late flow pay for LPs' risk. 0 = flat fee."
             ],
             "type": "u16"
@@ -3464,8 +3622,9 @@
           {
             "name": "paid_out",
             "docs": [
-              "Total USDC paid out to claimers so far — used by `remove_liquidity`",
-              "(S2) to keep withdrawals behind the outstanding payout obligation."
+              "Total USDC paid out by claims (payouts + Push bonus refunds) — used by",
+              "`remove_liquidity` to keep withdrawals behind the outstanding",
+              "payout obligation."
             ],
             "type": "u64"
           },
@@ -3520,9 +3679,9 @@
           {
             "name": "bonus_cost",
             "docs": [
-              "Of the above, the slice that came from the signup credit. On a Push it",
-              "goes back to the BonusVault (not to the user), so credit can never be",
-              "laundered into withdrawable cash."
+              "Stake funded by the signup credit, tracked separately from",
+              "`up_cost`/`down_cost`. On a Push it goes back to the BonusVault (not",
+              "to the user), so credit can never be laundered into withdrawable cash."
             ],
             "type": "u64"
           },

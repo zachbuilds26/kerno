@@ -11,9 +11,9 @@
 //! | 7 | `sell`                   | user   | P2     |
 //! | 8 | `remove_liquidity`       | LP     | P2     |
 //! | 9 | `collect_fees`           | admin  | P2     |
-//! | 10| `set_policy`             | admin  | S2     | late-window policy (cutoff + fee ramp) |
-//! | 11| `claim_bonus`            | user   | P0     | one-time **$100 signup credit** — `BonusCredit` PDA, no tokens move |
-//! | 12| `buy_with_bonus`         | user   | P0     | spend credit `BonusVault → pool_vault`; same `apply_fill` as `buy` |
+//! | 10| `set_policy`             | admin  | S2 — late-window cutoff + fee ramp |
+//! | 11| `claim_bonus`            | user   | P0 — one-time **$100 signup credit** (`BonusCredit` PDA, no tokens move) |
+//! | 12| `buy_with_bonus`         | user   | P0 — spend credit `BonusVault → pool_vault`; same `apply_fill` as `buy` |
 
 pub mod add_liquidity;
 pub mod buy;

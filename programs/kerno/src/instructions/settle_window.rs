@@ -208,7 +208,8 @@ pub(crate) fn sweep_cap(
     up_cost: u64,
     down_cost: u64,
     winner_shares: u64,
-) -> u64 {    let refund_floor = up_cost.saturating_add(down_cost);
+) -> u64 {
+    let refund_floor = up_cost.saturating_add(down_cost);
     let floor = winner_shares.max(refund_floor);
     pending.min(reserve.saturating_sub(floor))
 }

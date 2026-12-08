@@ -2,6 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowUpRight, ArrowRight } from "lucide-react";
 import DocsLayout from "@/components/docs/DocsLayout";
+import {
+  PROGRAM_ID,
+  USDC_MINT,
+  configPda,
+  treasuryPda,
+} from "@/lib/kerno";
 
 export const metadata: Metadata = {
   title: "Docs | Kerno",
@@ -62,12 +68,12 @@ const WALLETS = [
 const CONTRACTS = [
   {
     label: "Program",
-    value: "9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m",
+    value: PROGRAM_ID.toBase58(),
     note: "Anchor market program",
   },
   {
     label: "USDC mint",
-    value: "BDVBJrse1k68UVCkshdMqtbcmXYiAhkvnF4BRm7LTLs2",
+    value: USDC_MINT.toBase58(),
     note: "6 decimals · devnet",
   },
   {
@@ -77,12 +83,12 @@ const CONTRACTS = [
   },
   {
     label: "Config PDA",
-    value: "H1VMr3qnLu1Ey3ESTCXPtKfgvBUWAsmubh2Fbi825GLu",
+    value: configPda().toBase58(),
     note: "Fee split and oracle feed",
   },
   {
     label: "Treasury PDA",
-    value: "3DKi6pKq6nLiVgnCbpz9dTjCzx48zCE1LsdkNwynF76L",
+    value: treasuryPda().toBase58(),
     note: "Receives the 0.5% platform slice",
   },
 ];
@@ -509,7 +515,7 @@ export default function DocsPage() {
                 <b>Positions</b> lists every call you have made, one row per
                 side per round, with its shares, cost, status and claimable
                 amount.{" "}
-                <b>Portfolio</b> shows net worth, assets, activity and 24-hour
+                <b>Portfolio</b> shows net worth, assets, activity and wallet
                 PnL.
               </p>
               <p>
@@ -861,9 +867,8 @@ export default function DocsPage() {
                 </table>
               </div>
               <p className="docs-caption">
-                Full addresses:{" "}
-                <code>9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m</code> ·{" "}
-                <code>BDVBJrse1k68UVCkshdMqtbcmXYiAhkvnF4BRm7LTLs2</code>
+                Full addresses: <code>{PROGRAM_ID.toBase58()}</code> ·{" "}
+                <code>{USDC_MINT.toBase58()}</code>
               </p>
             </Section>
 
@@ -935,7 +940,7 @@ export default function DocsPage() {
                 <summary>Has Kerno been audited?</summary>
                 <p>
                   The repository records three internal pre-deployment review
-                  passes, plus 32 Rust tests and end-to-end devnet runs. That is
+                  passes, plus 31 Rust tests and end-to-end devnet runs. That is
                   not a formal third-party audit, and the app remains a devnet
                   preview.
                 </p>
@@ -1078,7 +1083,7 @@ export default function DocsPage() {
 
             <p className="docs-footnote">
               Kerno is an independent devnet project. Bitcoin and USDC are
-              trademarks of their respective owners. Last updated 3 December
+              trademarks of their respective owners. Last updated 8 December
               2026.
             </p>
           </article>

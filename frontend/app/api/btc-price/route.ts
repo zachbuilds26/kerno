@@ -21,7 +21,7 @@ export async function GET() {
       if (!res.ok) continue;
       const json: any = await res.json();
       const price = Number(json?.price);
-      if (!Number.isFinite(price)) continue;
+      if (!Number.isFinite(price) || price <= 0) continue;
       return NextResponse.json(
         { price, source: "Binance BTCUSDT" },
         { headers: { "cache-control": "no-store" } },
@@ -35,9 +35,10 @@ export async function GET() {
       "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd",
       { cache: "no-store", signal: AbortSignal.timeout(5000) },
     );
+    if (!res.ok) throw new Error(`coingecko ${res.status}`);
     const json: any = await res.json();
     const price = Number(json?.bitcoin?.usd);
-    if (Number.isFinite(price))
+    if (Number.isFinite(price) && price > 0)
       return NextResponse.json(
         { price, source: "CoinGecko BTC/USD" },
         { headers: { "cache-control": "no-store" } },

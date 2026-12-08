@@ -9,8 +9,8 @@
 //! This is what makes the bonus *bet-only*: the credit lives in the vault
 //! until it is placed on a market, so it can never be withdrawn as cash.
 //! Winnings from a bonus-funded position are ordinary cash (that is the
-//! point of a free bet); a Push returns the unspent stake to the vault and
-//! restores the wallet's credit.
+//! point of a free bet); a Push returns the stake to the vault, though the
+//! wallet's credit record is not restored (see docs/audit-notes.md R1).
 
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Mint, Token, TokenAccount, Transfer};

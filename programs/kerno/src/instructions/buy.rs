@@ -3,7 +3,7 @@
 //! Flow (checks-effects-interactions):
 //! 1. Guards: market Open, fill accepted (before the settlement cutoff,
 //!    `now < window_end - trade_cutoff_secs`), amount > 0, side valid
-//! 2. Effective fee (flat + time-ramp) — see `Config::effective_fee_bps`
+//! 2. Effective fee (flat + time-ramp) — see `Policy::effective_fee_bps`
 //! 3. Fee split (lp_bps / treasury_bps of the base fee; treasury = total − LP)
 //! 4. FPMM quote → shares
 //! 5. Effects on position / market / pool
@@ -129,16 +129,12 @@ pub(crate) fn apply_fill(
     require!(fee_bps <= MAX_FEE_BPS, KernoError::InvalidFeeSplit);
 
     // ── Fee split (checked math; u128 intermediate) ────────────────────
-    // `fee_bps` is the *effective* fee (flat or time-ramped). `lp_bps` and
-    // `treasury_bps` are fractions of the base fee, scaled up to the
-    // effective fee so the split stays lp + treasury == fee_total.
+    // `fee_bps` is the *effective* fee (flat or time-ramped). `lp_bps` is the
+    // LP's fraction of the base fee, scaled up to the effective fee; the
+    // treasury takes the remainder (`lp + treasury == fee_bps` at init), so
+    // the split always sums to `fee_total` exactly.
     let fee_total = mul_bps(amount_in, fee_bps)?;
-    let lp_fee = mul_bps_scaled(fee_total, config.lp_bps, config.fee_bps)?;
-    let treasury_fee = mul_bps_scaled(fee_total, config.treasury_bps, config.fee_bps)?;
-    require!(
-        lp_fee.checked_add(treasury_fee) == Some(fee_total),
-        KernoError::InvalidFeeSplit
-    );
+    let (lp_fee, treasury_fee) = split_fee(fee_total, config.lp_bps, config.fee_bps)?;
 
     // ── AMM quote ──────────────────────────────────────────────────────
     let shares = Fpmm::quote(
@@ -301,6 +297,18 @@ fn mul_bps(amount: u64, bps: u16) -> Result<u64> {
     u64::try_from(v).map_err(|_| error!(KernoError::Overflow))
 }
 
+/// Splits `fee_total` into its LP and treasury slices. `lp_bps` is the LP's
+/// fraction of the *base* fee (`config.fee_bps`); the treasury gets the
+/// remainder, so `lp + treasury == fee_total` holds exactly. Two independent
+/// floor divisions can sum one unit short and would revert valid fills.
+fn split_fee(fee_total: u64, lp_bps: u16, base_bps: u16) -> Result<(u64, u64)> {
+    let lp_fee = mul_bps_scaled(fee_total, lp_bps, base_bps)?;
+    let treasury_fee = fee_total
+        .checked_sub(lp_fee)
+        .ok_or(KernoError::InvalidFeeSplit)?;
+    Ok((lp_fee, treasury_fee))
+}
+
 /// The LP slice of a fill: `amount × frac / base_bps`, i.e. `frac` is the
 /// fraction of the *base* fee (`config.fee_bps`) that `apply_fill` pays.
 /// `fee_total` is the effective fee; scaling from the base keeps the split
@@ -312,4 +320,24 @@ fn mul_bps_scaled(amount: u64, frac: u16, base_bps: u16) -> Result<u64> {
         .checked_div(base_bps as u128)
         .ok_or(KernoError::DivisionByZero)?;
     u64::try_from(v).map_err(|_| error!(KernoError::Overflow))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fee_split_sums_to_the_total() {
+        // The old two-floor split reverted when the floors summed one short
+        // (e.g. 9_999 in at 1% → fee_total 99 → 49 + 49 != 99).
+        for fee_total in [0u64, 1, 2, 3, 99, 101, 1_000_001] {
+            let (lp, treasury) = split_fee(fee_total, 50, 100).unwrap();
+            assert_eq!(lp + treasury, fee_total);
+            assert!(treasury >= lp, "remainder goes to the treasury");
+        }
+        assert_eq!(split_fee(99, 50, 100).unwrap(), (49, 50));
+        // Edge slices: all to one side.
+        assert_eq!(split_fee(99, 0, 100).unwrap(), (0, 99));
+        assert_eq!(split_fee(99, 100, 100).unwrap(), (99, 0));
+    }
 }

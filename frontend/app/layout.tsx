@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import {
   Hedvig_Letters_Serif,
   Instrument_Serif,
-  Inter,
   JetBrains_Mono,
   Josefin_Sans,
   Onest,
@@ -13,12 +12,6 @@ import SiteFooter from "@/components/SiteFooter";
 import BottomNav from "@/components/BottomNav";
 import { WalletProvider } from "@/components/WalletProvider";
 import WelcomeBonus from "@/components/WelcomeBonus";
-
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  weight: ["400", "500", "600"],
-});
 
 const onest = Onest({
   subsets: ["latin"],
@@ -46,7 +39,7 @@ const instrument = Instrument_Serif({
   style: ["italic"],
 });
 
-// The price face used on Arcus for BTC values: serif with lining numerals.
+// The price face for BTC values: serif with lining numerals.
 const hedvig = Hedvig_Letters_Serif({
   subsets: ["latin"],
   variable: "--font-hedvig",
@@ -94,7 +87,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${inter.variable} ${onest.variable} ${josefin.variable} ${jetbrains.variable} ${instrument.variable} ${hedvig.variable}`}
+      className={`${onest.variable} ${josefin.variable} ${jetbrains.variable} ${instrument.variable} ${hedvig.variable}`}
     >
       <body>
         <WalletProvider>

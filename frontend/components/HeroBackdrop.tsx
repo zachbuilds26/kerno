@@ -19,6 +19,7 @@ export default function HeroBackdrop({ variant = "hero" }: { variant?: "hero" | 
     let height = 0;
     let alive = true;
     const start = performance.now();
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     const resize = () => {
       const parent = canvas.parentElement;
@@ -31,6 +32,9 @@ export default function HeroBackdrop({ variant = "hero" }: { variant?: "hero" | 
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Under reduced motion the canvas is a still image: repaint on resize
+      // instead of running the animation loop.
+      if (reduce) draw(performance.now());
     };
 
     const draw = (now: number) => {
@@ -82,13 +86,13 @@ export default function HeroBackdrop({ variant = "hero" }: { variant?: "hero" | 
       }
       ctx.restore();
 
-      frame = requestAnimationFrame(draw);
+      if (!reduce) frame = requestAnimationFrame(draw);
     };
 
     resize();
     const ro = new ResizeObserver(resize);
     if (canvas.parentElement) ro.observe(canvas.parentElement);
-    frame = requestAnimationFrame(draw);
+    if (!reduce) frame = requestAnimationFrame(draw);
 
     return () => {
       alive = false;

@@ -8,6 +8,7 @@ import fs from "node:fs";
 import dns from "node:dns";
 import { Keypair, Transaction } from "@solana/web3.js";
 import {
+  createAssociatedTokenAccountIdempotentInstruction,
   createMintToInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
@@ -78,8 +79,19 @@ async function main() {
   if (balance < 5) {
     if (!admin) throw new Error("demo wallet is low on USDC and ADMIN_KEYPAIR is unavailable");
     const ata = getAssociatedTokenAddressSync(USDC_MINT, demo.publicKey);
-    const ix = createMintToInstruction(USDC_MINT, ata, admin.publicKey, 20_000_000n);
-    const tx = new Transaction().add(ix);
+    const tx = new Transaction();
+    // Minting needs the ATA to exist; a fresh demo wallet may not have one.
+    if (!(await connection.getAccountInfo(ata))) {
+      tx.add(
+        createAssociatedTokenAccountIdempotentInstruction(
+          admin.publicKey,
+          ata,
+          demo.publicKey,
+          USDC_MINT,
+        ),
+      );
+    }
+    tx.add(createMintToInstruction(USDC_MINT, ata, admin.publicKey, 20_000_000n));
     const { blockhash } = await connection.getLatestBlockhash("confirmed");
     tx.recentBlockhash = blockhash;
     tx.feePayer = admin.publicKey;
@@ -88,6 +100,7 @@ async function main() {
     log(`minted 20 USDC to demo (${sig.slice(0, 12)}…)`);
     for (let i = 0; i < 30; i++) {
       const st = (await connection.getSignatureStatuses([sig])).value[0];
+      if (st?.err) throw new Error(`mint failed: ${JSON.stringify(st.err)}`);
       if (st?.confirmationStatus) break;
       await sleep(700);
     }

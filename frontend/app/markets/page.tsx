@@ -7,6 +7,7 @@ import { useWallet } from "@/components/WalletProvider";
 import {
   ExternalLink,
   RotateCw,
+  X,
 } from "lucide-react";
 import {
   btcPrice,
@@ -21,6 +22,7 @@ import {
   getPosition,
   getUsdcAtaBalance,
   marketPda,
+  PROGRAM_ID,
   windowIdNow,
   type ClaimInfo,
   type MarketInfo,
@@ -124,10 +126,10 @@ function MarketLoading() {
             </div>
             {Array.from({ length: 6 }, (_, i) => (
               <div className="call-row" key={i}>
-                <span className="skeleton mk-skel-line" />
-                <span className="skeleton mk-skel-pill" />
-                <span className="skeleton mk-skel-line short" />
-                <span className="skeleton mk-skel-line short" />
+                <span className="skeleton dock-skel-line" />
+                <span className="skeleton dock-skel-pill" />
+                <span className="skeleton dock-skel-line short" />
+                <span className="skeleton dock-skel-line short" />
               </div>
             ))}
           </div>
@@ -139,16 +141,19 @@ function MarketLoading() {
 
 export default function TradePage() {
   const { connection, program } = useMemo(() => createClient(), []);
-  const { wallet, connect } = useWallet();
+  const { wallet, connect, welcomeVersion } = useWallet();
   const [amount, setAmount] = useState("2");
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [market, setMarket] = useState<MarketInfo | null>(null);
   const [pool, setPool] = useState<PoolInfo | null>(null);
-  const [position, setPosition] = useState<PositionInfo | null>(null);
+  const [positionAccount, setPositionAccount] = useState<PositionInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const firstLoad = useRef(true);
+  const loadSeq = useRef(0);
   const [balance, setBalance] = useState<number | null>(null);
+  const [balanceRefresh, setBalanceRefresh] = useState(0);
+  const balanceOwner = useRef<string | null>(null);
   const [btc, setBtc] = useState<number | null>(null);
   const lastPrice = useRef<number | null>(null);
   // Direction is state, not a ref mutated during render: the odometer must
@@ -158,10 +163,12 @@ export default function TradePage() {
   const [, setTick] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     const loadPrice = async () => {
       try {
         const r = await fetch("/api/btc-price", { cache: "no-store" });
         const data = await r.json();
+        if (cancelled) return;
         if (typeof data.price === "number" && Number.isFinite(data.price)) {
           const prev = lastPrice.current;
           if (prev != null && data.price !== prev) {
@@ -174,14 +181,29 @@ export default function TradePage() {
         /* keep last known price */
       }
     };
-    loadPrice();
-    const iv = setInterval(loadPrice, 2500);
-    return () => clearInterval(iv);
+    void loadPrice();
+    const iv = setInterval(() => void loadPrice(), 2500);
+    return () => {
+      cancelled = true;
+      clearInterval(iv);
+    };
   }, []);
 
   const user = wallet;
 
+  // A Position account belongs to exactly one wallet. Filter it against the
+  // connected wallet so switching accounts can never leave the previous
+  // wallet's shares (and Claim button) on screen.
+  const position = useMemo(
+    () =>
+      positionAccount && user && positionAccount.user.equals(user.publicKey)
+        ? positionAccount
+        : null,
+    [positionAccount, user],
+  );
+
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     if (firstLoad.current) setLoading(true);
     try {
       const m = marketPda(windowIdNow());
@@ -190,11 +212,14 @@ export default function TradePage() {
         getPoolInfo(program, m),
         user ? getPosition(program, m, user.publicKey) : Promise.resolve(null),
       ]);
+      // Polls can overlap (a slow RPC reply landing after a newer one); only
+      // the newest request may write state.
+      if (seq !== loadSeq.current) return;
       setMarket(marketInfo);
       setPool(poolInfo);
-      setPosition(positionInfo);
+      setPositionAccount(positionInfo);
     } finally {
-      if (firstLoad.current) {
+      if (seq === loadSeq.current && firstLoad.current) {
         firstLoad.current = false;
         setLoading(false);
       }
@@ -215,11 +240,30 @@ export default function TradePage() {
   }, []);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      balanceOwner.current = null;
+      setBalance(null);
+      return;
+    }
+    let cancelled = false;
+    // Only blank the number when the wallet itself changes; a new window or a
+    // post-trade refresh should update it in place instead of flashing "—".
+    const owner = user.publicKey.toBase58();
+    if (balanceOwner.current !== owner) {
+      balanceOwner.current = owner;
+      setBalance(null);
+    }
     getUsdcAtaBalance(connection, user.publicKey)
-      .then(setBalance)
-      .catch(() => setBalance(null));
-  }, [connection, user, market?.windowId]);
+      .then((v) => {
+        if (!cancelled) setBalance(v);
+      })
+      .catch(() => {
+        if (!cancelled) setBalance(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [connection, user, market?.windowId, balanceRefresh, welcomeVersion]);
 
   const claimable: ClaimInfo | null = useMemo(
     () => (market && position ? computeClaimable(market, position) : null),
@@ -229,16 +273,19 @@ export default function TradePage() {
   const baseCents = useMemo(() => {
     if (!pool || !market || pool.reserve === 0n) return { up: 50, down: 50 };
     const m = marginalPrices(pool.reserve, market.upShares, market.downShares);
-    return {
-      up: Math.round(m.up * 100),
-      down: Math.round(m.down * 100),
-    };
+    // The two sides are complementary. Round once and derive the other side,
+    // otherwise independent rounding can display 51¢ / 50¢ (101 total).
+    const up = Math.round(m.up * 100);
+    return { up, down: 100 - up };
   }, [pool, market]);
 
   const quoteEstimate = useMemo(() => {
     const n = Number(amount);
-    const amt = BigInt(Math.round(n * 1e6));
-    if (!Number.isFinite(n) || amt <= 0n) return null;
+    const micro = Math.round(n * 1e6);
+    // Check before BigInt(): a half-typed amount ("." or a huge number whose
+    // scaled value overflows) is NaN/Infinity, and BigInt() throws on both.
+    if (!Number.isFinite(micro) || micro <= 0) return null;
+    const amt = BigInt(micro);
     // No seeded liquidity on devnet yet — show an indicative payout from a
     // balanced reference curve rather than a dead "wins —".
     if (!pool || !market || pool.reserve === 0n) {
@@ -297,7 +344,9 @@ export default function TradePage() {
       return false;
     } finally {
       setBusy(false);
-      getUsdcAtaBalance(connection, user.publicKey).then(setBalance).catch(() => {});
+      // Goes through the effect above so a late reply cannot overwrite the
+      // balance of a wallet the user switched to meanwhile.
+      setBalanceRefresh((n) => n + 1);
     }
   };
 
@@ -314,10 +363,12 @@ export default function TradePage() {
       void load();
       setReloadToken((t) => t + 1);
       return true;
-    } catch {
+    } catch (e) {
+      setNotice({ kind: "err", text: String((e as Error)?.message ?? e) });
       return false;
     } finally {
       setBusy(false);
+      setBalanceRefresh((n) => n + 1);
     }
   };
 
@@ -325,18 +376,17 @@ export default function TradePage() {
   // Volume for this live round: everything staked on either side so far.
   const totalVol = market ? market.upCost + market.downCost : 0n;
   const settling = !!market && market.isOpen && left === 0;
-  const clock = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
   const openPrice = market ? btcPrice(market.openPrice, market.openExp) : 0;
   // A zero/negative oracle price means the strike is not published yet. Never
   // treat it as a real $0 strike — that would paint every price green.
   const strikePrice = openPrice > 0 ? openPrice : null;
   const belowStrike = btc != null && strikePrice != null && btc < strikePrice;
+  // The strike is the window's opening price for its whole life (a settled
+  // round still shows it under "Strike Price"; the close lives in the results).
   const priceLabel = market
-    ? market.status === "settled" && market.closePrice > 0n
-      ? formatBtc(market.closePrice, market.closeExp)
-      : strikePrice != null
-        ? formatBtc(market.openPrice, market.openExp)
-        : "Strike pending"
+    ? strikePrice != null
+      ? formatBtc(market.openPrice, market.openExp)
+      : "Strike pending"
     : "—";
   const fmtUsd = (n: number) =>
     `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -349,14 +399,29 @@ export default function TradePage() {
   const current = btc;
   const mins = Math.floor(left / 60);
   const secs = left % 60;
-  const programUrl =
-    "https://explorer.solana.com/address/9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m?cluster=devnet";
+  const programUrl = `https://explorer.solana.com/address/${PROGRAM_ID.toBase58()}?cluster=devnet`;
 
   if (loading) return <MarketLoading />;
 
   return (
     <div className="app trade-page">
       <h1 className="pf2-heading trade-heading">Markets</h1>
+      {notice && (
+        <div
+          className={`notice ${notice.kind}`}
+          role={notice.kind === "err" ? "alert" : "status"}
+          style={{ marginBottom: 14 }}
+        >
+          <span>{notice.text}</span>
+          <button
+            type="button"
+            aria-label="Dismiss message"
+            onClick={() => setNotice(null)}
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
       <div className="trade-grid">
         <div className="market-chart-card pcard">
           <div className="pcard-head">
@@ -412,7 +477,11 @@ export default function TradePage() {
                 <span className="clock-k">Closes in</span>
                 <b className="pcard-timer">
                   <Odometer
-                    value={`${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`}
+                    value={
+                      market
+                        ? `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
+                        : "—"
+                    }
                     direction="down"
                   />
                 </b>
@@ -423,7 +492,13 @@ export default function TradePage() {
 
             <div className="pcard-foot">
               <span className="pcard-foot-tag">
-                {settling ? "Settling" : market?.status === "settled" ? "Settled" : "Live round"}
+                {!market
+                  ? "Opening"
+                  : settling
+                    ? "Settling"
+                    : market.status === "settled"
+                      ? "Settled"
+                      : "Live round"}
               </span>
               <span>{market ? `Window ${market.windowId.toString()}` : "Opening"}</span>
               <span>Pyth BTC/USD · Solana devnet</span>

@@ -1,21 +1,25 @@
 // Kerno keeper - runs the 15-minute cranks that make the devnet demo live:
-//   1. `open_window` at the start of the current window (also creates the
-//      pool + pool_vault accounts).
-//   2. `settle_window` for any open window once its end has passed.
+//   1. `open_window` for the current window (also creates the pool +
+//      pool_vault accounts).
+//   2. `add_liquidity` to seed that window's pool.
+//   3. `settle_window` for any open window once its end has passed.
 // Both are permissionless; the keeper is "the platform" poking the buttons.
 //
-// The user-facing market never closes on its own until something cranks
-// settle_window — without a keeper the frontend shows "market not opened
-// yet" forever, so run this on a computer that stays on.
+// Trading stops at window_end by the clock, but the market never settles
+// until something cranks settle_window. Without a keeper the frontend shows
+// "market not opened yet" for new windows, so run this on a host that stays on.
 //
 // Usage:
 //   npx tsx scripts/keeper.ts            # run forever
 //   npx tsx scripts/keeper.ts --once     # one pass, then exit
 //
 // Env:
-//   RPC_URL         - OrbitFlare etc. (default public devnet)
-//   KEEPER_KEYPAIR  - keypair file to crank with (default wallets/admin.json)
-//   KEEPER_INTERVAL - seconds between passes (default 10)
+//   RPC_URL            - OrbitFlare etc. (default public devnet)
+//   KEEPER_KEYPAIR     - keypair file to crank with (default ~/.config/solana/id.json)
+//   KEEPER_SECRET_KEY  - JSON array secret; wins over KEEPER_KEYPAIR (hosted)
+//   KEEPER_INTERVAL    - seconds between passes (default 10)
+//   KEEPER_LOOKBACK    - past windows scanned for settlement (default 3)
+//   PYTH_API_KEY       - authenticated Hermes endpoint (optional)
 //
 // Pattern from scripts/e2e.ts: the instruction is built lazily with a
 // `priceUpdate` PublicKey that the receiver replaces during
@@ -37,6 +41,7 @@ import {
 import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
+  createAssociatedTokenAccountIdempotentInstruction,
   createMintToInstruction,
   getAssociatedTokenAddressSync,
 } from "@solana/spl-token";
@@ -57,13 +62,24 @@ const FEED_ID =
   "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43";
 const HERMES = new PriceServiceConnection("https://hermes.pyth.network");
 const WINDOW_SECS = 900;
-const LOOKBACK = 3;
+// How many past windows to scan for unsettled markets. The default covers a
+// short outage; raise it (e.g. KEEPER_LOOKBACK=96 for 24h) with `--once` to
+// recover a backlog after a longer one.
+const LOOKBACK = Math.min(
+  2880,
+  Math.max(0, Number(process.env.KEEPER_LOOKBACK ?? 3) || 3),
+);
 // Each 15-minute round has its own pool, so every new window gets seeded.
 // Devnet USDC is minted by the keeper (it holds mint authority).
 const SEED_USDC = 2_000_000_000n; // 2,000 USDC, 6 decimals
 
 const keeper = (process.env.KEEPER_KEYPAIR ?? "~/.config/solana/id.json") as string;
-const intervalSecs = Number(process.env.KEEPER_INTERVAL ?? 10);
+// Clamp so a typo (`KEEPER_INTERVAL=abc` → NaN) can't turn the loop into a
+// busy-spin against the RPC.
+const intervalSecs = Math.max(
+  1,
+  Number(process.env.KEEPER_INTERVAL ?? 10) || 10,
+);
 const once = process.argv.includes("--once");
 
 function loadKeypair(path: string): Keypair {
@@ -72,7 +88,7 @@ function loadKeypair(path: string): Keypair {
   return Keypair.fromSecretKey(secret);
 }
 
-/** Raw 64-byte key from an injected secret (Railway/Render/etc.), JSON array. */
+/** Raw 64-byte key from an injected secret (hosted deploy), JSON array. */
 function loadKeypairFromEnv(): Keypair | null {
   const raw = process.env.KEEPER_SECRET_KEY;
   if (!raw) return null;
@@ -224,7 +240,10 @@ async function fetchBtcVaa(): Promise<string> {
 async function crankWithPyth(
   connection: Connection,
   signer: Keypair,
-  buildKernoIx: (priceUpdate: PublicKey) => TransactionInstruction,
+  // Anchor's `.instruction()` is async; the caller awaits the result.
+  buildKernoIx: (
+    priceUpdate: PublicKey,
+  ) => TransactionInstruction | Promise<TransactionInstruction>,
 ): Promise<string> {
   const vaa = await fetchBtcVaa();
   const receiver = new PythSolanaReceiver({
@@ -273,17 +292,18 @@ async function seedOpenPool(
   const bal = await connection.getTokenAccountBalance(ata).catch(() => null);
   const have = bal ? BigInt(bal.value.amount) : 0n;
   if (have < need) {
-    const ix = createMintToInstruction(
-      USDC_MINT,
-      ata,
-      kp.publicKey,
-      need - have,
+    // The keeper's ATA may not exist on a fresh host; mint-to alone would
+    // fail. Create it idempotently in the same transaction.
+    const tx = new Transaction().add(
+      createAssociatedTokenAccountIdempotentInstruction(
+        kp.publicKey,
+        ata,
+        kp.publicKey,
+        USDC_MINT,
+      ),
+      createMintToInstruction(USDC_MINT, ata, kp.publicKey, need - have),
     );
-    const sig = await sendAndConfirmHttp(
-      connection,
-      new Transaction().add(ix),
-      [kp],
-    );
+    const sig = await sendAndConfirmHttp(connection, tx, [kp]);
     log("mint_usdc", `${Number(need - have) / 1e6} USDC sig=${sig.slice(0, 12)}…`);
   }
 
@@ -326,6 +346,13 @@ async function main() {
   const idl = JSON.parse(readFileSync(idlPath, "utf8"));
   const provider = new anchor.AnchorProvider(connection, new anchor.Wallet(cranked));
   const program = new anchor.Program(idl as anchor.Idl, provider);
+  // PDAs below are derived from the hardcoded PROGRAM_ID; a stale IDL would
+  // point the client at a different program and every crank would fail.
+  if (!program.programId.equals(PROGRAM_ID)) {
+    throw new Error(
+      `IDL program id ${program.programId.toBase58()} != ${PROGRAM_ID.toBase58()} (${idlPath})`,
+    );
+  }
   const accounts = program.account as any;
 
   // Public devnet RPC intermittently 429s; never treat a transport failure
@@ -347,7 +374,8 @@ async function main() {
   if (!pol) log("policy read unavailable", "RPC throttled - continuing in retry loop");
   log(
     "ready",
-    `cranked by ${cranked.publicKey.toBase58().slice(0, 8)}… rpc ok, config+policy present`,
+    `cranked by ${cranked.publicKey.toBase58().slice(0, 8)}… rpc ok, ` +
+      `config ${cfg ? "ok" : "unavailable"}, policy ${pol ? "ok" : "unavailable"}`,
   );
 
   // The Pyth receiver opens a WebSocket that can emit asynchronous 429 /

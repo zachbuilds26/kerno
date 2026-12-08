@@ -80,7 +80,11 @@ export default function Odometer({
     prevValue.current = value;
   }, [value]);
   return (
-    <span className={`odometer${className ? ` ${className}` : ""}`} aria-label={value}>
+    <span
+      className={`odometer${className ? ` ${className}` : ""}`}
+      role="img"
+      aria-label={value}
+    >
       {value.split("").map((ch, i) =>
         /\d/.test(ch) ? (
           <Wheel key={i} digit={Number(ch)} direction={direction} snap={snap} />

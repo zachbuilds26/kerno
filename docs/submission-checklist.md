@@ -3,12 +3,12 @@
 Deadline: **Dec 15, 2026** · Submit early, never day-of.
 
 ## Before submitting
-- [x] Backend gate passed: 32/32 Rust tests, audit notes written
+- [x] Backend gate passed: 31/31 Rust tests, audit notes written
 - [x] Live devnet e2e verified: buy → keeper settle → claim (see README)
-- [ ] App page deployed (Vercel or similar), bet + claim works on desktop AND mobile
+- [ ] App page deployed, bet + claim works on desktop AND mobile
 - [ ] Landing page published with the app deployment, responsive at 390 / 1440
 - [x] Keeper running — windows open/settle automatically (supervised, HTTP-only confirmations)
-- [ ] Demo wallet batch funded (USDC + a bit of devnet SOL for sponsor)
+- [ ] Demo wallet funded with USDC; sponsor wallet funded with devnet SOL
 
 ## Submission form
 - [ ] Registered + logged in on hackathons.solana.com

@@ -1,8 +1,8 @@
 // Gas sponsorship co-signer. The sponsor key never leaves the server.
 //
 // Deliberately narrow: it only co-signs transactions whose fee payer is the
-// sponsor and whose instructions belong to our program (plus compute budget
-// and USDC ATA creation). It cannot be used as a generic signing oracle.
+// sponsor and whose instructions belong to our program (plus USDC ATA
+// creation). It cannot be used as a generic signing oracle.
 import fs from "node:fs";
 import path from "node:path";
 import { NextRequest, NextResponse } from "next/server";
@@ -14,9 +14,6 @@ export const dynamic = "force-dynamic";
 const PROGRAM_ID = new PublicKey(
   process.env.NEXT_PUBLIC_PROGRAM_ID ??
     "9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m",
-);
-const COMPUTE_BUDGET = new PublicKey(
-  "ComputeBudget111111111111111111111111111111",
 );
 const ASSOCIATED_TOKEN_PROGRAM = new PublicKey(
   "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
@@ -31,11 +28,11 @@ const windowMs = 60_000;
 const hits = new Map<string, { at: number; count: number }>();
 
 let cached: Keypair | null = null;
-let attempted = false;
 
 function sponsor(): Keypair | null {
-  if (attempted) return cached;
-  attempted = true;
+  // Retry while unavailable: the keypair file may be provisioned after the
+  // server starts, and a failed read should not disable sponsorship forever.
+  if (cached) return cached;
   try {
     if (process.env.SPONSOR_SECRET_KEY) {
       const bytes = JSON.parse(process.env.SPONSOR_SECRET_KEY) as number[];
@@ -63,17 +60,41 @@ const json = (body: unknown, status = 200) =>
 function allowed(tx: Transaction, key: Keypair): boolean {
   if (!tx.feePayer?.equals(key.publicKey)) return false;
   if (!tx.instructions.length || tx.instructions.length > 4) return false;
+  // Signers of the Kerno instruction(s): the wallet that owns the trade.
+  const kernoKeys = tx.instructions
+    .filter((ix) => ix.programId.equals(PROGRAM_ID))
+    .flatMap((ix) => ix.keys);
+  // The sponsor may only be the fee payer. If it were also the user/lp
+  // authority inside the instruction, co-signing would hand out its own
+  // authority without the owner ever approving the transaction.
+  if (kernoKeys.some((k) => k.isSigner && k.pubkey.equals(key.publicKey))) {
+    return false;
+  }
+  let ataCreates = 0;
   for (const ix of tx.instructions) {
     if (ix.programId.equals(ASSOCIATED_TOKEN_PROGRAM)) {
       // Only the idempotent "create this wallet's USDC ATA" instruction.
       // SPL ATA instruction 1 = CreateIdempotent (empty data is also accepted
       // for forward compatibility).
+      ataCreates += 1;
+      if (ataCreates > 1) return false;
       const isCreate =
         ix.data.length === 0 || (ix.data.length === 1 && ix.data[0] === 1);
-      if (!isCreate || !ix.keys.some((k) => k.pubkey.equals(USDC_MINT))) {
+      if (!isCreate) return false;
+      // Account order: payer, ata, owner, mint, system program, token program.
+      const payer = ix.keys[0]?.pubkey;
+      const owner = ix.keys[2]?.pubkey;
+      const mint = ix.keys[3]?.pubkey;
+      if (!payer?.equals(key.publicKey) || !owner || !mint?.equals(USDC_MINT)) {
         return false;
       }
-    } else if (!ix.programId.equals(PROGRAM_ID) && !ix.programId.equals(COMPUTE_BUDGET)) {
+      // The ATA must belong to a wallet that signs a Kerno instruction in
+      // this same transaction, so the sponsor cannot be made to pay rent for
+      // arbitrary token accounts.
+      if (!kernoKeys.some((k) => k.pubkey.equals(owner) && k.isSigner)) {
+        return false;
+      }
+    } else if (!ix.programId.equals(PROGRAM_ID)) {
       return false;
     }
   }

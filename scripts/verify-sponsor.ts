@@ -55,6 +55,11 @@ async function main() {
     await sleep(5000);
   }
 
+  const marketInfo = await getMarket(program, marketPda(windowId));
+  if (!marketInfo || marketInfo.status !== "open") {
+    throw new Error(`round ${windowId} is not open after waiting — is the keeper running?`);
+  }
+
   const market = marketPda(windowId);
   const before = await getPosition(program, market, demo.publicKey);
   const tx = await buildBuyTx(program, demo as any, market, "up", 1_000_000n);

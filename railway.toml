@@ -2,6 +2,9 @@
 builder = "nixpacks"
 
 [deploy]
+# Always-on worker, not a web service: no healthcheck. The service needs
+# RPC_URL and either KEEPER_SECRET_KEY (JSON array) or KEEPER_KEYPAIR (path),
+# plus PYTH_API_KEY when Hermes rate-limits the public endpoint.
 startCommand = "npx tsx scripts/keeper-supervisor.ts"
 restartPolicyType = "always"
 numReplicas = 1

@@ -47,7 +47,7 @@ function PanelBody({
   subtitle: string;
   quote: Quote;
   trading: boolean;
-  phase: "live" | "settling" | "opening";
+  phase: "live" | "closing" | "settling" | "opening";
   busy: boolean;
   insufficient: boolean;
   connected: boolean;
@@ -56,6 +56,7 @@ function PanelBody({
   const payout = quote && open ? (side === "up" ? quote.up : quote.down) : null;
   return (
     <>
+      <h2 className="sr-only">{title}</h2>
       <div className="oc-head">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/btc.png" alt="" width={30} height={30} />
@@ -69,6 +70,7 @@ function PanelBody({
         <button
           type="button"
           className={`up${side === "up" ? " on" : ""}`}
+          aria-pressed={side === "up"}
           disabled={!open}
           onClick={() => setSide("up")}
         >
@@ -78,6 +80,7 @@ function PanelBody({
         <button
           type="button"
           className={`down${side === "down" ? " on" : ""}`}
+          aria-pressed={side === "down"}
           disabled={!open}
           onClick={() => setSide("down")}
         >
@@ -88,9 +91,11 @@ function PanelBody({
 
       {!open && (
         <div className="oc-closed">
-          {phase === "settling"
-            ? "Settling · this window is closed"
-            : "Market closed · next round opens shortly"}
+          {phase === "closing"
+            ? "Window closing · trading has closed for this round"
+            : phase === "settling"
+              ? "Settling · this window is closed"
+              : "Market closed · next round opens shortly"}
         </div>
       )}
 
@@ -143,7 +148,7 @@ function PanelBody({
 
       <div className="oc-receipt">
         <div className="oc-payout">
-          <span>Payout</span>
+          <span>{quote?.indicative ? "Est. payout" : "Payout"}</span>
           <b className={payout ? "" : "is-hint"}>
             {payout ? formatUsdc(payout) : amt <= 0 ? "$0 wins $0" : "—"}
           </b>
@@ -185,6 +190,7 @@ export default function OrderPanel({
   balance,
   title,
   subtitle,
+  tradeCutoffSecs = 45,
 }: {
   user: WalletLike | null;
   amount: string;
@@ -198,6 +204,8 @@ export default function OrderPanel({
   balance?: number | null;
   title: string;
   subtitle: string;
+  /** Buys stop this many seconds before the window ends (on-chain policy). */
+  tradeCutoffSecs?: number;
 }) {
   const [side, setSide] = useState<Side>("up");
   const [sheet, setSheet] = useState<"none" | "order" | "confirm" | "success">("none");
@@ -210,16 +218,24 @@ export default function OrderPanel({
   }, []);
   const amt = Number(amount) || 0;
 
-  // A round is tradeable only while the window is open and its clock has not
-  // run out. After that the buttons wait for the keeper to settle (Settling)
-  // or for the next window (Opening).
+  // A round is tradeable only while the window is open, the clock has not run
+  // out, and the late-window cutoff has not been reached. The program rejects
+  // buys inside the cutoff, so the panel disables them at the same point and
+  // waits for the keeper to settle (Settling) or the next window (Opening).
   const endPassed = market?.windowEnd != null && Date.now() / 1000 >= market.windowEnd;
-  const trading = !!market?.isOpen && !endPassed;
-  const phase: "live" | "settling" | "opening" = trading
+  const cutoffPassed =
+    market?.windowEnd != null &&
+    Date.now() / 1000 >= market.windowEnd - tradeCutoffSecs;
+  const trading = !!market?.isOpen && !endPassed && !cutoffPassed;
+  const phase: "live" | "closing" | "settling" | "opening" = trading
     ? "live"
     : market?.isOpen
-      ? "settling"
+      ? cutoffPassed && !endPassed
+        ? "closing"
+        : "settling"
       : "opening";
+  const phaseLabel =
+    phase === "settling" ? "Settling" : phase === "closing" ? "Closing" : "Opening";
 
   useEffect(() => {
     if (sheet === "none") return;
@@ -255,7 +271,7 @@ export default function OrderPanel({
       fromQuote ??
       BigInt(Math.round((amt * 100 / Math.max(1, cents)) * 1e6));
     const stake = `$${amt.toFixed(2).replace(/\.00$/, "")}`;
-    return `${stake} wins ${formatUsdc2(won)}`;
+    return `${quote?.indicative ? "est. " : ""}${stake} wins ${formatUsdc2(won)}`;
   };
 
   const predict = () => {
@@ -332,9 +348,7 @@ export default function OrderPanel({
               <small>{winText("up")}</small>
             </>
           ) : (
-            <span className="mtb-line">
-              {phase === "settling" ? "Settling" : "Opening"}
-            </span>
+            <span className="mtb-line">{phaseLabel}</span>
           )}
         </button>
         <button
@@ -354,9 +368,7 @@ export default function OrderPanel({
               <small>{winText("down")}</small>
             </>
           ) : (
-            <span className="mtb-line">
-              {phase === "settling" ? "Settling" : "Opening"}
-            </span>
+            <span className="mtb-line">{phaseLabel}</span>
           )}
         </button>
       </div>
@@ -365,6 +377,15 @@ export default function OrderPanel({
         <div className="predict-scrim" onClick={dismiss}>
           <div
             className={`predict-sheet bet-sheet${sheet === "success" ? " success" : ""}`}
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              sheet === "order"
+                ? "Place a call"
+                : sheet === "success"
+                  ? "Prediction successful"
+                  : "Confirm prediction"
+            }
             onClick={(e) => e.stopPropagation()}
           >
             <div className="ps-head">
@@ -445,14 +466,14 @@ export default function OrderPanel({
                   type="button"
                   className="cta-predict confirm-btn-desktop"
                   onClick={confirm}
-                  disabled={placing || busy || amt <= 0 || !market?.isOpen || insufficient}
+                  disabled={placing || busy || amt <= 0 || !trading || insufficient}
                 >
                   {placing ? "Waiting for wallet…" : "Confirm prediction"}
                 </button>
                 <div className="slide-to-confirm-mobile">
                   <SlideToConfirm
                     onConfirm={() => void confirm()}
-                    disabled={placing || busy || amt <= 0 || !market?.isOpen || insufficient}
+                    disabled={placing || busy || amt <= 0 || !trading || insufficient}
                     label={placing ? "Waiting for wallet…" : "Slide to confirm"}
                     doneLabel="Confirmed"
                   />

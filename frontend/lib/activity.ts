@@ -14,7 +14,23 @@ const KEY = "kerno-activities";
 export function getActivities(): Activity[] {
   if (typeof window === "undefined") return [];
   try {
-    return JSON.parse(window.localStorage.getItem(KEY) ?? "[]") as Activity[];
+    const raw: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? "[]");
+    if (!Array.isArray(raw)) return [];
+    // Entries may come from an older build (or a half-written value): keep
+    // only rows the UI can safely render.
+    return raw.filter(
+      (a): a is Activity =>
+        !!a &&
+        typeof a === "object" &&
+        typeof a.id === "string" &&
+        (a.type === "deposit" ||
+          a.type === "withdraw" ||
+          a.type === "prediction" ||
+          a.type === "claim") &&
+        typeof a.amount === "number" &&
+        Number.isFinite(a.amount) &&
+        typeof a.at === "number",
+    );
   } catch {
     return [];
   }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import SuccessCheck from "@/components/SuccessCheck";
 import { ArrowDown, ArrowUp, CircleDollarSign, X } from "lucide-react";
 import type { ClaimInfo, MarketInfo, PositionInfo } from "@/lib/kerno";
@@ -89,11 +89,20 @@ export default function PositionsPanel({
   const [error, setError] = useState<string | null>(null);
   const [claiming, setClaiming] = useState(false);
 
-  const close = () => {
+  const close = useCallback(() => {
     setTarget(null);
     setError(null);
     setPhase("confirm");
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!target) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [target, close]);
 
   const confirmClaim = async () => {
     if (!target || claiming) return;

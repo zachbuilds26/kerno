@@ -138,8 +138,9 @@ export function createClient(wallet?: WalletLike): {
   program: KernoProgram;
 } {
   // In the browser all RPC goes through the same-origin /api/rpc proxy
-  // (OrbitFlare blocks CORS). During prerender there is no browser, so use
-  // the absolute upstream URL from the environment.
+  // (the upstream endpoint does not answer browser CORS preflights). During
+  // prerender there is no browser, so use the absolute upstream URL from the
+  // environment.
   const endpoint = RPC_URL.startsWith("/")
     ? typeof window !== "undefined"
       ? `${window.location.origin}${RPC_URL}`
@@ -151,9 +152,16 @@ export function createClient(wallet?: WalletLike): {
     (wallet ?? fetchOnlyWallet()) as any,
     { commitment: "confirmed" },
   );
+  // Anchor 0.32 takes the program id from the IDL, not the constructor. Point
+  // it at the configured id so `program.programId` matches the PDAs derived
+  // from PROGRAM_ID when NEXT_PUBLIC_PROGRAM_ID is overridden.
+  const idlWithAddress: anchor.Idl = {
+    ...(idl as anchor.Idl),
+    address: PROGRAM_ID.toBase58(),
+  };
   return {
     connection,
-    program: new anchor.Program(idl as anchor.Idl, provider) as unknown as KernoProgram,
+    program: new anchor.Program(idlWithAddress, provider) as unknown as KernoProgram,
   };
 }
 
@@ -259,7 +267,12 @@ async function cachedRead<T>(
   if (hit && Date.now() - hit.at < ttlMs) return hit.value as T;
   try {
     const value = await read();
-    readCache.set(key, { at: Date.now(), value });
+    // Do not memoize "not found": the keeper may create the market or pool a
+    // moment later, and a cached null would keep the UI on "opening" for the
+    // whole TTL even though the page polls faster than that. Drop any older
+    // value too, so a closed account cannot reappear from the cache.
+    if (value != null) readCache.set(key, { at: Date.now(), value });
+    else readCache.delete(key);
     return value;
   } catch {
     if (hit) return hit.value as T;
@@ -345,8 +358,8 @@ async function fetchPoolInfo(
 ): Promise<PoolInfo | null> {
   try {
     const m = await getMarket(program, market);
-    const p: any = await program.account.pool.fetch(poolPda(market));
     if (!m) return null;
+    const p: any = await program.account.pool.fetch(poolPda(market));
     const reserve = B(p.reserve);
     return {
       market,
@@ -400,46 +413,6 @@ export async function getPosition(
       bonusCost: B(pos.bonusCost),
       claimed: !!pos.claimed,
     };
-  } catch {
-    return null;
-  }
-}
-
-// ── bonus credit + LP ──────────────────────────────────────────────────
-export interface BonusInfo {
-  granted: bigint;
-  remaining: bigint;
-  claimedAt: number;
-}
-export async function getBonusCredit(
-  program: KernoProgram,
-  user: PublicKey,
-): Promise<BonusInfo | null> {
-  try {
-    const b: any = await program.account.bonusCredit.fetch(bonusCreditPda(user));
-    return {
-      granted: B(b.granted),
-      remaining: B(b.remaining),
-      claimedAt: Number(B(b.claimedAt)),
-    };
-  } catch {
-    return null;
-  }
-}
-
-export interface LpInfo {
-  shares: bigint;
-}
-export async function getLpPosition(
-  program: KernoProgram,
-  pool: PublicKey,
-  user: PublicKey,
-): Promise<LpInfo | null> {
-  try {
-    const lp: any = await program.account.lpPosition.fetch(
-      lpPositionPda(pool, user),
-    );
-    return { shares: B(lp.shares) };
   } catch {
     return null;
   }
@@ -558,13 +531,11 @@ export async function getUsdcAtaBalance(
   user: PublicKey,
 ): Promise<number> {
   const ata = getUsdcAtaAddress(user);
-  try {
-    const bal = await connection.getTokenAccountBalance(ata);
-    return Number(bal.value.amount) / 1e6;
-  } catch {
-    // A wallet with no USDC ATA has a zero balance, not an error.
-    return 0;
-  }
+  // A wallet with no USDC ATA has a zero balance, not an error. Check the
+  // account first so a real RPC failure still rejects instead of reading as $0.
+  if (!(await connection.getAccountInfo(ata))) return 0;
+  const bal = await connection.getTokenAccountBalance(ata);
+  return Number(bal.value.amount) / 1e6;
 }
 
 /** Create the user's USDC ATA if missing (fee payer may be someone else). */
@@ -658,7 +629,7 @@ async function submitTx(
   if (isKeypair(user)) {
     const feePayer = sponsor?.publicKey ?? user.publicKey;
     const signers = sponsor ? [sponsor, user] : [user];
-    return sendAndConfirmKeypair(connection, tx, feePayer, signers);
+    return sendAndConfirmKeypair(connection, tx, feePayer, signers, onSent);
   }
   if (!user.signTransaction) {
     throw new Error("Connected wallet cannot sign transactions");
@@ -759,8 +730,8 @@ export async function confirmSignature(
   for (let i = 0; i < 60; i++) {
     try {
       // `searchTransactionHistory: true` is not supported by every devnet
-      // provider (OrbitFlare returns no history), so poll the recent-status
-      // cache only. A confirmed tx stays there long enough for this window.
+      // provider (some return no history), so poll the recent-status cache
+      // only. A confirmed tx stays there long enough for this window.
       const statuses = await connection.getSignatureStatuses([signature], {
         searchTransactionHistory: false,
       });
@@ -787,12 +758,14 @@ async function sendAndConfirmKeypair(
   tx: Transaction,
   feePayer: PublicKey,
   signers: Keypair[],
+  onSent?: () => void,
 ): Promise<string> {
   const { blockhash } = await connection.getLatestBlockhash("confirmed");
   tx.feePayer = feePayer;
   tx.recentBlockhash = blockhash;
   tx.sign(...signers);
   const signature = await connection.sendRawTransaction(tx.serialize());
+  onSent?.();
   await confirmSignature(connection, signature);
   return signature;
 }
@@ -853,7 +826,7 @@ export async function buildRemoveLiquidityTx(
   withdraw: bigint,
 ): Promise<Transaction> {
   return program.methods
-    .removeLiquidity(withdraw)
+    .removeLiquidity(new anchor.BN(withdraw.toString()))
     .accountsStrict({
       lp: user.publicKey,
       config: configPda(),

@@ -1,10 +1,10 @@
 /**
- * Kerno S1 end-to-end lifecycle test (devnet).
+ * Kerno end-to-end lifecycle test (devnet, S1 + S2).
  *
- * DoD (BUILD_PLAN §6): faucet → init → open → seed → buy both sides →
- * settle → claim — full lifecycle passes on devnet.
+ * Covers: config → policy → signup credit → open → seed → cash + credit buys →
+ * gas sponsorship → sell → liquidity → fee collection → settle → claim.
  *
- * Run:  npx tsx scripts/e2e.ts
+ * Run:  npx tsx --env-file=.env scripts/e2e.ts
  *
  * Design notes:
  * - Uses the generated Anchor IDL (target/idl/kerno.json).
@@ -15,7 +15,8 @@
  *   instruction, then closes the ephemeral price-update account to reclaim
  *   rent — all in one atomic transaction.
  * - window_id = floor(now / 900). `open_window` requires now inside the
- *   window, so if we're within 45s of the boundary we wait for the next one.
+ *   window, and buys close 45s before it ends, so we start only when the
+ *   window has enough time left (MIN_SETUP_SECS) and otherwise wait.
  * - Late-window policy (S2): buys are rejected when `window_end - now <=
  *   trade_cutoff_secs` (`TradingClosed`); the fill fee is flat + the time
  *   ramp (`effective_fee_bps`).
@@ -27,10 +28,11 @@
  *
  * Environment blockers it checks for (exit code 2):
  * - SOL: admin ≥ 0.3, demo ≥ 0.1 (faucet.solana.com or `devnet-pow mine`)
- * - USDC: admin ≥ 4.4M (seed), demo ≥ 2×2 (two buys) — custom devnet SPL mint
- *   `BDVBJrse…LTLs2` (6 decimals, 5M supply, admin = mint authority), so the
- *   vault can actually be sized like the real product instead of the faucet's
- *   20-USDC / 2h cap.
+ * - demo USDC ≥ 2 (one cash buy; the other side spends the $100 signup credit)
+ * - bonus vault ≥ 100 USDC (the demo's credit must be spendable)
+ * The admin USDC seed is best-effort: the pool is seeded with what the admin
+ * can afford (see step 4). Collateral is the custom devnet SPL mint
+ * `BDVBJrse…LTLs2` (6 decimals, admin = mint authority).
  */
 import * as anchor from "@coral-xyz/anchor";
 import {
@@ -68,6 +70,7 @@ const FEED_ID =
   "e62df6c8b4a85fe1a67db44dc12de5db330f7ac66b72dc658afedf0f4a415b43";
 const HERMES = new PriceServiceConnection("https://hermes.pyth.network");
 const WINDOW_SECS = 900;
+const FETCH_TIMEOUT_MS = 30_000;
 
 // ─── Helpers ────────────────────────────────────────────────────────
 function loadKeypair(path: string): Keypair {
@@ -115,7 +118,10 @@ async function fetchBtcVaa(): Promise<string> {
     ];
     for (const url of urls) {
       try {
-        const r = await fetch(url, { headers: { Authorization: `Bearer ${key}` } });
+        const r = await fetch(url, {
+          headers: { Authorization: `Bearer ${key}` },
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+        });
         if (r.ok) {
           const data: any = await r.json();
           const vaa: string | undefined = data?.binary?.data?.[0];
@@ -141,7 +147,7 @@ async function fetchBtcVaa(): Promise<string> {
     const url =
       `https://hermes.pyth.network/v2/updates/price/latest` +
       `?ids[]=${FEED_ID}&encoding=base64&parsed=false`;
-    const res = await fetch(url);
+    const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (!res.ok) throw new Error(`hermes http ${res.status}`);
     const data: any = await res.json();
     const vaa: string | undefined = data?.binary?.data?.[0];
@@ -343,7 +349,7 @@ async function main() {
           treasuryBps,
           Array.from(feedIdBuf),
           PublicKey.default, // reserved slot
-          false,              // gas sponsorship: client-side (see docs/sponsorship.md); set true in the S3 wire-up
+          false,              // sponsorship is enforced by the /api/sponsor co-signer (docs/sponsorship.md); the on-chain flag is informational
           new anchor.BN(BONUS_AMOUNT),
         )
         .accountsStrict({
@@ -484,9 +490,15 @@ async function main() {
   {
     const boundaryEnd = (Number(windowId) + 1) * WINDOW_SECS;
     const secsLeft = boundaryEnd - Date.now() / 1000;
-    if (secsLeft < 45) {
+    // The setup below (config, credit, open, seed) plus the first buys needs a
+    // couple of minutes, and buys close 45s before the window ends. Starting
+    // near the end would open the window and then fail with TradingClosed.
+    const MIN_SETUP_SECS = 240;
+    if (secsLeft < MIN_SETUP_SECS) {
       const wait = secsLeft + 2;
-      console.log(`  … ${Math.ceil(wait)}s to the next window boundary — waiting`);
+      console.log(
+        `  … only ${Math.floor(secsLeft)}s left in this window; waiting ${Math.ceil(wait)}s for the next one`,
+      );
       await sleep(wait * 1000);
       windowId = windowIdNow();
     }
@@ -765,7 +777,7 @@ async function main() {
     const lpPos: any = await (program.account as any)
       .lpPosition.fetch(lpPosPda)
       .catch(() => null);
-    if (!lpPos || lpPos.shares === 0n) {
+    if (!lpPos || Number(lpPos.shares) === 0) {
       log("remove_liquidity — no LP shares (skipped)");
     } else {
       const poolBefore: any = await (program.account as any).pool.fetch(poolPda);
@@ -903,7 +915,7 @@ async function main() {
     log("claim", `sig=${sig.slice(0, 16)}…`);
   } catch (e: any) {
     // NothingToClaim (both of demo's sides lost) is a legitimate outcome.
-    if (String(e).includes("NothingToClaim") || String(e).includes("6000")) {
+    if (String(e).includes("NothingToClaim")) {
       log("claim", "nothing to claim (demo lost this window) — lifecycle still valid");
     } else {
       fail("claim", e);

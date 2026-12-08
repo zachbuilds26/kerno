@@ -64,14 +64,25 @@ export async function GET(req: NextRequest) {
         signal: AbortSignal.timeout(8000),
       });
       if (!res.ok) continue;
-      const rows: any[] = await res.json();
-      const candles: Candle[] = rows.map((r) => ({
-        time: Math.floor(Number(r[0]) / 1000),
-        open: Number(r[1]),
-        high: Number(r[2]),
-        low: Number(r[3]),
-        close: Number(r[4]),
-      }));
+      const rows: any = await res.json();
+      if (!Array.isArray(rows)) continue;
+      const candles: Candle[] = rows
+        .map((r) => ({
+          time: Math.floor(Number(r[0]) / 1000),
+          open: Number(r[1]),
+          high: Number(r[2]),
+          low: Number(r[3]),
+          close: Number(r[4]),
+        }))
+        .filter(
+          (c) =>
+            Number.isFinite(c.time) &&
+            Number.isFinite(c.open) &&
+            Number.isFinite(c.high) &&
+            Number.isFinite(c.low) &&
+            Number.isFinite(c.close) &&
+            c.open > 0,
+        );
       if (!candles.length) continue;
       return json({ candles, source: "Binance BTCUSDT" });
     } catch {
@@ -80,15 +91,15 @@ export async function GET(req: NextRequest) {
   }
   try {
     const res = await fetch(
-        "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=1",
-        { next: { revalidate: 10 }, signal: AbortSignal.timeout(8000) },
-      );
-      if (!res.ok) throw new Error(`coingecko ${res.status}`);
-      const data: any = await res.json();
-      const candles = bucket(data?.prices ?? [], 60, 300);
-      if (!candles.length) throw new Error("empty prices");
-      return json({ candles, source: "CoinGecko BTC/USD (5m)" });
-    } catch {
-      return json({ candles: [], error: "candle feed unavailable" });
-    }
+      "https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=1",
+      { next: { revalidate: 10 }, signal: AbortSignal.timeout(8000) },
+    );
+    if (!res.ok) throw new Error(`coingecko ${res.status}`);
+    const data: any = await res.json();
+    const candles = bucket(data?.prices ?? [], 60, 300);
+    if (!candles.length) throw new Error("empty prices");
+    return json({ candles, source: "CoinGecko BTC/USD (5m)" });
+  } catch {
+    return json({ candles: [], error: "candle feed unavailable" });
+  }
 }

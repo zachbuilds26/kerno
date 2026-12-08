@@ -36,11 +36,14 @@ Traditional 15-minute binary options run on custody and trust: the house holds y
 
 ```
 Market PDA  = [ "market", window_id ]      window_id = unix_ts / 900
+Pool        = [ "pool", market ]            vault = [ "pool_vault", market ]
 Position    = [ "position", market, user ]
 Config      = [ "config" ]                 fee_bps / pyth feed / mints
+Policy      = [ "policy", config ]         trade cutoff / fee ramp
 Treasury    = [ "treasury", config ]
 
-State: Uninitialized → Open/Trading → Settled(Up|Down|Push) → Claimed
+Market:   Open → Settled(Up|Down|Push)      one-way, permissionless cranks
+Position: open → claimed                    claim is per wallet per market
 ```
 
 - **Cranks** are permissionless — anyone can open/settle a window (the keeper does it automatically)
@@ -51,31 +54,41 @@ State: Uninitialized → Open/Trading → Settled(Up|Down|Push) → Claimed
 - `/markets` — live 15-minute window, chart, Higher/Lower panel, round results
 - `/portfolio` — net worth, assets, activity, 24h PnL
 - `/positions` — open positions, settled winners, claim
+- `/docs` — product docs: rounds, pricing, payouts, claims, oracle, contracts
+- `/trade` and `/landing` — legacy redirects to `/markets` and `/`
 
 ## Tech stack
 
 - **Program:** Anchor (Rust) · **Oracle:** Pyth pull oracle (BTC/USD) · **Collateral:** USDC (devnet)
 - **AMM:** custom fixed-product AMM (Rust + TypeScript quote parity, checked math and solvency cap)
 - **App:** Next.js App Router · injected Solana wallets (Phantom, Solflare, Backpack, Magic Eden) · lightweight-charts
-- **Ops:** keeper (window cranks and seeding) · Pyth pull oracle
-- **Design:** custom dark editorial UI — self-hosted Fraunces + Space Grotesk
+- **Ops:** keeper (open/seed/settle) + supervisor · Pyth pull oracle
+- **Design:** custom dark editorial UI — self-hosted Fraunces, Josefin Sans for headings, Onest for body
 
 ## Security
 
 See [`docs/audit-notes.md`](docs/audit-notes.md) for the threat model and audit checklist: signer/PDA validation, checked math, time-window guards, idempotent cranks, double-settle/double-claim impossibility, vault-drain analysis.
 
+## Operations
+
+- **Keeper** (`scripts/keeper.ts`) opens and seeds the current window, then settles expired ones. `scripts/keeper-supervisor.ts` restarts it if it exits; `railway.toml` runs the supervisor.
+- **Build/deploy:** `scripts/ci-build.ps1` pulls the SBF build from GitHub Actions; `scripts/deploy.ps1` deploys it to devnet.
+- **Runbook:** [`docs/keeper-runbook.md`](docs/keeper-runbook.md) · **RPC notes:** [`docs/rpc-providers.md`](docs/rpc-providers.md) · **Sponsorship:** [`docs/sponsorship.md`](docs/sponsorship.md)
+
 ## Development
 
 ```bash
 # Backend
-cargo test                                    # 32 Rust unit tests
+npm test                                      # 31 Rust unit tests (cargo test)
 anchor build                                  # SBF program + IDL
+npx tsc --noEmit                               # type-check scripts (root tsconfig)
 npx tsx --env-file=.env scripts/e2e.ts         # full lifecycle on devnet
 
 # Ops (supervisor restarts the keeper if the RPC drops it)
 npx tsx scripts/keeper-supervisor.ts
 npx tsx --env-file=.env scripts/verify-live.ts     # live buy → settle → claim check
 npx tsx --env-file=.env scripts/verify-sponsor.ts  # browser /api/sponsor co-sign check
+npx tsx scripts/frontend-smoke.ts                  # read-only client smoke test
 
 # App
 cd frontend && npm install && npm run dev
@@ -87,7 +100,8 @@ Config lives in `.env` — see [`.env.example`](.env.example).
 
 ### Verified end to end
 
-- `cargo test` — **32/32** unit tests pass (fee ramp, payout math, state guards).
+- `cargo test` — **31/31** unit tests pass (fee ramp, payout math, state guards).
+- Scripts — `npx tsc --noEmit` (root `tsconfig.json`) is clean.
 - Frontend — `tsc --noEmit` and `next build` are clean.
 - Devnet, live round `1995873` — `scripts/verify-live.ts` bought both sides with the sponsored demo wallet, waited for the keeper to settle, then claimed the winning side and asserted the USDC balance increased:
 

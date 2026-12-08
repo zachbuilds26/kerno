@@ -1,7 +1,7 @@
-//! Kerno error codes.
+//! Kerno error codes (Anchor numbers them from 6000 in the IDL).
 //!
-//! Codes 0–100 are reserved for core state/time/oracle failures,
-//! 100+ for AMM/math, 200+ for gas sponsorship.
+//! Grouped by area: config, time/state, oracle, positions/claims, signup
+//! bonus, AMM math, sponsorship, late-window policy.
 
 use anchor_lang::prelude::*;
 
@@ -12,7 +12,7 @@ pub enum KernoError {
     AlreadyInitialized,
     #[msg("Not the config authority")]
     NotAuthority,
-    #[msg("Fee split invalid: lp_bps + treasury_bps must be <= fee_bps <= 10000")]
+    #[msg("Fee split invalid: lp_bps + treasury_bps must equal fee_bps (fee_bps <= 1000)")]
     InvalidFeeSplit,
     #[msg("Fee must be > 0")]
     ZeroFee,
@@ -70,6 +70,8 @@ pub enum KernoError {
     // ── Gas sponsorship ────────────────────────────────────────────────────
     #[msg("Gas sponsorship is disabled")]
     SponsorDisabled,
+
+    // ── Validation / token accounts ────────────────────────────────────────
     #[msg("Side must be 0 (UP) or 1 (DOWN)")]
     InvalidSide,
     #[msg("Token mint does not match the configured USDC mint")]
@@ -90,6 +92,8 @@ pub enum KernoError {
     /// Reserved: a fill would push a side over an exposure cap (mainnet only).
     #[msg("Side exposure over the configured cap")]
     ExposureCapExceeded,
+
+    // ── Oracle price sanity ────────────────────────────────────────────────
     #[msg("Pyth price is non-positive or has an unreasonable confidence interval")]
     InvalidPrice,
 }

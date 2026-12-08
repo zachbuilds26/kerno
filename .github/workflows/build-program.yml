@@ -3,12 +3,16 @@ name: build-program
 # Builds the SBF program + IDL on Linux (the Windows host currently lacks the
 # Windows SDK import libs that the MSVC-hosted Solana toolchain needs for host
 # proc-macro linking). Artifacts are downloaded locally and deployed with the
-# Solana CLI — nothing secret ever enters CI.
+# Solana CLI. The program keypair (which only pins the address) comes from a
+# repo secret; the upgrade authority stays in the admin wallet.
 
 on:
   workflow_dispatch:
   push:
     branches: [master]
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -54,10 +58,10 @@ jobs:
       - name: anchor build
         run: anchor build --tools-version v1.57
 
-      # CI has no `target/deploy/kerno-keypair.json` (it is gitignored), so
-      # `anchor build` mints a throwaway keypair and stamps the IDL with THAT
-      # pubkey, while the .so keeps the `declare_id!` constant. Clients read the
-      # program id from the IDL, so re-pin it to the real one.
+      # Belt and braces: if `target/deploy` is ever cleaned, `anchor build`
+      # mints a throwaway keypair and stamps the IDL with THAT pubkey while the
+      # .so keeps the `declare_id!` constant. Clients read the program id from
+      # the IDL, so always re-pin it to `declare_id!` before uploading.
       - name: Pin IDL address to declare_id
         run: |
           ID=$(grep -oE 'declare_id!\("[1-9A-HJ-NP-Za-km-z]+"\)' programs/kerno/src/lib.rs \
