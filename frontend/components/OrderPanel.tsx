@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, X } from "lucide-react";
+import { Bitcoin, ChevronLeft, X } from "lucide-react";
 import SuccessCheck from "@/components/SuccessCheck";
 import SlideToConfirm from "@/components/SlideToConfirm";
 import type { WalletLike } from "@/lib/kerno";
@@ -386,6 +386,9 @@ export default function OrderPanel({
               body(predict)
             ) : sheet === "success" ? (
               <div className="ps-success">
+                <span className="ps-watermark" aria-hidden="true">
+                  <Bitcoin size={168} strokeWidth={1} />
+                </span>
                 <span className="ps-check">
                   <SuccessCheck />
                 </span>

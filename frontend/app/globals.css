@@ -5844,34 +5844,6 @@ details.dev[open] > summary {
   gap: 7px;
 }
 
-.acct-addr {
-  white-space: nowrap;
-}
-
-@media (max-width: 767px) {
-  /* Connected wallet is just the avatar on phones; the menu keeps copy and
-     disconnect. */
-  .account-pill {
-    width: 38px;
-    height: 38px;
-    padding: 0;
-    border-radius: 50%;
-    justify-content: center;
-    gap: 0;
-  }
-  .account-pill .acct-addr,
-  .account-pill > .lucide-chevron-down {
-    display: none;
-  }
-  .account-pill .trader-avatar {
-    width: 26px;
-    height: 26px;
-  }
-  .account-menu {
-    right: -4px;
-  }
-}
-
 .account-menu {
   position: absolute;
   top: calc(100% + 8px);
@@ -8381,5 +8353,87 @@ details.dev[open] > summary {
   .dock-tab {
     padding: 7px 13px;
     font-size: 12px;
+  }
+}
+
+/* ── Success card watermarks ─────────────────────────────────────────── */
+.ps-success,
+.cl-success {
+  position: relative;
+  overflow: hidden;
+}
+
+.ps-watermark,
+.cl-watermark {
+  position: absolute;
+  left: -30px;
+  bottom: -34px;
+  line-height: 0;
+  color: var(--ink);
+  opacity: 0.06;
+  pointer-events: none;
+}
+
+.ps-success > *:not(.ps-watermark),
+.cl-success > *:not(.cl-watermark) {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── Positions: mobile keeps every column, scrolls sideways ─────────── */
+.pos2-market-short {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .pos2-scroll {
+    overflow-x: auto;
+    overflow-y: auto;
+  }
+  .pos2-row {
+    grid-template-columns: minmax(70px, 1fr) 54px 62px 62px 54px 78px 56px;
+    min-width: 500px;
+    min-height: 54px;
+    padding: 0 10px;
+    column-gap: 6px;
+  }
+  .pos2-head > span:nth-child(4),
+  .pos2-head > span:nth-child(5),
+  .pos2-col-shares,
+  .pos2-col-cost {
+    display: block;
+  }
+  .pos2-market-full {
+    display: none;
+  }
+  .pos2-market-short {
+    display: inline;
+  }
+  .pos2-market-name small {
+    display: none;
+  }
+  .pos2-side .badge,
+  .pos2-col-status .badge {
+    padding: 2px 5px;
+    font-size: 9px;
+  }
+  .pos2-head > span:nth-child(7),
+  .pos2-claimable {
+    position: sticky;
+    right: 62px;
+    z-index: 1;
+    background: #101012;
+  }
+  .pos2-head > span:last-child,
+  .pos2-action {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    background: #101012;
+    box-shadow: -10px 0 12px -10px rgba(0, 0, 0, 0.9);
+  }
+  .pos2-head > span:nth-child(7),
+  .pos2-head > span:last-child {
+    background: #141416;
   }
 }

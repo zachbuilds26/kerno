@@ -4,13 +4,12 @@
 // every call placed, your own calls, the last few settled rounds, and the
 // biggest wallets in this round.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, Equal, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, CircleDollarSign, Equal, X } from "lucide-react";
 import {
   createClient,
   formatBtc,
-  getMarket,
+  listMarkets,
   listPositionsForMarket,
-  marketPda,
   shortAddress,
   windowIdNow,
   type ClaimInfo,
@@ -18,7 +17,6 @@ import {
   type PositionInfo,
 } from "@/lib/kerno";
 import SuccessCheck from "@/components/SuccessCheck";
-import TraderAvatar from "@/components/TraderAvatar";
 import { formatUsdc, formatUsdc2 } from "@/lib/fpmm";
 
 type Tab = "all" | "results";
@@ -48,7 +46,9 @@ function CallRow({ call }: { call: Call }) {
   return (
     <div className="call-row">
       <div className="call-trader">
-        <TraderAvatar address={call.user.toBase58()} size={24} />
+        <span className={`call-avatar ${up ? "up" : "down"}`}>
+          {up ? <ArrowUp size={12} strokeWidth={2.8} /> : <ArrowDown size={12} strokeWidth={2.8} />}
+        </span>
         <b>{shortAddress(call.user.toBase58(), 6, 4)}</b>
       </div>
       <span className="call-side-cell">
@@ -80,10 +80,12 @@ export default function RoundDock({
 }) {
   const { program } = useMemo(() => createClient(), []);
   const CALL_PAGE_SIZE = 6;
+  const RESULT_PAGE_SIZE = 6;
   const [tab, setTab] = useState<Tab>("all");
   const [callPage, setCallPage] = useState(0);
   const [calls, setCalls] = useState<PositionInfo[]>([]);
-  const [recent, setRecent] = useState<MarketInfo[]>([]);
+  const [dayResults, setDayResults] = useState<MarketInfo[]>([]);
+  const [resultPage, setResultPage] = useState(0);
   const [loading, setLoading] = useState(true);
   const [claimOpen, setClaimOpen] = useState(false);
   const [claimed, setClaimed] = useState(false);
@@ -101,7 +103,6 @@ export default function RoundDock({
     const current = marketRef.current;
     if (!current) {
       setCalls([]);
-      setRecent([]);
       setLoading(false);
       return;
     }
@@ -109,18 +110,8 @@ export default function RoundDock({
       setLoading(true);
       firstLoad.current = false;
     }
-    const market = current;
-    const id = market.windowId;
-
-    const [allCalls, m1, m2, m3] = await Promise.all([
-      listPositionsForMarket(program, market.market),
-      id > 0n ? getMarket(program, marketPda(id - 1n)) : Promise.resolve(null),
-      id > 1n ? getMarket(program, marketPda(id - 2n)) : Promise.resolve(null),
-      id > 2n ? getMarket(program, marketPda(id - 3n)) : Promise.resolve(null),
-    ]);
-
+    const allCalls = await listPositionsForMarket(program, current.market);
     setCalls(allCalls);
-    setRecent([m1, m2, m3].filter((m): m is MarketInfo => !!m));
     setLoading(false);
   }, [program, marketKey, reload]);
 
@@ -130,11 +121,35 @@ export default function RoundDock({
     return () => clearInterval(iv);
   }, [load]);
 
-  // Skip the window that is currently open when listing results.
-  const results = useMemo(
-    () => recent.filter((m) => m.status === "settled" || m.windowId < windowIdNow()),
-    [recent],
-  );
+  // Every settled round since UTC midnight, newest first. One account read,
+  // refreshed slowly: the results list is history, not a live feed.
+  const loadResults = useCallback(async () => {
+    const all = await listMarkets(program);
+    const now = new Date();
+    const startOfDay =
+      Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) / 1000;
+    const openId = windowIdNow();
+    setDayResults(
+      all.filter(
+        (m) =>
+          m.windowEnd >= startOfDay &&
+          (m.status === "settled" || m.windowId < openId),
+      ),
+    );
+  }, [program]);
+
+  useEffect(() => {
+    void loadResults();
+    const iv = setInterval(() => void loadResults(), 60_000);
+    return () => clearInterval(iv);
+  }, [loadResults, reload]);
+
+  const results = dayResults;
+  const resultPages = Math.max(1, Math.ceil(results.length / RESULT_PAGE_SIZE));
+
+  useEffect(() => {
+    if (resultPage >= resultPages) setResultPage(0);
+  }, [resultPage, resultPages]);
 
   const sortedCalls = useMemo(() => {
     // A Position account aggregates both sides of one wallet's calls in a
@@ -262,41 +277,71 @@ export default function RoundDock({
           <>
             {results.length === 0 ? (
               <div className="empty">
-                <b>No settled rounds nearby.</b>
+                <b>No settled rounds today.</b>
                 Results appear here as soon as a window is cranked closed.
               </div>
             ) : (
-              results.map((m) => (
-                <div className="dock-row3" key={m.windowId.toString()}>
-                  <span
-                    className={`call-side ${
-                      m.outcome === "up" ? "up" : m.outcome === "down" ? "down" : ""
-                    }`}
-                  >
-                    {m.outcome === "up" ? (
-                      <ArrowUp size={13} strokeWidth={2.8} />
-                    ) : m.outcome === "down" ? (
-                      <ArrowDown size={13} strokeWidth={2.8} />
-                    ) : (
-                      <Equal size={13} strokeWidth={2.8} />
-                    )}
-                  </span>
-                  <div className="call-who">
-                    <b>{time(m.windowEnd)} UTC</b>
+              <>
+                {results
+                  .slice(
+                    resultPage * RESULT_PAGE_SIZE,
+                    (resultPage + 1) * RESULT_PAGE_SIZE,
+                  )
+                  .map((m) => (
+                    <div className="dock-row3" key={m.windowId.toString()}>
+                      <span
+                        className={`call-side ${
+                          m.outcome === "up" ? "up" : m.outcome === "down" ? "down" : ""
+                        }`}
+                      >
+                        {m.outcome === "up" ? (
+                          <ArrowUp size={13} strokeWidth={2.8} />
+                        ) : m.outcome === "down" ? (
+                          <ArrowDown size={13} strokeWidth={2.8} />
+                        ) : (
+                          <Equal size={13} strokeWidth={2.8} />
+                        )}
+                      </span>
+                      <div className="call-who">
+                        <b>{time(m.windowEnd)} UTC</b>
+                        <span>
+                          {formatBtc(m.openPrice, m.openExp)} →{" "}
+                          {formatBtc(m.closePrice, m.closeExp)}
+                        </span>
+                      </div>
+                      <span
+                        className={`call-amt ${
+                          m.outcome === "up" ? "up" : m.outcome === "down" ? "down" : ""
+                        }`}
+                      >
+                        {m.outcome === "push" ? "push" : `${m.outcome} won`}
+                      </span>
+                    </div>
+                  ))}
+                {resultPages > 1 && (
+                  <div className="dock-pager">
+                    <button
+                      type="button"
+                      disabled={resultPage === 0}
+                      onClick={() => setResultPage((p) => Math.max(0, p - 1))}
+                    >
+                      Previous
+                    </button>
                     <span>
-                      {formatBtc(m.openPrice, m.openExp)} →{" "}
-                      {formatBtc(m.closePrice, m.closeExp)}
+                      {resultPage + 1} / {resultPages}
                     </span>
+                    <button
+                      type="button"
+                      disabled={resultPage >= resultPages - 1}
+                      onClick={() =>
+                        setResultPage((p) => Math.min(resultPages - 1, p + 1))
+                      }
+                    >
+                      Next
+                    </button>
                   </div>
-                  <span
-                    className={`call-amt ${
-                      m.outcome === "up" ? "up" : m.outcome === "down" ? "down" : ""
-                    }`}
-                  >
-                    {m.outcome === "push" ? "push" : `${m.outcome} won`}
-                  </span>
-                </div>
-              ))
+                )}
+              </>
             )}
           </>
         )}
@@ -320,6 +365,9 @@ export default function RoundDock({
             </div>
             {claimed ? (
               <div className="cl-success">
+                <span className="cl-watermark" aria-hidden="true">
+                  <CircleDollarSign size={168} strokeWidth={1} />
+                </span>
                 <span className="cl-check">
                   <SuccessCheck />
                 </span>

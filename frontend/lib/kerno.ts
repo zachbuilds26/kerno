@@ -267,39 +267,57 @@ async function cachedRead<T>(
   }
 }
 
+function mapMarket(market: PublicKey, m: any): MarketInfo {
+  const status =
+    typeof m.status === "object"
+      ? Object.keys(m.status)[0].toLowerCase()
+      : "";
+  const outcome =
+    typeof m.outcome === "object"
+      ? Object.keys(m.outcome)[0].toLowerCase()
+      : "";
+  return {
+    market,
+    windowId: B(m.windowId),
+    windowStart: Number(B(m.windowStart)),
+    windowEnd: Number(B(m.windowEnd)),
+    status,
+    outcome,
+    upShares: B(m.upShares),
+    downShares: B(m.downShares),
+    upCost: B(m.upCost),
+    downCost: B(m.downCost),
+    openPrice: B(m.openPrice),
+    closePrice: B(m.closePrice),
+    openExp: Number(B(m.openExp)),
+    closeExp: Number(B(m.closeExp)),
+    isOpen: status === "open",
+  };
+}
+
 async function fetchMarket(
   program: KernoProgram,
   market: PublicKey,
 ): Promise<MarketInfo | null> {
   try {
     const m: any = await program.account.market.fetch(market);
-    const status =
-      typeof m.status === "object"
-        ? Object.keys(m.status)[0].toLowerCase()
-        : "";
-    const outcome =
-      typeof m.outcome === "object"
-        ? Object.keys(m.outcome)[0].toLowerCase()
-        : "";
-    return {
-      market,
-      windowId: B(m.windowId),
-      windowStart: Number(B(m.windowStart)),
-      windowEnd: Number(B(m.windowEnd)),
-      status,
-      outcome,
-      upShares: B(m.upShares),
-      downShares: B(m.downShares),
-      upCost: B(m.upCost),
-      downCost: B(m.downCost),
-      openPrice: B(m.openPrice),
-      closePrice: B(m.closePrice),
-      openExp: Number(B(m.openExp)),
-      closeExp: Number(B(m.closeExp)),
-      isOpen: status === "open",
-    };
+    return mapMarket(market, m);
   } catch {
     return null;
+  }
+}
+
+/** Every market account in one getProgramAccounts read, newest first. */
+export async function listMarkets(program: KernoProgram): Promise<MarketInfo[]> {
+  try {
+    const all: any[] = await (program.account.market as any).all();
+    return all
+      .map((a) => mapMarket(a.publicKey, a.account))
+      .sort((a, b) =>
+        a.windowId === b.windowId ? 0 : a.windowId > b.windowId ? -1 : 1,
+      );
+  } catch {
+    return [];
   }
 }
 

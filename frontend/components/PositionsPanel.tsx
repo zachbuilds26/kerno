@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import SuccessCheck from "@/components/SuccessCheck";
-import { ArrowDown, ArrowUp, X } from "lucide-react";
+import { ArrowDown, ArrowUp, CircleDollarSign, X } from "lucide-react";
 import type { ClaimInfo, MarketInfo, PositionInfo } from "@/lib/kerno";
 import { formatShares, formatUsdc, formatUsdc2 } from "@/lib/fpmm";
 
@@ -144,7 +144,8 @@ export default function PositionsPanel({
                   <span className="pos2-market">
                     <span className="pos2-token" aria-hidden="true">₿</span>
                     <span className="pos2-market-name">
-                      BTC · {win(market)} UTC
+                      <span className="pos2-market-full">BTC · {win(market)} UTC</span>
+                      <span className="pos2-market-short">BTC</span>
                       <small>window {market.windowId.toString().slice(-6)}</small>
                     </span>
                   </span>
@@ -178,9 +179,7 @@ export default function PositionsPanel({
                     )}
                   </span>
                   <span className="r pos2-action">
-                    {position.claimed ? (
-                      <span className="mini">claimed</span>
-                    ) : canClaim ? (
+                    {canClaim && (
                       <button
                         className="btn btn-sm btn-primary"
                         onClick={() => {
@@ -191,8 +190,6 @@ export default function PositionsPanel({
                       >
                         Claim
                       </button>
-                    ) : (
-                      <span className="mini">—</span>
                     )}
                   </span>
                 </div>
@@ -220,6 +217,9 @@ export default function PositionsPanel({
 
             {phase === "success" ? (
               <div className="cl-success">
+                <span className="cl-watermark" aria-hidden="true">
+                  <CircleDollarSign size={168} strokeWidth={1} />
+                </span>
                 <span className="cl-check">
                   <SuccessCheck />
                 </span>
