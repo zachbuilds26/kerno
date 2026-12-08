@@ -1,16 +1,21 @@
-// Deterministic wallet avatar: a Kerno gradient disc with the wallet's
-// two-letter mark. The same address always renders the same avatar, with no
-// uploads or profile storage behind it.
+// Deterministic wallet avatar: an emoji face on a warm Kerno gradient.
+// The address hashes to a stable combination, so the same wallet always
+// renders the same avatar with no uploads or profile storage behind it.
 
 const GRADIENTS: [string, string][] = [
-  ["#ed6332", "#8f2d10"], // Kerno orange
-  ["#2ecf87", "#0c6b45"], // higher green
-  ["#e5c95b", "#b5591f"], // gold into orange
-  ["#ff5b47", "#8f1f24"], // lower red
-  ["#38bdf8", "#155e75"], // sky
-  ["#c084fc", "#5b21b6"], // violet
-  ["#f4f1ea", "#8c8a83"], // cream
-  ["#14b8a6", "#0f766e"], // teal
+  ["#ed6332", "#7a1f0c"], // Kerno orange
+  ["#e5c95b", "#b5591f"], // gold
+  ["#ff8a5c", "#c2341a"], // coral
+  ["#ff5b47", "#7a1a2a"], // lower red
+  ["#f4f1ea", "#b08d57"], // cream
+  ["#d9a441", "#8a4b12"], // amber
+  ["#ffb27a", "#a33a12"], // peach
+  ["#c9c6be", "#6c6a63"], // stone
+];
+
+const FACES = [
+  "🦊", "🐼", "🐸", "🦉", "🐙", "🦄", "🐯", "🐨",
+  "🦁", "🐵", "🐺", "🦝", "🐹", "🐰", "🐻", "🐮",
 ];
 
 function hash(addr: string): number {
@@ -31,9 +36,8 @@ export default function TraderAvatar({
 }) {
   const h = hash(address);
   const [from, to] = GRADIENTS[h % GRADIENTS.length];
+  const face = FACES[(h >>> 5) % FACES.length];
   const id = `av${h.toString(36)}`;
-  const clean = address.replace(/[^a-zA-Z0-9]/g, "");
-  const mark = (clean.slice(0, 2) || "0x").toUpperCase();
 
   return (
     <svg
@@ -60,15 +64,12 @@ export default function TraderAvatar({
       />
       <text
         x="16"
-        y="16.5"
+        y="17"
         textAnchor="middle"
         dominantBaseline="middle"
-        fontSize="10.5"
-        fontWeight="700"
-        letterSpacing="-0.5"
-        fill="#fff"
+        fontSize="15"
       >
-        {mark}
+        {face}
       </text>
     </svg>
   );

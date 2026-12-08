@@ -5508,9 +5508,9 @@ details.dev[open] > summary {
   border: 1px solid var(--line-soft);
   border-radius: 14px;
   background:
-    radial-gradient(120% 120% at 100% 0%, rgba(46, 207, 135, 0.2), transparent 52%),
-    radial-gradient(110% 130% at 0% 100%, rgba(237, 99, 50, 0.26), transparent 55%),
-    radial-gradient(80% 90% at 72% 88%, rgba(229, 201, 91, 0.12), transparent 60%),
+    radial-gradient(120% 130% at 100% 0%, rgba(237, 99, 50, 0.34), transparent 55%),
+    radial-gradient(110% 130% at 0% 100%, rgba(229, 201, 91, 0.18), transparent 55%),
+    radial-gradient(90% 100% at 75% 92%, rgba(255, 91, 71, 0.16), transparent 60%),
     #101012;
   padding: 18px;
 }
@@ -8045,8 +8045,8 @@ details.dev[open] > summary {
   border: 1px solid var(--line);
   border-radius: 24px;
   background:
-    radial-gradient(120% 90% at 50% -10%, rgba(237, 99, 50, 0.28), transparent 60%),
-    radial-gradient(90% 80% at 100% 110%, rgba(46, 207, 135, 0.14), transparent 60%),
+    radial-gradient(120% 90% at 50% -10%, rgba(237, 99, 50, 0.3), transparent 60%),
+    radial-gradient(90% 80% at 100% 110%, rgba(229, 201, 91, 0.14), transparent 60%),
     #0e0e11;
   text-align: center;
 }
@@ -8141,14 +8141,14 @@ details.dev[open] > summary {
   align-items: baseline;
   gap: 6px;
   padding: 9px 14px;
-  border: 1px solid rgba(46, 207, 135, 0.3);
+  border: 1px solid rgba(237, 99, 50, 0.32);
   border-radius: 999px;
-  background: rgba(46, 207, 135, 0.12);
+  background: rgba(237, 99, 50, 0.12);
   font-family: var(--font-hedvig), serif;
   font-size: 22px;
   font-weight: 600;
   font-feature-settings: "lnum", "tnum", "zero";
-  color: var(--higher);
+  color: var(--up);
 }
 
 .onboard-gift small {
