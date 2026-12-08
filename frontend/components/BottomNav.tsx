@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bitcoin, ChartNoAxesColumn, ChartPie } from "lucide-react";
+import { FaBitcoinSign, FaChartColumn, FaChartPie } from "react-icons/fa6";
 
 const ITEMS = [
-  { href: "/markets", label: "Markets", icon: Bitcoin },
-  { href: "/portfolio", label: "Portfolio", icon: ChartPie },
-  { href: "/positions", label: "Positions", icon: ChartNoAxesColumn },
+  { href: "/markets", label: "Markets", icon: FaBitcoinSign },
+  { href: "/portfolio", label: "Portfolio", icon: FaChartPie },
+  { href: "/positions", label: "Positions", icon: FaChartColumn },
 ] as const;
 
 /** App-only bottom navigation (3 destinations, solid icons). Hidden on /,
@@ -34,7 +34,7 @@ export default function BottomNav() {
               className={`bottom-link${active ? " active" : ""}`}
               aria-current={active ? "page" : undefined}
             >
-              <Icon size={22} strokeWidth={3.2} />
+              <Icon size={20} />
               <span>{item.label}</span>
             </Link>
           );
