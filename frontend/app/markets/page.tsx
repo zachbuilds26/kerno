@@ -20,6 +20,7 @@ import {
   getPoolInfo,
   getPosition,
   getUsdcAtaBalance,
+  listMarkets,
   marketPda,
   windowIdNow,
   type ClaimInfo,
@@ -44,6 +45,7 @@ import Odometer from "@/components/Odometer";
 function MarketLoading() {
   return (
     <div className="app trade-page mk-loading" aria-busy="true" aria-label="Loading live round">
+      <h1 className="pf2-heading trade-heading">Markets</h1>
       <div className="trade-grid">
         <div className="market-chart-card pcard">
           <div className="pcard-head">
@@ -118,13 +120,15 @@ function MarketLoading() {
             <div className="dock-th">
               <span>Trader</span>
               <span>Call</span>
-              <span>In</span>
+              <span className="r">In</span>
+              <span className="r">Payout</span>
             </div>
             {Array.from({ length: 6 }, (_, i) => (
               <div className="call-row" key={i}>
-                <span className="skeleton mk-skel-avatar" />
-                <span className="skeleton mk-skel-pill" />
                 <span className="skeleton mk-skel-line" />
+                <span className="skeleton mk-skel-pill" />
+                <span className="skeleton mk-skel-line short" />
+                <span className="skeleton mk-skel-line short" />
               </div>
             ))}
           </div>
@@ -205,6 +209,23 @@ export default function TradePage() {
     const iv = setInterval(() => void load(), hasMarket ? 5_000 : 3_000);
     return () => clearInterval(iv);
   }, [load, hasMarket]);
+
+  // All-time volume: every USDC staked on every market (cost paid in).
+  const [allVol, setAllVol] = useState<bigint | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const loadVol = async () => {
+      const all = await listMarkets(program);
+      if (!alive || all.length === 0) return;
+      setAllVol(all.reduce((s, m) => s + m.upCost + m.downCost, 0n));
+    };
+    void loadVol();
+    const iv = setInterval(loadVol, 60_000);
+    return () => {
+      alive = false;
+      clearInterval(iv);
+    };
+  }, [program]);
 
   useEffect(() => {
     const iv = setInterval(() => setTick((t) => t + 1), 1000);
@@ -344,8 +365,6 @@ export default function TradePage() {
   const current = btc;
   const mins = Math.floor(left / 60);
   const secs = left % 60;
-  const totalVol =
-    pool && pool.reserve > pool.lpShares ? pool.reserve - pool.lpShares : 0n;
   const programUrl =
     "https://explorer.solana.com/address/9hYXc9eyzHTMNcMoCX5ejaunJG4qhSRatpQjCyCEpb3m?cluster=devnet";
 
@@ -353,6 +372,7 @@ export default function TradePage() {
 
   return (
     <div className="app trade-page">
+      <h1 className="pf2-heading trade-heading">Markets</h1>
       <div className="trade-grid">
         <div className="market-chart-card pcard">
           <div className="pcard-head">
@@ -365,7 +385,7 @@ export default function TradePage() {
                 BTC Up or Down 15m
               </b>
               <span>
-                Total Vol {formatUsdc(totalVol)}
+                Total Vol {allVol == null ? "…" : formatUsdc(allVol)}
                 {market
                   ? ` · ${fmtTime(market.windowStart)} – ${fmtTime(market.windowEnd)} UTC`
                   : " · next round opening"}

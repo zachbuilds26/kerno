@@ -8458,3 +8458,16 @@ details.dev[open] > summary {
   font-weight: 600;
   color: var(--muted);
 }
+
+/* Round dock loading rows */
+.dock-skel-line { width: 72%; height: 12px; }
+.dock-skel-line.short { width: 42px; }
+.dock-skel-pill { width: 54px; height: 16px; border-radius: 999px; }
+.dock-skel-side { width: 20px; height: 20px; border-radius: 999px; }
+
+/* Markets page heading */
+.trade-heading { margin: 24px 0 16px; }
+
+@media (max-width: 767px) {
+  .trade-heading { margin: 18px 16px 14px; }
+}

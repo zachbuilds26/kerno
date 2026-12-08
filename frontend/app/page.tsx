@@ -25,7 +25,7 @@ export default function HomePage() {
 
           <div className="hero-actions">
             <Link href="/markets" className="hero-btn primary">
-              Launch App
+              Start Predicting
             </Link>
             <Link href="/docs" className="hero-btn secondary">
               View Docs

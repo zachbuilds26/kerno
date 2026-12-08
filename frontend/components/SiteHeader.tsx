@@ -12,7 +12,7 @@ import {
   TrendingUp,
   Wallet,
 } from "lucide-react";
-import Brand, { BrandMark, BrandWordmark } from "@/components/Brand";
+import Brand, { BrandMark } from "@/components/Brand";
 import { useWallet } from "@/components/WalletProvider";
 import WalletPicker from "@/components/WalletPicker";
 import { shortAddress } from "@/lib/kerno";
@@ -80,7 +80,8 @@ export default function SiteHeader() {
             <Brand />
           ) : (
             <Link href="/" className="brand" aria-label="Kerno home">
-              {isDocs ? <BrandWordmark /> : <BrandMark size={30} />}
+              <BrandMark size={30} />
+              {isDocs && <span>KERNO</span>}
             </Link>
           )}
 

@@ -228,7 +228,7 @@ export default function RoundDock({
       )}
 
       <div className="dock-body">
-        {!loading && tab === "all" && (
+        {tab === "all" && (
           <div className="dock-th" aria-hidden="true">
             <span>Trader</span>
             <span>Call</span>
@@ -236,11 +236,35 @@ export default function RoundDock({
             <span className="r">Payout</span>
           </div>
         )}
-        {loading && <div className="loading">reading the round…</div>}
+        {loading && (
+          <div className="dock-skel" aria-hidden="true">
+            {Array.from({ length: 5 }, (_, i) =>
+              tab === "all" ? (
+                <div className="call-row" key={i}>
+                  <span className="skeleton dock-skel-line" />
+                  <span className="skeleton dock-skel-pill" />
+                  <span className="skeleton dock-skel-line short" />
+                  <span className="skeleton dock-skel-line short" />
+                </div>
+              ) : (
+                <div className="dock-row3" key={i}>
+                  <span className="skeleton dock-skel-side" />
+                  <span className="skeleton dock-skel-line" />
+                  <span className="skeleton dock-skel-line short" />
+                </div>
+              )
+            )}
+          </div>
+        )}
 
         {!loading && tab === "all" && (
           <>
-            {calls.length === 0 ? null : (
+            {calls.length === 0 ? (
+              <div className="empty">
+                <b>No live predictions yet.</b>
+                Nobody has called this round yet. Be the first.
+              </div>
+            ) : (
               <>
                 {sortedCalls
                   .slice(callPage * CALL_PAGE_SIZE, (callPage + 1) * CALL_PAGE_SIZE)

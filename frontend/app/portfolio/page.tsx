@@ -8,6 +8,7 @@ import {
   Check,
   Copy,
   Download,
+  Receipt,
   X,
 } from "lucide-react";
 import SuccessCheck from "@/components/SuccessCheck";
@@ -20,15 +21,16 @@ import {
 import { useWallet } from "@/components/WalletProvider";
 import {
   USDC_MINT,
-  computeClaimable,
   createClient,
   getMarkets,
+  getPoolInfo,
   getUsdcAtaBalance,
   listUserPositions,
   type MarketInfo,
+  type PoolInfo,
   type PositionInfo,
 } from "@/lib/kerno";
-import { formatUsdc2 } from "@/lib/fpmm";
+import { formatUsdc2, marginalPrices } from "@/lib/fpmm";
 import { addActivity, getActivities, type Activity } from "@/lib/activity";
 
 const usd = (n: number) =>
@@ -68,18 +70,53 @@ export default function PortfolioPage() {
         listUserPositions(program, wallet.publicKey).catch(() => [] as PositionInfo[]),
       ]);
       const markets = await getMarkets(program, positions.map((p) => p.market));
-      let realized = 0n;
+      // Wallet PnL: what every position is worth now (the decided payout once a
+      // round is settled, the marked value while it is open) minus what was
+      // paid for it. Claimed winners stay counted - their payout is fixed by
+      // the round outcome, not by whether the USDC was already redeemed.
+      const openKeys = new Map<string, PublicKey>();
       for (const p of positions) {
         const m: MarketInfo | undefined = markets.get(p.market.toBase58());
-        if (!m || m.status !== "settled") continue;
-        // Only rounds that closed in the last 24 hours count toward "Last Day".
-        if (m.windowEnd * 1000 < Date.now() - 86_400_000) continue;
-        const won = computeClaimable(m, p);
-        realized += (won?.amount ?? 0n) - (p.upCost + p.downCost);
+        if (m?.status === "open") openKeys.set(p.market.toBase58(), p.market);
+      }
+      const pools = new Map<string, PoolInfo>();
+      await Promise.all(
+        [...openKeys].map(async ([key, market]) => {
+          const pool = await getPoolInfo(program, market).catch(() => null);
+          if (pool) pools.set(key, pool);
+        }),
+      );
+      let walletPnl = 0n;
+      for (const p of positions) {
+        const m: MarketInfo | undefined = markets.get(p.market.toBase58());
+        if (!m) continue;
+        const cost = p.upCost + p.downCost;
+        let value = cost;
+        if (m.status === "settled") {
+          value =
+            m.outcome === "push"
+              ? cost
+              : m.outcome === "up"
+                ? p.upShares
+                : m.outcome === "down"
+                  ? p.downShares
+                  : 0n;
+        } else {
+          const pool = pools.get(p.market.toBase58());
+          if (pool && pool.reserve > 0n) {
+            const px = marginalPrices(pool.reserve, m.upShares, m.downShares);
+            value = BigInt(
+              Math.round(
+                Number(p.upShares) * px.up + Number(p.downShares) * px.down,
+              ),
+            );
+          }
+        }
+        walletPnl += value - cost;
       }
       setUsdc(bal);
       setSol(lamports / 1e9);
-      setPnl(realized);
+      setPnl(walletPnl);
     } finally {
       setLoading(false);
     }
@@ -207,7 +244,7 @@ export default function PortfolioPage() {
           {loading ? <span className="skeleton sk-net" /> : usd(usdc)}
         </div>
         <div className="pf2-net-sub">
-          Last Day PnL{" "}
+          Wallet PnL{" "}
           {loading ? (
             <span className="skeleton sk-micro" />
           ) : (
@@ -382,6 +419,9 @@ export default function PortfolioPage() {
             </div>
             {withdrawDone ? (
               <div className="cl-success">
+                <span className="cl-watermark" aria-hidden="true">
+                  <Receipt size={168} strokeWidth={1} />
+                </span>
                 <span className="cl-check">
                   <SuccessCheck />
                 </span>
