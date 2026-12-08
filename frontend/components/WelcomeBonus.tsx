@@ -11,7 +11,7 @@ const SLIDES = [
     icon: Gift,
     title: "Welcome to Kerno",
     body: "Fifteen-minute Bitcoin markets on Solana. New wallets start with $100 USDC and a little SOL on us.",
-    cta: "Show me how",
+    cta: "How it works",
   },
   {
     icon: ArrowUpDown,
@@ -23,7 +23,7 @@ const SLIDES = [
     icon: BadgeCheck,
     title: "Settle and claim",
     body: "The Pyth close settles each round. Winners claim straight from Positions, and your wallet keeps custody the whole time.",
-    cta: "Start trading",
+    cta: "Start predicting",
   },
 ];
 

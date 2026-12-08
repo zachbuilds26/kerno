@@ -8375,12 +8375,19 @@ details.dev[open] > summary {
 .ps-watermark,
 .cl-watermark {
   position: absolute;
-  left: -30px;
-  bottom: -34px;
+  top: 40%;
+  right: -56px;
+  transform: translateY(-50%);
   line-height: 0;
   color: var(--ink);
-  opacity: 0.06;
+  opacity: 0.1;
   pointer-events: none;
+}
+
+.ps-watermark svg,
+.cl-watermark svg {
+  width: 240px;
+  height: 240px;
 }
 
 .ps-success > *:not(.ps-watermark),
@@ -8400,7 +8407,7 @@ details.dev[open] > summary {
     overflow-y: auto;
   }
   .pos2-row {
-    grid-template-columns: minmax(70px, 1fr) 54px 62px 62px 54px 78px 56px;
+    grid-template-columns: minmax(70px, 1fr) 52px 62px 58px 52px 76px 52px;
     min-width: 500px;
     min-height: 54px;
     padding: 0 10px;
@@ -8426,13 +8433,6 @@ details.dev[open] > summary {
     padding: 2px 5px;
     font-size: 9px;
   }
-  .pos2-head > span:nth-child(7),
-  .pos2-claimable {
-    position: sticky;
-    right: 62px;
-    z-index: 1;
-    background: #101012;
-  }
   .pos2-head > span:last-child,
   .pos2-action {
     position: sticky;
@@ -8441,7 +8441,6 @@ details.dev[open] > summary {
     background: #101012;
     box-shadow: -10px 0 12px -10px rgba(0, 0, 0, 0.9);
   }
-  .pos2-head > span:nth-child(7),
   .pos2-head > span:last-child {
     background: #141416;
   }

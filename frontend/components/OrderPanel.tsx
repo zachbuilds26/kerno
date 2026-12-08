@@ -141,7 +141,7 @@ function PanelBody({
       <div className="oc-payout">
         <span>If you&apos;re right</span>
         <b className={payout ? "" : "is-hint"}>
-          {payout ? formatUsdc(payout) : amt <= 0 ? "Enter an amount" : "—"}
+          {payout ? formatUsdc(payout) : amt <= 0 ? "$0 wins $0" : "—"}
         </b>
       </div>
 
@@ -153,14 +153,14 @@ function PanelBody({
       <button
         type="button"
         className="cta-predict"
-        disabled={busy || !open || insufficient || !connected}
+        disabled={busy || !open || insufficient}
         onClick={onPredict}
       >
         {!connected
-          ? "Sign in to bet"
+          ? "Connect wallet"
           : insufficient
             ? "Insufficient balance"
-            : "Confirm prediction"}
+            : "Review prediction"}
       </button>
     </>
   );

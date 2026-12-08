@@ -79,8 +79,8 @@ export default function RoundDock({
   reload?: number;
 }) {
   const { program } = useMemo(() => createClient(), []);
-  const CALL_PAGE_SIZE = 6;
-  const RESULT_PAGE_SIZE = 6;
+  const CALL_PAGE_SIZE = 10;
+  const RESULT_PAGE_SIZE = 10;
   const [tab, setTab] = useState<Tab>("all");
   const [callPage, setCallPage] = useState(0);
   const [calls, setCalls] = useState<PositionInfo[]>([]);

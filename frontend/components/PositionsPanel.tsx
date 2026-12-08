@@ -126,10 +126,10 @@ export default function PositionsPanel({
             <span>#</span>
             <span>MARKET</span>
             <span>SIDE</span>
+            <span className="r">CLAIMABLE</span>
             <span className="pos2-col-shares r">SHARES</span>
             <span className="pos2-col-cost r">COST</span>
             <span className="pos2-col-status">STATUS</span>
-            <span className="r">CLAIMABLE</span>
             <span className="r" />
           </div>
 
@@ -160,11 +160,6 @@ export default function PositionsPanel({
                       </span>
                     )}
                   </span>
-                  <span className="pos2-col-shares pos2-cell r">
-                    {formatShares(shares)}
-                  </span>
-                  <span className="pos2-col-cost pos2-cell r">{formatUsdc(cost)}</span>
-                  <span className="pos2-col-status">{status(market)}</span>
                   <span className="pos2-cell r pos2-claimable">
                     {position.claimed ? (
                       <span className="mini">claimed</span>
@@ -178,6 +173,11 @@ export default function PositionsPanel({
                       <span className="mini lost">lost</span>
                     )}
                   </span>
+                  <span className="pos2-col-shares pos2-cell r">
+                    {formatShares(shares)}
+                  </span>
+                  <span className="pos2-col-cost pos2-cell r">{formatUsdc(cost)}</span>
+                  <span className="pos2-col-status">{status(market)}</span>
                   <span className="r pos2-action">
                     {canClaim && (
                       <button
